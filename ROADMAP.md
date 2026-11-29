@@ -58,6 +58,36 @@ team, and every change passes the same check. That is what keeps an organisation
 
 In rough order. Each item ships only after it has been tried on real stories.
 
+**Next: the rest of the daily workflow.** The kit guides a story from start to pull request
+(`/story-start`, `/story-finish`) and names branches and titles from the team's convention. These cover the
+work that does not start as a story:
+
+- **Bugs.** A `/bug-start` path for a Bug work item. The convention already tells production (`hotfix/`)
+  from QA/UAT (`bugfix/`). The path: reproduce with a failing test first, find the root cause, make the
+  smallest fix, then `/story-finish`. When the cause was missing knowledge, `/context-learn` adds the line
+  that would have prevented it.
+- **Staying on track.** When a request in the middle of a story is a different piece of work (a bug found
+  on the way, an unrelated fix), the agent says so and offers three choices: park the story (noted in its
+  story pack), start the other work on its own branch from the convention, or treat it as part of the story
+  and add it to the plan. A prompt hook can compare each request with the active story and the current step.
+- **Code review.** A `/code-review` skill for a branch or a colleague's pull request. It checks against
+  `AGENTS.md` and the rule files, the pages for the changed files (`pages-for`), the names check, a test for
+  every scenario, the branch and title convention, and the security and data rules. It reports findings and
+  never approves. It complements the design reviewer, which checks plans.
+- **Azure DevOps.** Read the work item through the Azure DevOps MCP server (type, Found In, tags, acceptance
+  criteria, linked items) instead of asking the developer to paste it. Read-only first: the team decides
+  later whether agents may comment on work items or open pull requests.
+- **History of past stories (to discuss separately).** Teams want what earlier sprint stories decided about a
+  module. Copying the board into context would drift and grow without bound. Options to weigh: a short
+  decision log per area that `/story-finish` appends to (why, with the work item link), on-demand lookup of a
+  module's past work items through the Azure DevOps MCP server, and folding only lasting outcomes into area
+  pages.
+- **Context still missing.** Possible additions, each only once a story shows the need: configuration and
+  feature flags per environment, an event catalogue across services (AsyncAPI), test data and environments,
+  performance and other non-functional limits, and the UI design system for micro-frontends.
+
+Then:
+
 1. **Autonomy policy.** A small file per repo naming which kinds of change an agent may take from plan to
    pull request on its own (for example: low-risk changes in repos scoring "AI ready" or higher), and which
    always need a person to approve the design (permissions, personal data, public APIs).
@@ -66,7 +96,9 @@ In rough order. Each item ships only after it has been tried on real stories.
 3. **Context in every agent change.** Cloud agents update context pages in the same pull request, with the
    design reviewer checking them.
 4. **Product-wide context service.** The MCP server answering across the repos of a product hub.
-5. **Distribution as a plugin** once agent plugin marketplaces are stable enough for organisation use.
+5. **Context packs at organisation level.** `install.mjs --org` distributes `external/` packs like org rules,
+   and providers' pipelines publish their pack on each release.
+6. **Distribution as a plugin** once agent plugin marketplaces are stable enough for organisation use.
 
 ## Not planned
 

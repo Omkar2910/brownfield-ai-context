@@ -24,6 +24,8 @@ Read this file first. Open the files under "Where to look" only when the task ne
   run `graphify affected "<ClassName>"` to see what depends on it.
 - Product-wide context (system map, platform rules, API contracts), if the product has a hub:
   ../product-context/ — open it in the same VS Code window for work that crosses repos.
+- Services we call but do not own (one line each): calling <service>: read
+  <context/external/<service>/README.md, in the home repo or docs/context/external/> first.
 - Area pages for complex flows (added as stories need them): docs/context/<area>.md
 - Current behaviour specs: openspec/specs/
 - Past stories (openspec/changes/archive/, docs/stories/): history only; do not read unless asked.

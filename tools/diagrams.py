@@ -136,7 +136,56 @@ def many_repos():
     svg('architecture-many-repos', 760, 524, 'Tools live once in the home repo; knowledge lives in each code repo', ''.join(b))
 
 
+def external_layers():
+    b = []
+    b.append(named(24, 52, 712, 64, '', None, main=False, fill=BAND))
+    b.append(text(40, 76, 'Provider: the team that owns the service (an authorization service, a vendor product)', 13, 600))
+    b.append(text(40, 98, 'Publishes a context pack per release: README · api/ contract · pages/ for callers · pack.json (version)', 11.5, fill=QUIET))
+    b.append(line('M380 116V142'))
+    b.append(text(392, 134, 'copied, read-only, versioned', 11.5, fill=QUIET))
+    b.append(box(24, 144, 712, 64))
+    b.append(text(40, 168, 'Organisation context repo (when many products call it)', 13, 600))
+    b.append(text(40, 190, 'external/<service>/: one copy for the organisation, next to the org rules', 11.5, fill=QUIET))
+    b.append(line('M380 208V234'))
+    b.append(box(24, 236, 712, 84, main=True))
+    b.append(text(40, 260, 'Home repo of the product', 13, 600))
+    b.append(text(40, 282, 'catalog.json "external": owner, version, source, called by · system map shows it', 11.5))
+    b.append(text(40, 302, 'context/external/<service>/: the pack + our-usage.md (ours: how our code calls it)', 11.5))
+    b.append(line('M200 320V346')); b.append(line('M560 320V346'))
+    b.append(named(24, 348, 340, 56, 'Each repo that calls it', 'AGENTS.md: "calling <service>: read its README"'))
+    b.append(named(396, 348, 340, 56, 'The checks', 'our-usage.md names our code · pack is not checked'))
+    b.append(text(24, 432, 'One repo without a workspace keeps the copy in docs/context/external/<service>/. Never one copy per repo.', 11.5, fill=QUIET))
+    svg('external-context-layers', 760, 452, 'A pack is published once, copied once per level, and read where it is called', ''.join(b))
+
+
+def external_flow():
+    rows = [('Create (you call it)', [
+                ('1. /context-external create <service>', 'published pack? copy it · else its contract, its docs, our calling code'),
+                ('2. Write the pack and our-usage.md', 'names its endpoints and fields; unconfirmed facts under Unverified'),
+                ('3. Register', 'catalog.json "external" · AGENTS.md line · system map')]),
+            ('Publish (you own it)', [
+                ('4. Mark caller pages audience: consumers', 'how to call it, permissions, errors, limits; no internals'),
+                ('5. context-tools pack --version <v>', 'pages + contract → pack, anchors dropped, secrets refused')]),
+            ('Use and update', [
+                ('6. /story-start', 'reads the README and our-usage.md of every service the repo calls'),
+                ('7. context-tools external <service> --sync', 'new version: copy updated, catalog version recorded'),
+                ('8. names check', 'our pages naming what changed warn; the code change becomes a story')])]
+    b, y = [], 60
+    for group, items in rows:
+        h = 52 * len(items) + 16
+        b.append(f"<rect x='24' y='{y}' width='712' height='{h}' rx='8' fill='{BAND}' stroke='none'/>")
+        b.append(text(40, y + 24, group, 12, 600, QUIET))
+        for i, (step, what) in enumerate(items):
+            ry = y + 8 + 52 * i
+            b.append(box(196, ry, 540, 44))
+            b.append(text(212, ry + 19, step, 13, 600))
+            b.append(text(212, ry + 36, what, 11.5))
+        y += h + 12
+    b.append(text(24, y + 14, 'Until the provider publishes, the consumer team writes and owns the pack; the provider reviews it.', 11.5, fill=QUIET))
+    svg('external-context-flow', 760, y + 36, 'Creating, publishing and updating a context pack', ''.join(b))
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    at_a_glance(); when_it_runs(); story_flow(); many_repos()
+    at_a_glance(); when_it_runs(); story_flow(); many_repos(); external_layers(); external_flow()
     print('svg written to', OUT)

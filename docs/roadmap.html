@@ -97,7 +97,7 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
     <header class="top">
       <p class="eyebrow">VS Code + GitHub Copilot · OpenSpec · brownfield services</p>
       <h1>Roadmap: from AI-assisted to AI-native delivery</h1>
-      <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
+      <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
     </header>
     
 <p>How the kit fits each stage of AI adoption in software delivery, what it already does for the next stage,
@@ -282,6 +282,35 @@ workflow that assumes a person in a chat window typing commands, with checks tha
 team, and every change passes the same check. That is what keeps an organisation free to change tools.</p>
 <h2 id="planned">Planned</h2>
 <p>In rough order. Each item ships only after it has been tried on real stories.</p>
+<p><strong>Next: the rest of the daily workflow.</strong> The kit guides a story from start to pull request
+(<code>/story-start</code>, <code>/story-finish</code>) and names branches and titles from the team's convention. These cover the
+work that does not start as a story:</p>
+<ul>
+<li><strong>Bugs.</strong> A <code>/bug-start</code> path for a Bug work item. The convention already tells production (<code>hotfix/</code>)
+  from QA/UAT (<code>bugfix/</code>). The path: reproduce with a failing test first, find the root cause, make the
+  smallest fix, then <code>/story-finish</code>. When the cause was missing knowledge, <code>/context-learn</code> adds the line
+  that would have prevented it.</li>
+<li><strong>Staying on track.</strong> When a request in the middle of a story is a different piece of work (a bug found
+  on the way, an unrelated fix), the agent says so and offers three choices: park the story (noted in its
+  story pack), start the other work on its own branch from the convention, or treat it as part of the story
+  and add it to the plan. A prompt hook can compare each request with the active story and the current step.</li>
+<li><strong>Code review.</strong> A <code>/code-review</code> skill for a branch or a colleague's pull request. It checks against
+  <code>AGENTS.md</code> and the rule files, the pages for the changed files (<code>pages-for</code>), the names check, a test for
+  every scenario, the branch and title convention, and the security and data rules. It reports findings and
+  never approves. It complements the design reviewer, which checks plans.</li>
+<li><strong>Azure DevOps.</strong> Read the work item through the Azure DevOps MCP server (type, Found In, tags, acceptance
+  criteria, linked items) instead of asking the developer to paste it. Read-only first: the team decides
+  later whether agents may comment on work items or open pull requests.</li>
+<li><strong>History of past stories (to discuss separately).</strong> Teams want what earlier sprint stories decided about a
+  module. Copying the board into context would drift and grow without bound. Options to weigh: a short
+  decision log per area that <code>/story-finish</code> appends to (why, with the work item link), on-demand lookup of a
+  module's past work items through the Azure DevOps MCP server, and folding only lasting outcomes into area
+  pages.</li>
+<li><strong>Context still missing.</strong> Possible additions, each only once a story shows the need: configuration and
+  feature flags per environment, an event catalogue across services (AsyncAPI), test data and environments,
+  performance and other non-functional limits, and the UI design system for micro-frontends.</li>
+</ul>
+<p>Then:</p>
 <ol>
 <li><strong>Autonomy policy.</strong> A small file per repo naming which kinds of change an agent may take from plan to
    pull request on its own (for example: low-risk changes in repos scoring "AI ready" or higher), and which
@@ -291,6 +320,8 @@ team, and every change passes the same check. That is what keeps an organisation
 <li><strong>Context in every agent change.</strong> Cloud agents update context pages in the same pull request, with the
    design reviewer checking them.</li>
 <li><strong>Product-wide context service.</strong> The MCP server answering across the repos of a product hub.</li>
+<li><strong>Context packs at organisation level.</strong> <code>install.mjs --org</code> distributes <code>external/</code> packs like org rules,
+   and providers' pipelines publish their pack on each release.</li>
 <li><strong>Distribution as a plugin</strong> once agent plugin marketplaces are stable enough for organisation use.</li>
 </ol>
 <h2 id="not-planned">Not planned</h2>
@@ -305,7 +336,7 @@ team, and every change passes the same check. That is what keeps an organisation
 plans; see <a href="architecture.html#where-it-came-from">ARCHITECTURE.md</a>), but the spec-driven development papers
 so far describe approaches without measured results, and studies of context files disagree. The kit
 therefore measures itself on the team's own stories before anything is scaled.</p>
-    <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>
+    <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>
   </main>
 </div>
 

@@ -12,6 +12,10 @@
  *   readiness [--json]             Context readiness score (0-100) over 12 dimensions.
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
  *   names [--json] [--all]         Code names the pages mention in backticks, and the ones the code does not have.
+ *   external [<name>] [--sync]     Services we call but do not own: their context packs, versions, and updates
+ *                                  from the source in catalog.json "external" (a folder with a pack.json).
+ *   pack [--out <dir>] [--version] Provider side: build this repo's context pack from pages marked
+ *                                  "audience: consumers" and its API contracts (OpenAPI, AsyncAPI).
  *   schemas [--write] [--json]     Which repo changes each database schema and which only read it (from migrations,
  *                                  entities and SQL); --write records it in the home repo's catalog.json.
  *   migrate [--dry-run]            Upgrade context pages to the current kit format (no AI, no tokens).
@@ -98,6 +102,11 @@ function globToRegex(glob) {
 const CONTEXT_RES = CONTEXT_GLOBS.map(globToRegex);
 const STEWARD_RES = STEWARD_GLOBS.map(globToRegex);
 const isContextFile = rel => CONTEXT_RES.some(r => r.test(rel));
+// A copy of another team's context pack (context/external/<service>/ or docs/context/external/<service>/).
+// Read like any page, but its anchors and names point into the provider's code, not ours: not checked here.
+// our-usage.md next to it is ours (how our code calls the service) and is checked as usual.
+const PACK_RE = /^(?:.*\/)?(?:docs\/context|context)\/external\/[^/]+\/(.+)$/;
+const isPackFile = rel => { const m = PACK_RE.exec(rel); return !!m && m[1] !== 'our-usage.md'; };
 
 function git(repo, args) {
   try {
@@ -191,6 +200,7 @@ function readContext(repo, files) {
   const contextFiles = files.filter(isContextFile);
   const anchors = [];
   for (const cf of contextFiles) {
+    if (isPackFile(cf)) continue;
     let text = '';
     try { text = readText(repo, cf); } catch { continue; }
     let gen = false;   // inside a block a tool writes (schema-import): the tool keeps it current, not people
@@ -446,9 +456,9 @@ function nameFindings(repo, pages, { base, changed = [], home = null } = {}) {
 }
 function namePages(repo, contextFiles, home) {
   const pages = [];
-  for (const f of contextFiles.filter(x => x.endsWith('.md') || x.endsWith('.mdc'))) { try { pages.push({ repo, file: f, text: readText(repo, f) }); } catch { /* unreadable */ } }
+  for (const f of contextFiles.filter(x => (x.endsWith('.md') || x.endsWith('.mdc')) && !isPackFile(x))) { try { pages.push({ repo, file: f, text: readText(repo, f) }); } catch { /* unreadable */ } }
   if (home && path.resolve(home) !== path.resolve(repo)) {
-    for (const f of listFilesPlain(home).filter(isContextFile).filter(x => x.endsWith('.md'))) {
+    for (const f of listFilesPlain(home).filter(isContextFile).filter(x => x.endsWith('.md') && !isPackFile(x))) {
       try { pages.push({ repo: home, file: f, text: fs.readFileSync(path.join(home, f), 'utf8'), home: true }); } catch { /* unreadable */ }
     }
   }
@@ -1069,7 +1079,7 @@ function computeReadiness(repo) {
   const ratings = assessedRatings(repo);
   const pages = [];
   let claims = 0, anchoredClaims = 0;
-  for (const f of a.ctx.contextFiles) {
+  for (const f of a.ctx.contextFiles.filter(x => !isPackFile(x))) {
     let text = ''; try { text = readText(repo, f); } catch { continue; }
     const h = pageMeta(text);
     if (f === 'AGENTS.md' || h) { const s = anchoredShare(text); claims += s.claims; anchoredClaims += s.anchored; }
@@ -1379,6 +1389,103 @@ function ownershipFindings(repo, home, changed) {
     if (rec && rec.owner && rec.owner !== me) out.push(`${c.file}  changes ${c.schema}.${c.table}, but catalog.json says schema "${c.schema}" belongs to ${rec.owner}: agree it with that team (their table pages and export describe it)`);
   }
   return [...new Set(out)];
+}
+// ---------------------------------------------------------------- external services: context packs
+// A context pack is what a service publishes for the teams that call it: pack.json (name, version, owner,
+// source commit), README.md, api/ (OpenAPI, event schemas) and pages/ (rules, errors, limits). Consumers keep
+// a read-only copy (home repo: context/external/<name>/; one repo: docs/context/external/<name>/), with their
+// own our-usage.md next to it.
+const SECRET_RE = /(-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(password|passwd|secret|api[_-]?key|client[_-]?secret)\s*[:=]\s*["']?[^\s"'<>{}]{6,})/i;
+function packDirs(repo) {
+  const out = new Map();
+  for (const base of ['context/external', 'docs/context/external']) {
+    let entries = []; try { entries = fs.readdirSync(path.join(repo, base), { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) if (e.isDirectory()) out.set(e.name, `${base}/${e.name}`);
+  }
+  return out;
+}
+function readPack(dir) {
+  const meta = readJson(path.join(dir, 'pack.json'));
+  const files = []; const walkDir = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const r = rel ? `${rel}/${e.name}` : e.name; if (e.isDirectory()) walkDir(path.join(d, e.name), r); else files.push(r); } };
+  try { walkDir(dir, ''); } catch { /* none */ }
+  return { meta, files: files.filter(f => f !== 'our-usage.md') };
+}
+const hashFile = f => { try { return crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 12); } catch { return null; } };
+function cmdExternal() {
+  const repo = resolveRepo({});
+  const home = workspaceHome(repo) || repo;
+  const cat = readJson(path.join(home, 'catalog.json'));
+  const listed = new Map(((cat && cat.external) || []).map(e => [e.name, e]));
+  const dirs = packDirs(home);
+  if (home !== repo) for (const [k, v] of packDirs(repo)) if (!dirs.has(k)) dirs.set(k, path.relative(home, path.join(repo, v)).split(path.sep).join('/'));
+  const names = [...new Set([...listed.keys(), ...dirs.keys()])].sort();
+  if (!names.length) { console.log('No external services: none in catalog.json "external", no context/external/<name>/ folder.'); return; }
+  const sync = flag('--sync'), only = positional()[0];
+  let problems = 0;
+  for (const name of names) {
+    if (only && name !== only) continue;
+    const e = listed.get(name) || {};
+    const rel = e.pack || dirs.get(name) || `context/external/${name}`;
+    const dir = path.resolve(home, rel);
+    const p = readPack(dir);
+    const v = p.meta && p.meta.version;
+    console.log(`${name}: ${exists(dir) ? `pack ${v || '(no version)'} in ${rel}` : `no pack yet (expected in ${rel})`}${e.owner || (p.meta && p.meta.owner) ? `, owner ${e.owner || p.meta.owner}` : ''}`);
+    const issues = [];
+    if (!listed.has(name) && cat) issues.push('not in catalog.json "external": add it, with who calls it ("calledBy")');
+    if (exists(dir)) {
+      if (!p.meta) issues.push('no pack.json (name, version, owner, source)');
+      if (!p.files.includes('README.md')) issues.push('no README.md (what it does, how to call it, what never to do)');
+      if (!exists(path.join(dir, 'our-usage.md'))) issues.push('no our-usage.md: how our code calls it, naming our classes');
+      if (e.version && v && e.version !== v) issues.push(`catalog.json says version ${e.version}, the pack is ${v}`);
+      for (const f of p.files) { let t = ''; try { t = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; } if (SECRET_RE.test(t)) issues.push(`${f} looks like it holds a secret: remove it`); }
+    }
+    // The source: a folder with a pack.json (a provider repo's published pack, the org context repo).
+    const src = e.source && !/^[a-z]+:\/\//i.test(e.source) && !/hand-written/i.test(e.source) ? path.resolve(home, e.source) : null;
+    if (src && exists(path.join(src, 'pack.json'))) {
+      const sp = readPack(src), sv = sp.meta && sp.meta.version;
+      const changed = sp.files.filter(f => hashFile(path.join(src, f)) !== hashFile(path.join(dir, f)));
+      const gone = p.files.filter(f => !sp.files.includes(f));
+      if (!changed.length && !gone.length) console.log(`  up to date with ${e.source}${sv ? ` (${sv})` : ''}`);
+      else if (sync) {
+        for (const f of changed) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(src, f), path.join(dir, f)); }
+        for (const f of gone) fs.rmSync(path.join(dir, f), { force: true });
+        console.log(`  updated from ${e.source}: ${v || '?'} → ${sv || '?'} (${changed.length} file(s) changed, ${gone.length} removed). Run the names check: pages and our-usage.md may name what changed.`);
+        if (cat && listed.has(name) && sv) { listed.get(name).version = sv; fs.writeFileSync(path.join(home, 'catalog.json'), JSON.stringify(cat, null, 2) + '\n'); }
+      } else { issues.push(`the source (${e.source}) has ${sv || 'a newer version'}: ${changed.length} file(s) differ${gone.length ? `, ${gone.length} gone` : ''}. Update: ${toolCmd} external ${name} --sync`); }
+    } else if (e.source) console.log(`  source: ${e.source}${src ? ' (no pack.json there yet)' : ''}`);
+    for (const i of issues) { console.log(`  WARN  ${i}`); problems++; }
+  }
+  if (problems) process.exitCode = flag('--strict') ? 1 : 0;
+}
+// Provider side: build this repo's pack from the pages marked `audience: consumers` and its API contracts.
+function cmdPack() {
+  const repo = resolveRepo({});
+  const files = listFiles(repo);
+  const cfg = readJson(path.join(repo, '.ai-kit', 'pack.json')) || {};
+  const pages = files.filter(isContextFile).filter(f => { try { return /^audience:\s*.*consumers/m.test(frontmatter(readText(repo, f))); } catch { return false; } });
+  const contracts = (cfg.api || files.filter(f => /(^|\/)[^/]*(openapi|swagger|asyncapi)[^/]*\.(ya?ml|json)$/i.test(f) && !TEST_RE.test(f)));
+  const name = cfg.name || opt('--name') || path.basename(repo);
+  const out = path.resolve(opt('--out') || path.join(repo, 'build', 'context-pack', name));
+  let version = opt('--version') || cfg.version;
+  if (!version) { try { version = (/<version>([^<]+)<\/version>/.exec(fs.readFileSync(path.join(repo, 'pom.xml'), 'utf8').replace(/<parent>[\s\S]*?<\/parent>/, '')) || [])[1]; } catch { /* no pom */ } }
+  if (!version) { const pj = readJson(path.join(repo, 'package.json')); version = pj && pj.version; }
+  if (!version) version = new Date().toISOString().slice(0, 10);
+  if (!pages.length && !contracts.length) { console.log(`Nothing to pack: mark consumer pages with "audience: consumers" in their frontmatter, or list contracts in .ai-kit/pack.json ("api").`); process.exitCode = 2; return; }
+  const items = [];
+  for (const f of pages) items.push({ from: f, to: /(^|\/)README\.md$/i.test(f) || /readme|overview|integration/i.test(path.basename(f)) && !items.some(i => i.to === 'README.md') ? 'README.md' : `pages/${path.basename(f)}` });
+  for (const f of contracts) items.push({ from: f, to: `api/${path.basename(f)}` });
+  const bad = items.filter(i => { try { return SECRET_RE.test(fs.readFileSync(path.join(repo, i.from), 'utf8')); } catch { return false; } });
+  if (bad.length) { console.log(`Refused: these look like they hold a secret: ${bad.map(i => i.from).join(', ')}`); process.exitCode = 1; return; }
+  if (!flag('--dry-run')) {
+    fs.rmSync(out, { recursive: true, force: true });
+    for (const i of items) { const d = path.join(out, i.to); fs.mkdirSync(path.dirname(d), { recursive: true }); let t = fs.readFileSync(path.join(repo, i.from), 'utf8'); if (i.to.endsWith('.md')) t = t.replace(/\s?\[anchor:[^\]]*\]/g, ''); fs.writeFileSync(d, t); }
+    if (!items.some(i => i.to === 'README.md')) fs.writeFileSync(path.join(out, 'README.md'), `# ${name}\n\nContext pack for teams that call ${name}. Pages: ${items.filter(i => i.to.startsWith('pages/')).map(i => '`' + i.to + '`').join(', ') || 'none'}. API: ${items.filter(i => i.to.startsWith('api/')).map(i => '`' + i.to + '`').join(', ') || 'none'}.\n`);
+    const commit = (git(repo, ['rev-parse', '--short', 'HEAD']) || '').trim();
+    fs.writeFileSync(path.join(out, 'pack.json'), JSON.stringify({ name, version: String(version), owner: cfg.owner || '', source: { repo: name, commit, built: new Date().toISOString().slice(0, 10) }, files: items.map(i => i.to).concat(items.some(i => i.to === 'README.md') ? [] : ['README.md']) }, null, 2) + '\n');
+  }
+  console.log(`${flag('--dry-run') ? 'Would write' : 'Wrote'} ${name} ${version} to ${path.relative(process.cwd(), out) || '.'}: ${items.length} file(s)`);
+  for (const i of items) console.log(`  ${i.to.padEnd(34)} ← ${i.from}`);
+  console.log('Publish it where callers get it (the org context repo: external/<name>/), then each caller runs: context-tools external <name> --sync');
 }
 function cmdNames() {
   const repo = resolveRepo({});
@@ -2321,7 +2428,7 @@ function cmdMcp() {
 // ---------------------------------------------------------------- main
 const hooks = { 'session-start': hookSessionStart, 'post-edit': hookPostEdit, stop: hookStop, guard: hookGuard };
 const commands = { check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
-  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, schemas: cmdSchemas, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
+  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;

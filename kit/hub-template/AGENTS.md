@@ -18,6 +18,9 @@ agents, hooks and context tool live here once, for every repo in the workspace.
   authentication, authorization, micro-frontend loading, shared libraries, errors or logging.
 - API contracts: `contracts/<service>/`. These are copies of each service's contract. Change the
   contract in the service repo, never here.
+- Services we call but do not own (`catalog.json` "external"): their context packs in
+  `context/external/<name>/`. Read the pack's `README.md` and `our-usage.md` before changing code that calls
+  one. The pack is a copy; change it only by updating from its source (`context-tools external <name> --sync`).
 - Stories that touch more than one repo: `initiatives/<id>.md`, and the `cross-repo-story` skill.
 
 ## Rules
@@ -33,6 +36,8 @@ agents, hooks and context tool live here once, for every repo in the workspace.
 - `node scripts/hub.mjs contracts` — which hub contract copies are out of date
 - `node scripts/hub.mjs check` — every name these pages mention still exists in some repo, every `[anchor: repo:path]` resolves; lines whose code changed since review
 - `node .ai-kit/context-tools.cjs schemas` — which repo changes and which reads each database schema
+- `node .ai-kit/context-tools.cjs external [<name>] [--sync]` — external services' context packs: versions, updates
+- `/context-external create <name>` — write the context pack of a service we call but do not own
 - `node scripts/hub.mjs readiness` — readiness score of this hub's context
 - `node scripts/hub.mjs claude` — start Claude Code here with every cloned repo added
 

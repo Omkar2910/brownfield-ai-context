@@ -23,13 +23,14 @@ PAGES = [
     ("TOOLBOX.md", "toolbox.html", "Workflow Toolbox", "Workflow and toolbox"),
     ("MULTI-REPO.md", "multi-repo.html", "Many-Repo Setup", "Many repos"),
     ("ORG-LEVEL.md", "org-level.html", "Organisation Level", "Organisation level"),
+    ("EXTERNAL-CONTEXT.md", "external.html", "External Services", "External services"),
     ("ARCHITECTURE.md", "architecture.html", "Kit Architecture", "Architecture"),
     ("ROADMAP.md", "roadmap.html", "Kit Roadmap", "Roadmap"),
     ("kit/GUIDE.md", "kit-guide.html", "Kit User Guide", "Kit user guide"),
 ]
 TEMPLATE = (ROOT / "tools" / "guide-template.html").read_text(encoding="utf-8")
 LINKS = {"GUIDE.md": "index.html", "CONTEXT-GUIDE.md": "context.html", "TOOLBOX.md": "toolbox.html", "MULTI-REPO.md": "multi-repo.html",
-         "ORG-LEVEL.md": "org-level.html", "ARCHITECTURE.md": "architecture.html", "ROADMAP.md": "roadmap.html", "kit/GUIDE.md": "kit-guide.html"}
+         "ORG-LEVEL.md": "org-level.html", "EXTERNAL-CONTEXT.md": "external.html", "ARCHITECTURE.md": "architecture.html", "ROADMAP.md": "roadmap.html", "kit/GUIDE.md": "kit-guide.html"}
 
 
 def build(src_name, out_name, page_title, other_label):

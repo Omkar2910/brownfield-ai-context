@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.6.0 (November 2026)
+
+Services you do not own: context packs.
+
+**Added**
+- **Context packs** for services another team owns (an authorization service, a vendor's identity provider):
+  `README.md`, the API contract, pages for callers and `pack.json` with a version, kept as one read-only
+  copy at the highest level that calls the service (organisation context repo, home repo
+  `context/external/<service>/`, or one repo's `docs/context/external/`), with your own `our-usage.md`.
+- **`/context-external`** skill: `create` writes a pack from a published one, or from the contract, the
+  provider's docs and your calling code, and registers it; `publish` builds your own service's pack;
+  `update` refreshes a copy and fixes what the update made untrue.
+- **`context-tools pack`** (provider): pages marked `audience: consumers` and the API contracts into a pack,
+  anchors dropped, secrets refused, version from `--version`, `pom.xml` or `package.json`.
+- **`context-tools external [--sync]`**: lists packs, versions and missing parts, compares with the
+  published source, updates the copy (keeping `our-usage.md`) and records the version in `catalog.json`.
+- `catalog.json` `"external"`; the system map and `hub.mjs status` show external services.
+- `/story-start` reads the packs of the services a repo calls; the plan names the pack version.
+- [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md) with two flow diagrams; roadmap: bugs, staying on track, code
+  review, Azure DevOps, history of past stories.
+
+**Changed**
+- The names check and anchor checks skip a pack's own pages (their names live in the provider's code) and
+  check `our-usage.md`; an update that removes a field your pages name warns.
+
 ## 2.5.0 (November 2026)
 
 Pages name their code; the checks follow the names, across services and their data.

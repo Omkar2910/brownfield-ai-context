@@ -1,6 +1,6 @@
 # AI Context Kit: user guide
 
-Kit 2.5 · for developers and tech leads · plain language
+Kit 2.6 · for developers and tech leads · plain language
 
 This guide covers everything you need to use the kit: setting it up, the skills, and running a story from
 start to finish in GitHub Copilot, Claude Code or OpenAI Codex. It assumes you have the kit's folder on

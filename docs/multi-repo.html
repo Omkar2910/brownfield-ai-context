@@ -99,7 +99,7 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
     <header class="top">
       <p class="eyebrow">VS Code + GitHub Copilot · OpenSpec · brownfield services</p>
       <h1>Many repos: micro-frontends and backend services</h1>
-      <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
+      <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
     </header>
     
 <p>How to set up and run AI-assisted work when a product is split across <strong>many separate repos</strong>:
@@ -299,6 +299,11 @@ repo in its commit check and pull request check, so both also read the product p
 </table></div>
 <p>Before raising the pull requests of a story across several repos, <code>node scripts/hub.mjs check</code> runs the same
 name checks over every cloned repo at once.</p>
+<h3 id="services-the-product-calls-but-does-not-own">Services the product calls but does not own</h3>
+<p>They are listed in <code>catalog.json</code> under <code>"external"</code> and known through their context pack in
+<code>context/external/&lt;service&gt;/</code> (README, API contract, pages for callers, and your own <code>our-usage.md</code>).
+<code>/context-external create &lt;service&gt;</code> writes one; <code>context-tools external --sync</code> updates it from the
+provider's published copy. See <a href="external.html">EXTERNAL-CONTEXT.md</a>.</p>
 <h3 id="database-schemas-one-home-per-schema">Database schemas: one home per schema</h3>
 <p>Each schema's export (<code>schema.sql</code>) and table pages live once, with whoever changes that schema, because they
 must change in the same pull request as its migrations:</p>
@@ -581,7 +586,7 @@ team; catalog and initiatives → product tech leads; <code>contracts/</code> �
 </tr>
 </tbody>
 </table></div>
-    <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>
+    <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>
   </main>
 </div>
 

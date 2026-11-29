@@ -131,6 +131,13 @@ repo in its commit check and pull request check, so both also read the product p
 Before raising the pull requests of a story across several repos, `node scripts/hub.mjs check` runs the same
 name checks over every cloned repo at once.
 
+### Services the product calls but does not own
+
+They are listed in `catalog.json` under `"external"` and known through their context pack in
+`context/external/<service>/` (README, API contract, pages for callers, and your own `our-usage.md`).
+`/context-external create <service>` writes one; `context-tools external --sync` updates it from the
+provider's published copy. See [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md).
+
 ### Database schemas: one home per schema
 
 Each schema's export (`schema.sql`) and table pages live once, with whoever changes that schema, because they

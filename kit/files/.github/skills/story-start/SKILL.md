@@ -56,6 +56,11 @@ normal-size story without an approved plan.
    - Then add only what anchors cannot reach: specs in `openspec/specs/` for the domains touched (if any),
      the rule files that apply to those files, the table pages in `docs/context/data/tables/` for the tables
      the story reads or changes, and the API definitions it changes or calls.
+   - Services the repo calls but does not own: for each one in its `"calls"` (`catalog.json`, `"external"`)
+     or in a `context/external/<name>/` folder, read the pack's `README.md`, its pages for the endpoints the
+     story uses, and `our-usage.md`. Its rules (permissions, failure handling, limits) bind the plan; the
+     plan names the pack version it relied on. No pack for a service the story calls: say so, and offer
+     `/context-external create <name>` before planning.
    - If `pages-for` names nothing for a part of the story, look in the index in AGENTS.md (and the home
      repo's AGENTS.md) for that topic and read only the page it points to.
    - Do not list or read whole context folders (`docs/context/`, the home repo's `context/`): a large product

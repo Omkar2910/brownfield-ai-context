@@ -8,6 +8,7 @@
 //   node scripts/hub.mjs status                       per repo: cloned? context? context check result
 //   node scripts/hub.mjs clone <area|repo|all> [--run] print (or run) git clone for missing repos
 //   node scripts/hub.mjs contracts [--sync]           compare services' API contracts with contracts/<service>/
+//   (external services, catalog.json "external": node .ai-kit/context-tools.cjs external [--sync])
 //   node scripts/hub.mjs check                        every [anchor: repo:path] in the hub resolves in the cloned repos;
 //                                                     lines whose anchored code changed since their page was verified
 //   node scripts/hub.mjs readiness [--json]           readiness score of the hub's own context
@@ -25,6 +26,8 @@ const hub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalog = JSON.parse(fs.readFileSync(path.join(hub, 'catalog.json'), 'utf8'));
 const reposDir = path.resolve(hub, catalog.reposDir || '..');
 const repos = catalog.repos;
+// Services we call but do not own: not cloned, known through their context pack (context/external/<name>/).
+const external = catalog.external || [];
 const byName = new Map(repos.map(r => [r.name, r]));
 // The context tool: the home repo's own copy (product workspace), or a copy kept with the hub scripts.
 const hubTool = [path.join(hub, '.ai-kit', 'context-tools.cjs'), path.join(hub, 'scripts', 'context-tools.cjs')].find(p => fs.existsSync(p));
@@ -77,8 +80,18 @@ function cmdMap() {
     for (const m of mfes) lines.push(`| ${m.name} | ${services.map(s => ((m.calls || []).includes(s.name) ? '●' : '')).join(' | ')} |`);
     lines.push('', 'A change to a service API affects every micro-frontend marked in its column.', '');
   }
+  if (external.length) {
+    lines.push('## External services (not ours)', '', '| Service | What it does | Owner | Context pack | Called by |', '| --- | --- | --- | --- | --- |');
+    for (const e of external) {
+      const callers = [...new Set([...(e.calledBy || []), ...repos.filter(r => (r.calls || []).includes(e.name)).map(r => r.name)])];
+      lines.push(`| ${e.name} | ${e.description || ''} | ${e.owner || ''} | \`${e.pack || `context/external/${e.name}`}\` ${e.version || ''} | ${callers.join(', ') || '—'} |`);
+    }
+    lines.push('', 'Read a service\'s pack (README first) before changing code that calls it. Update a pack: `node .ai-kit/context-tools.cjs external <name> --sync`.', '');
+  }
   lines.push('## Diagram', '', '```mermaid', 'graph LR');
   for (const r of repos) lines.push(`  ${r.name.replace(/-/g, '_')}["${r.name}"]`);
+  for (const e of external) lines.push(`  ${e.name.replace(/-/g, '_')}(["${e.name} (external)"])`);
+  for (const e of external) for (const c of e.calledBy || []) if (!(byName.get(c) || {}).calls?.includes(e.name)) lines.push(`  ${c.replace(/-/g, '_')} -->|calls| ${e.name.replace(/-/g, '_')}`);
   for (const r of repos) {
     for (const c of r.calls || []) lines.push(`  ${r.name.replace(/-/g, '_')} -->|calls| ${c.replace(/-/g, '_')}`);
     for (const u of r.uses || []) lines.push(`  ${r.name.replace(/-/g, '_')} -.->|uses| ${u.replace(/-/g, '_')}`);
@@ -88,7 +101,7 @@ function cmdMap() {
   const out = path.join(hub, 'context', 'system-map.md');
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, lines.join('\n'));
-  console.log(`wrote context/system-map.md (${repos.length} repos)`);
+  console.log(`wrote context/system-map.md (${repos.length} repos${external.length ? `, ${external.length} external` : ''})`);
 }
 
 // ---------------------------------------------------------------- workspace
@@ -150,6 +163,11 @@ function cmdStatus() {
     let score = '';
     if (tool) { try { const j = JSON.parse(execFileSync('node', [tool, 'readiness', '--json', '--repo', dir], { encoding: 'utf8' })); score = `readiness ${j.total} (${j.band})`; scores.push(j.total); } catch { score = 'readiness n/a'; } }
     console.log(`  ✓ ${r.name.padEnd(22)} ${agents.padEnd(14)} ${graph.padEnd(12)} ${score.padEnd(30)} ${result}`);
+  }
+  for (const e of external) {
+    const dir = path.join(hub, e.pack || `context/external/${e.name}`);
+    let v = null; try { v = JSON.parse(fs.readFileSync(path.join(dir, 'pack.json'), 'utf8')).version; } catch { /* none */ }
+    console.log(`  ◇ ${e.name.padEnd(22)} external: ${fs.existsSync(dir) ? `pack ${v || '(no version)'}` : 'no context pack yet'}`);
   }
   if (scores.length) console.log(`Average readiness across ${scores.length} repo(s): ${Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)}`);
 }

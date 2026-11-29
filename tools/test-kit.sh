@@ -324,4 +324,54 @@ out=$(node "$NT" readiness --repo "$N/orders"); has "$out" "name the code they d
 printf '# Old\n- `RetiredThing` used to run nightly.\n' > "$N/product-context/context/old.md"
 out=$(cd "$N/product-context" && node scripts/hub.mjs check || true); has "$out" "names \`RetiredThing\`, which no cloned repo has" "hub check lists names no repo has"
 
+echo "17. External services: context packs"
+X="$T/ext"; mkrepo "$X/ciam"; mkdir -p "$X/ciam/docs/context/consumers" "$X/ciam/src/main/resources/openapi"
+printf -- '---\naudience: consumers\nstatus: stable\n---\n# ciam\n- Ask `PermissionDecision` via POST /permissions/check. [anchor: src/main/java/com/ex/Internal.java]\n' > "$X/ciam/docs/context/consumers/README.md"
+printf -- '---\nstatus: stable\n---\n# Internals\n- `PolicyCacheWarmer` runs hourly.\n' > "$X/ciam/docs/context/internals.md"
+printf 'openapi: 3.0.0\ninfo: { title: ciam, version: 1.4.0 }\npaths:\n  /permissions/check:\n    post: { requestBody: { content: { application/json: { schema: { properties: { subject: {}, permission: {}, resource: {} } } } } } }\n' > "$X/ciam/src/main/resources/openapi/ciam-openapi.yaml"
+git -C "$X/ciam" add -A; git -C "$X/ciam" commit -qm docs --no-verify
+PUB="$X/org-context/external/ciam-service"
+out=$(node "$NT" pack --repo "$X/ciam" --name ciam-service --version 1.4.0 --out "$PUB")
+has "$out" "README.md" "pack: takes the pages marked audience: consumers"
+[ -f "$PUB/api/ciam-openapi.yaml" ] && ok "pack: takes the API contract" || bad "pack: takes the API contract"
+[ -f "$PUB/pages/internals.md" ] && bad "pack: leaves internal pages out" || ok "pack: leaves internal pages out"
+grep -q '"version": "1.4.0"' "$PUB/pack.json" && ok "pack: writes pack.json with the version" || bad "pack: writes pack.json with the version"
+grep -q "anchor:" "$PUB/README.md" && bad "pack: drops anchors into the provider's code" || ok "pack: drops anchors into the provider's code"
+printf -- '---\naudience: consumers\n---\n# Keys\n- client_secret: s3cr3tvalue99\n' > "$X/ciam/docs/context/consumers/keys.md"
+out=$(node "$NT" pack --repo "$X/ciam" --out "$X/tmp-pack" || true); has "$out" "Refused" "pack: refuses a page that holds a secret"
+rm "$X/ciam/docs/context/consumers/keys.md"
+# The consumer: the names-check workspace from section 16 calls it.
+mkdir -p "$N/product-context/context/external"; cp -r "$PUB" "$N/product-context/context/external/ciam-service"
+printf '# How we call ciam-service\n- `OrderService` asks it before cancelling; decisions cached 60 s.\n' > "$N/product-context/context/external/ciam-service/our-usage.md"
+python3 - "$N/product-context/catalog.json" "$PUB" <<'EOF'
+import json, sys
+c = json.load(open(sys.argv[1])); c['external'] = [{"name": "ciam-service", "owner": "platform-team", "pack": "context/external/ciam-service", "source": sys.argv[2], "version": "1.4.0", "calledBy": ["orders"]}]
+json.dump(c, open(sys.argv[1], 'w'), indent=2)
+EOF
+git -C "$N/product-context" add -A; git -C "$N/product-context" commit -qm "ciam pack" --no-verify
+out=$(node "$NT" external --repo "$N/product-context"); has "$out" "ciam-service: pack 1.4.0" "external: lists the pack and its version"; has "$out" "up to date with" "external: compares with the published source"
+out=$(node "$NT" names --repo "$N/orders"); echo "$out" | grep -q "PermissionDecision" && bad "names check skips the provider's names in a pack" || ok "names check skips the provider's names in a pack"
+out=$(cd "$N/orders" && node "$NT" check --repo .); echo "$out" | grep -q "ERROR" && bad "a pack's anchors are not checked against our code" || ok "a pack's anchors are not checked against our code"
+sed -i 's/OrderService/OrderServiceGone/' "$N/product-context/context/external/ciam-service/our-usage.md"
+out=$(node "$NT" names --repo "$N/orders"); has "$out" "our-usage.md:2  names \`OrderServiceGone\`" "names check covers our-usage.md (our code)"
+git -C "$N/product-context" checkout -q -- .
+printf -- '- On a 5xx, deny (fail closed).\n' >> "$X/ciam/docs/context/consumers/README.md"; git -C "$X/ciam" commit -qam "fail closed" --no-verify
+node "$NT" pack --repo "$X/ciam" --name ciam-service --version 1.5.0 --out "$PUB" >/dev/null
+out=$(node "$NT" external --repo "$N/product-context"); has "$out" "has 1.5.0" "external: says when the source has a newer version"
+out=$(node "$NT" external ciam-service --sync --repo "$N/product-context"); has "$out" "1.4.0 → 1.5.0" "external --sync updates the copy"
+grep -q "fail closed" "$N/product-context/context/external/ciam-service/README.md" && ok "the copy has the new rule" || bad "the copy has the new rule"
+grep -q '"version": "1.5.0"' "$N/product-context/catalog.json" && ok "external --sync records the version in catalog.json" || bad "external --sync records the version in catalog.json"
+[ -f "$N/product-context/context/external/ciam-service/our-usage.md" ] && ok "external --sync keeps our-usage.md" || bad "external --sync keeps our-usage.md"
+sed -i 's/subject: {}/subjectId: {}/' "$X/ciam/src/main/resources/openapi/ciam-openapi.yaml"; git -C "$X/ciam" commit -qam "subjectId" --no-verify
+node "$NT" pack --repo "$X/ciam" --name ciam-service --version 1.6.0 --out "$PUB" >/dev/null; node "$NT" external ciam-service --sync --repo "$N/product-context" >/dev/null
+printf -- '- We send the user id as `subjectId`.\n' >> "$N/product-context/context/external/ciam-service/our-usage.md"; git -C "$N/product-context" add -A; git -C "$N/product-context" commit -qm "1.6.0" --no-verify
+out=$(node "$NT" names --repo "$N/orders"); echo "$out" | grep -q "subjectId" && bad "a field in the pack's contract counts as existing" || ok "a field in the pack's contract counts as existing"
+sed -i 's/subjectId: {}/subjectRef: {}/' "$X/ciam/src/main/resources/openapi/ciam-openapi.yaml"; git -C "$X/ciam" commit -qam "rename" --no-verify
+node "$NT" pack --repo "$X/ciam" --name ciam-service --version 2.0.0 --out "$PUB" >/dev/null; node "$NT" external ciam-service --sync --repo "$N/product-context" >/dev/null
+out=$(node "$NT" names --repo "$N/orders"); has "$out" "our-usage.md:3  names \`subjectId\`" "after an update renames a field, our-usage.md naming the old one warns"
+git -C "$N/product-context" add -A
+out=$(cd "$N/product-context" && node "$NT" check --staged --repo .); has "$out" "names \`subjectId\`, which this change removes" "committing the update warns about our pages naming the removed field"
+(cd "$N/product-context" && node scripts/hub.mjs map >/dev/null); grep -q "External services (not ours)" "$N/product-context/context/system-map.md" && ok "system map lists external services" || bad "system map lists external services"
+out=$(cd "$N/product-context" && node scripts/hub.mjs status); has "$out" "external: pack 2.0.0" "hub status shows the pack version"
+
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

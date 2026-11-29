@@ -134,6 +134,8 @@ node .ai-kit/context-tools.cjs review <page|folder> --by <name>   # a person mar
 node .ai-kit/context-tools.cjs usage [--days 90]                   # which context pages agents opened, and which nobody did
 node .ai-kit/context-tools.cjs names [--all]                       # code names the pages mention, and the ones the code does not have
 node .ai-kit/context-tools.cjs schemas [--write]                   # which repo changes and which reads each database schema
+node .ai-kit/context-tools.cjs external [<name>] [--sync]          # context packs of services we call but do not own; update them
+node .ai-kit/context-tools.cjs pack [--version <v>] [--out <dir>]  # provider: build this service's context pack for its callers
 node .ai-kit/context-tools.cjs conventions [name|type|check-branch|check-title]   # branch and pull request naming
 node .ai-kit/context-tools.cjs ci --base origin/main      # the pull request check
 node .ai-kit/context-tools.cjs mcp                        # MCP server on stdio (preview)

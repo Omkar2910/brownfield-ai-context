@@ -1,6 +1,6 @@
 # AI Context Kit: Architecture
 
-Kit 2.5.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+Kit 2.6.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
 
 ## Summary
@@ -76,6 +76,7 @@ script.
 | `/context-update` | When checks flag stale lines, after a migration or a kit upgrade | Fixes only the flagged lines; converts page format; refreshes table pages |
 | `/context-learn` | When the agent was corrected | Turns the correction into a permanent rule |
 | `/onboard-me` | A new joiner's first day | 30-minute guided tour from the same knowledge |
+| `/context-external` | A story calls a service you do not own, or others call yours | Creates, publishes or updates a service's context pack (see [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)) |
 | `/kit-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | Follows `kit/SETUP-AGENT.md`: asks once, shows the setup plan, runs it after a yes |
 | Context-steward agent | Monthly or on request | A restricted agent that may only edit knowledge files; a guard hook blocks code and org-rule edits |
 | Design-reviewer agent | After the change's documents exist | Read-only review with no memory of the chat that wrote the plan: traceability, truth to the code, rules, contracts, tests, context impact |
@@ -90,7 +91,7 @@ the result whether or not the agent hooks run.
 
 | Component | Installed at | When it runs | What it does |
 | --- | --- | --- | --- |
-| Context tool | `.ai-kit/context-tools.cjs` (one file, no dependencies) | Called by every check below | Reads page names, anchors and page metadata; `check`, `names`, `schemas`, `status`, `doctor`, `readiness`, `pages-for` (pages that anchor or name a file; in a workspace also the product pages), `migrate`, `schema-import`, `review`, `usage`, `conventions`, `ci`, `mcp` and four hook commands; logs each hook run and each context page an agent opens in `.git/ai-kit/` |
+| Context tool | `.ai-kit/context-tools.cjs` (one file, no dependencies) | Called by every check below | Reads page names, anchors and page metadata; `check`, `names`, `schemas`, `external`, `pack`, `status`, `doctor`, `readiness`, `pages-for` (pages that anchor or name a file; in a workspace also the product pages), `migrate`, `schema-import`, `review`, `usage`, `conventions`, `ci`, `mcp` and four hook commands; logs each hook run and each context page an agent opens in `.git/ai-kit/` |
 | Agent hooks | `.github/hooks/ai-context.json` (Copilot), `.claude/settings.json` (Claude Code) | Chat start, after each edit or read, before the agent finishes | Health note; "this file is described by line 12"; one request to re-check lines the agent's own edits touched; a record of each context page the agent opens, for `usage`. Duplicate calls ignored |
 | Git hooks | `.githooks/pre-commit`, `post-commit`, `post-merge`, `post-checkout` | Commit, merge, branch switch | Refuse commits with broken anchors; warn when the commit removes a name a page mentions (this repo's pages and, in a workspace, the home repo's), when a migration changes a schema another repo owns or several share, and about table pages out of date with the schema file or the code; rebuild the code map in the background |
 | PR template | `.azuredevops/pull_request_template.md` | Every pull request | Checklist: plan reviewed, every scenario tested, knowledge updated |
@@ -144,6 +145,15 @@ no name to point at (a folder convention, a config file). In the home repo they 
 commit; a changed anchored file warns. In a test on a 31-page product (14 runs, Claude Code), pages with and
 without anchors gave the same results: the agent found the pages by searching for the names it was about to
 change before it edited, so the kit no longer asks for anchors on every line.
+
+**Services you do not own.** A service another team owns (an authorization service, a vendor's identity
+provider) is known through its **context pack**: `README.md`, its API contract, pages for callers and
+`pack.json` with a version, published by the owner or written by your team until they do. One read-only copy
+lives at the highest level that calls it (organisation context repo, home repo, or one repo's
+`docs/context/external/`), next to `our-usage.md`, which names your code. `catalog.json` lists these
+services under `"external"`; `/story-start` reads the packs of the services a repo calls; `context-tools
+external --sync` updates a copy; the names check skips the pack's own pages and warns when an update removes
+a name your pages use. Details: [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md).
 
 **Database schemas and where their pages live.** One schema export and one set of table pages per schema,
 kept by whoever changes that schema, next to its migrations: one service (the usual case; a service with two
