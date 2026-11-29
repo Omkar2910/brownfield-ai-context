@@ -163,7 +163,7 @@ covers all four with five parts:</p>
 <li><strong>Less is more.</strong> Long, generated context files make agents slower and often <em>less</em> accurate.
    Keep <code>AGENTS.md</code> around 100 lines and only include what the code does not make obvious.</li>
 <li><strong>Agents read what is always loaded, and often skip the rest.</strong> Put the critical rules in <code>AGENTS.md</code>
-   with a short "where to look" list, and call skills <strong>by name</strong> (<code>/story-start</code>) instead of
+   with a short "where to look" list, and call skills <strong>by name</strong> (<code>/ctx-story-start</code>) instead of
    hoping the agent picks them up.</li>
 <li><strong>The biggest gains come from agreeing on the plan and testing, not from more context.</strong> That is why
    the workflow has a human review of the OpenSpec proposal before any code, and a verify step after.</li>
@@ -172,22 +172,22 @@ covers all four with five parts:</p>
 <h2 id="2-the-workflow-in-one-picture">2. The workflow in one picture</h2>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code> One-time per repo                     Every story
  ─────────────────                     ───────────
- install kit (--graphify)              /story-start   read story; code map finds the files
+ install kit (--graphify)              /ctx-story-start   read story; code map finds the files
      │                                        │            and what depends on them
  build code map (Graphify)             /opsx-propose       proposal, spec changes, design (if
      │                                        │            needed), tasks: OpenSpec's own documents
- /context-create                    YOU REVIEW          ← the most important step
-     │                                 design-reviewer     fresh-eyes check of the plan
+ /ctx-create                    YOU REVIEW          ← the most important step
+     │                                 ctx-design-reviewer     fresh-eyes check of the plan
  review + commit                              │
      │                                 /opsx-apply         agent codes task by task
  doctor: is it all wired up?                  │
                                               │            (hooks remind it about context)
-                                       /story-finish       tests, impact (graphify affected),
+                                       /ctx-story-finish       tests, impact (graphify affected),
                                               │            /opsx-verify, context check, PR text
                                        pull request        (you, or the agent with your approval)
                                               │
                                        /opsx-archive       PR approved: specs updated,
-                                       /context-learn      code map refreshed by git hooks,
+                                       /ctx-learn      code map refreshed by git hooks,
                                                            mistakes turned into rules
 </code></pre></div>
 <p>The full table of steps and tools, including optional ones, is in <a href="toolbox.html">TOOLBOX.md</a>.</p>
@@ -258,51 +258,51 @@ one line to add). Use <code>--dry-run</code> first if you want to see the list w
 </thead>
 <tbody>
 <tr>
-<td><code>.github/skills/context-create/</code></td>
+<td><code>.github/skills/ctx-create/</code></td>
 <td>Creates the context every chat reads: <code>AGENTS.md</code>, rule files, architecture and traps (Step 6)</td>
 </tr>
 <tr>
-<td><code>.github/skills/context-deep/</code></td>
+<td><code>.github/skills/ctx-deep/</code></td>
 <td>Builds the in-depth pages, from a menu: the ones the next stories need, all, the ones you pick, or none</td>
 </tr>
 <tr>
-<td><code>.github/skills/context-update/</code></td>
+<td><code>.github/skills/ctx-update/</code></td>
 <td>Updates only the context lines a change made out of date; also page format after a kit upgrade</td>
 </tr>
 <tr>
-<td><code>.github/skills/context-assess/</code></td>
+<td><code>.github/skills/ctx-assess/</code></td>
 <td>Readiness score with evidence (Step 6b)</td>
 </tr>
 <tr>
-<td><code>.github/skills/context-learn/</code></td>
+<td><code>.github/skills/ctx-learn/</code></td>
 <td>Turns an agent mistake or review comment into a short rule in the right file</td>
 </tr>
 <tr>
-<td><code>.github/skills/story-start/</code></td>
+<td><code>.github/skills/ctx-story-start/</code></td>
 <td>Starts a story: reads it, gathers just the context it needs, prepares the change</td>
 </tr>
 <tr>
-<td><code>.github/skills/story-finish/</code></td>
+<td><code>.github/skills/ctx-story-finish/</code></td>
 <td>Ends a story: tests, verify, context check, PR description</td>
 </tr>
 <tr>
-<td><code>.github/skills/bug-start/</code></td>
+<td><code>.github/skills/ctx-bug-start/</code></td>
 <td>Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix</td>
 </tr>
 <tr>
-<td><code>.github/skills/pr-review/</code></td>
+<td><code>.github/skills/ctx-pr-review/</code></td>
 <td>Reviews a branch or pull request against the repo's rules, pages and checks; never approves</td>
 </tr>
 <tr>
-<td><code>.github/skills/onboard-me/</code></td>
+<td><code>.github/skills/ctx-onboard/</code></td>
 <td>15-minute tour for a new team member</td>
 </tr>
 <tr>
-<td><code>.github/agents/context-steward.agent.md</code></td>
+<td><code>.github/agents/ctx-steward.agent.md</code></td>
 <td>An agent that only maintains context files</td>
 </tr>
 <tr>
-<td><code>.github/agents/design-reviewer.agent.md</code></td>
+<td><code>.github/agents/ctx-design-reviewer.agent.md</code></td>
 <td>A read-only agent that reviews a story's plan with fresh eyes before code</td>
 </tr>
 <tr>
@@ -381,18 +381,18 @@ Open <code>graphify-out/graph.html</code> in a browser to see your code as a pic
 its code, and update context lines before archiving. Nothing else about OpenSpec changes, so OpenSpec
 upgrades work as usual.</p>
 <p><strong>Your own technical design or test-scenario format:</strong> keep it as your own skill (in the skills folder)
-and run it after <code>/opsx-propose</code>; <code>/story-start</code> reminds you. Upgraded from kit 2.0, which used a custom
+and run it after <code>/opsx-propose</code>; <code>/ctx-story-start</code> reminds you. Upgraded from kit 2.0, which used a custom
 "story-tdd" workflow? <code>--upgrade</code> switches the repo back to OpenSpec's default; changes already started keep
 theirs until they are archived.</p>
-<p>Not using OpenSpec? <code>/story-start</code> writes one short <code>docs/stories/&lt;story-id&gt;/plan.md</code> (why, what changes,
+<p>Not using OpenSpec? <code>/ctx-story-start</code> writes one short <code>docs/stories/&lt;story-id&gt;/plan.md</code> (why, what changes,
 acceptance checks, approach if needed, test-first tasks) and waits for your approval before any code.</p>
 <h3 id="step-5-check-that-vs-code-sees-everything">Step 5 — Check that VS Code sees everything</h3>
 <ol>
 <li>Open the service repo in VS Code. Restart VS Code if it was already open (new commands load on start).</li>
 <li>Open the Chat view, switch to <strong>Agent</strong> mode, and pick your model (for example Claude Sonnet 5.5).</li>
 <li>Run <strong>Chat: Open Customizations</strong> from the Command Palette. You should see:
-   - <strong>Skills:</strong> <code>context-create</code>, <code>context-deep</code>, <code>context-update</code>, <code>context-assess</code>, <code>context-learn</code>, <code>context-external</code>, <code>story-start</code>, <code>story-finish</code>, <code>bug-start</code>, <code>pr-review</code>, <code>onboard-me</code>, <code>kit-setup</code>, plus the <code>openspec-*</code> skills
-   - <strong>Agents:</strong> <code>context-steward</code>, <code>design-reviewer</code>
+   - <strong>Skills:</strong> <code>ctx-create</code>, <code>ctx-deep</code>, <code>ctx-update</code>, <code>ctx-assess</code>, <code>ctx-learn</code>, <code>ctx-external</code>, <code>ctx-story-start</code>, <code>ctx-story-finish</code>, <code>ctx-bug-start</code>, <code>ctx-pr-review</code>, <code>ctx-onboard</code>, <code>ctx-setup</code>, plus the <code>openspec-*</code> skills
+   - <strong>Agents:</strong> <code>ctx-steward</code>, <code>ctx-design-reviewer</code>
    - <strong>MCP servers:</strong> <code>graphify</code> (open the MCP view or run <strong>MCP: List Servers</strong>, start it, and trust it the first time)
    - <strong>Hooks:</strong> <code>ai-context.json</code> (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)</li>
 <li>Type <code>/</code> in the chat box: the skills and the <code>/opsx-*</code> commands should appear.</li>
@@ -405,7 +405,7 @@ relying on hooks: <strong>What changed</strong> (files, as links), <strong>Check
 <strong>Next</strong> (the exact next step).</p>
 <h3 id="step-6-create-the-context-3060-minutes">Step 6 — Create the context (30–60 minutes)</h3>
 <p>In agent mode, type:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>/context-create
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>/ctx-create
 </code></pre></div>
 <p>The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions (what do new joiners get
 wrong, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
@@ -428,7 +428,7 @@ one service repo.</p>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code>node brownfield-ai-context/kit/install.mjs ../report-service --graphify
 node brownfield-ai-context/kit/install.mjs ../report-ui --graphify
 </code></pre></div>
-<p>Then run <code>/context-create</code> in each and build each code map (Step 4b) inside each repo.
+<p>Then run <code>/ctx-create</code> in each and build each code map (Step 4b) inside each repo.
 2. <strong>What each repo ends up with:</strong></p>
 <div class="tablebox"><table>
 <thead>
@@ -483,7 +483,7 @@ context repo and sync them in (<a href="org-level.html">ORG-LEVEL.md</a>).
 <ul>
 <li><strong>Set up OpenSpec in each repo</strong> that will change (<code>openspec init</code>, then the kit installer again in that
   repo). Each repo has its own <code>openspec/</code> folder; nothing is shared between them.</li>
-<li><strong><code>/story-start</code> searches every repo in the window</strong>, using each repo's own code map, and shows the
+<li><strong><code>/ctx-story-start</code> searches every repo in the window</strong>, using each repo's own code map, and shows the
   pack in the chat: one section per repo, every file a clickable link, the order to plan them in, and open
   questions.</li>
 <li><strong>It then creates one change per repo that changes, with the same change id</strong>, e.g.
@@ -546,7 +546,7 @@ root folder. Keep the root <code>AGENTS.md</code> short (shared rules and the ma
 <p>When your team or management wants a full reference of the service (architecture, business rules, data,
 API, dependencies, security, testing, operations, decisions) and a readiness score:</p>
 <ol>
-<li><strong>Type <code>/context-deep</code>.</strong> It shows the pages this repo can have (missing, draft or reviewed) and asks which
+<li><strong>Type <code>/ctx-deep</code>.</strong> It shows the pages this repo can have (missing, draft or reviewed) and asks which
    to build: recommended for the next stories, all of them, or the ones you pick. Then it builds them one at a
    time in <code>docs/context/</code>, every fact naming its code, unproven claims under "Unverified". Check each page as
    it appears. Write a page when a story needed the knowledge or the agent made a mistake, not all of them up
@@ -555,7 +555,7 @@ API, dependencies, security, testing, operations, decisions) and a readiness sco
 <li><strong>Data pages.</strong> If you can get a schema file (a DDL dump such as <code>pg_dump --schema-only</code> or a DB viewer's
    "Generate DDL", exported once by a person with a read-only user from a development or QA database),
    one file per schema, save it as <code>docs/context/data/&lt;schema&gt;/schema.sql</code> (<code>node .ai-kit/context-tools.cjs schemas</code>
-   prints the command for each schema, and which repo keeps it) and run <code>/context-deep data</code>, which runs
+   prints the command for each schema, and which repo keeps it) and run <code>/ctx-deep data</code>, which runs
    <code>schema-import docs/context/data/&lt;schema&gt;/schema.sql --out docs/context/data/&lt;schema&gt;</code>. It writes one page per table,
    linked to the entity, repository, SQL and migrations that use it; the skill then asks you only what the
    code cannot answer (what status values mean, where <code>_id</code> columns without a foreign key point).
@@ -564,7 +564,7 @@ API, dependencies, security, testing, operations, decisions) and a readiness sco
 <li><strong>Review.</strong> Each page's owner reads it against the code, resolves the Unverified lines, then runs
    <code>node .ai-kit/context-tools.cjs review &lt;page or folder&gt; --by &lt;name&gt;</code> in their own terminal (it sets the
    page to reviewed; an agent cannot run it).</li>
-<li><strong>Score it.</strong> Type <code>/context-assess</code>. You get the 0–100 score, its band, and the three gaps that would
+<li><strong>Score it.</strong> Type <code>/ctx-assess</code>. You get the 0–100 score, its band, and the three gaps that would
    raise it most. Or run <code>node .ai-kit/context-tools.cjs readiness</code> any time.</li>
 <li><strong>Commit</strong> through a normal PR. From then on, stories keep the pages current (Phase 2 and 4 below).</li>
 </ol>
@@ -618,7 +618,7 @@ it in as you go — the numbers in it are what make the demo convincing.</p>
 </ul>
 <h3 id="phase-1-understand-the-story-2040-minutes">Phase 1 — Understand the story (20–40 minutes)</h3>
 <p><strong>Type:</strong></p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>/story-start &lt;story ID or paste the story text&gt;
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>/ctx-story-start &lt;story ID or paste the story text&gt;
 </code></pre></div>
 <p><strong>Check:</strong> the agent's summary matches the story; the 3–8 files it lists are the right ones (it finds
 them with the code map, and runs <code>graphify affected</code> to list what depends on them); its open
@@ -634,7 +634,7 @@ It also <strong>sizes the story</strong> and recommends a path. You decide:</p>
 <tbody>
 <tr>
 <td>Tiny: one or two files, no API, data or permission change</td>
-<td>No change folder. Failing test, fix, <code>/story-finish</code>.</td>
+<td>No change folder. Failing test, fix, <code>/ctx-story-finish</code>.</td>
 </tr>
 <tr>
 <td>Small: one repo, one layer or a small slice</td>
@@ -656,16 +656,16 @@ It also <strong>sizes the story</strong> and recommends a path. You decide:</p>
 <p><strong>Type:</strong></p>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code>/opsx-propose &lt;change-id&gt;   (use openspec/changes/&lt;change-id&gt;/context.md)
 </code></pre></div>
-<p>It says the change already exists (<code>/story-start</code> created it): choose <strong>continue</strong>.
+<p>It says the change already exists (<code>/ctx-story-start</code> created it): choose <strong>continue</strong>.
 <strong>Check — this is the most important step in the whole workflow:</strong>
 - <code>proposal.md</code>: is the scope right? Anything out of scope that crept in?
 - <code>specs/.../spec.md</code>: are the requirements and scenarios what the story really means? Missing edge cases (permissions, empty data, large data, errors)?
 - <code>design.md</code>, if there is one: does it follow your codebase's patterns? Are the API, data changes and rollback right?
 - <code>tasks.md</code>: small, ordered steps, each starting with its test? Does every scenario have a task that tests it, including the denied, empty, large and failure cases?
 - If your team has its own technical design or test-scenario skill, run it now and review its output too.</p>
-<p><strong>Then get a fresh-eyes review.</strong> <code>/story-start</code> asks the <code>design-reviewer</code> agent to read the change with no
+<p><strong>Then get a fresh-eyes review.</strong> <code>/ctx-story-start</code> asks the <code>ctx-design-reviewer</code> agent to read the change with no
 memory of this chat (Claude Code runs it as a subagent; in VS Code pick it in the agent list in a new chat
-and give it the change id; in Codex start a new session and use the <code>design-review</code> skill). It reports
+and give it the change id; in Codex start a new session and use the <code>ctx-design-review</code> skill). It reports
 requirements without a test, files that don't exist, rules the design breaks and missing context updates.</p>
 <p>Edit the files directly or ask the agent to change them. <strong>Show the proposal and spec to your tech lead</strong>
 before any code. This replaces a lot of later review comments.
@@ -681,14 +681,14 @@ straight away is not testing the change).
 context line points to, it is told which line to re-check.
 <strong>Write down:</strong> every time you corrected the agent, one line each (what it did, what was right). These
 are your <code>#agent-miss</code> notes. For anything that would trip up the agent again, run
-<code>/context-learn &lt;what happened&gt;</code> so it becomes a rule for everyone.</p>
+<code>/ctx-learn &lt;what happened&gt;</code> so it becomes a rule for everyone.</p>
 <h3 id="phase-4-finish-2040-minutes">Phase 4 — Finish (20–40 minutes)</h3>
 <p><strong>Type:</strong></p>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code>/opsx-verify &lt;change-id&gt;
-/story-finish &lt;change-id&gt;
+/ctx-story-finish &lt;change-id&gt;
 </code></pre></div>
-<p>(<code>/story-finish</code> uses the verify report you just made; it does not ask for it again.)
-<code>/opsx-verify</code> checks the code against the requirements, scenarios and <code>design.md</code>. <code>/story-finish</code> runs the tests,
+<p>(<code>/ctx-story-finish</code> uses the verify report you just made; it does not ask for it again.)
+<code>/opsx-verify</code> checks the code against the requirements, scenarios and <code>design.md</code>. <code>/ctx-story-finish</code> runs the tests,
 checks every scenario has a test that exists and passes,
 refreshes the code map and runs <code>graphify affected</code> on every class you changed (so you can confirm each
 dependent is tested), runs the context check, fixes out-of-date context lines with you, and drafts the
@@ -717,7 +717,7 @@ with the code and you don't need a second PR to a protected main branch. (Teams 
 after merge can; it just means one more small PR.) The story's documents stay there
 (<code>openspec/changes/archive/&lt;date&gt;-&lt;change-id&gt;/</code>); link them from the work item or copy them to your wiki if
 your process asks for that.
-At the end of the sprint, select the <strong>context-steward</strong> agent and type <code>sprint-digest</code>.</p>
+At the end of the sprint, select the <strong>ctx-steward</strong> agent and type <code>sprint-digest</code>.</p>
 <h3 id="rough-timeline-for-a-35-day-story">Rough timeline for a 3–5 day story</h3>
 <div class="tablebox"><table>
 <thead>
@@ -881,7 +881,7 @@ is a safe sandbox (made-up services, no company code) if you need to demo withou
 </tr>
 <tr>
 <td>Commit refused by the pre-commit hook</td>
-<td>A context line points at a file that moved or was deleted. Fix the line (or run <code>/context-update</code>). Emergency: <code>git commit --no-verify</code>.</td>
+<td>A context line points at a file that moved or was deleted. Fix the line (or run <code>/ctx-update</code>). Emergency: <code>git commit --no-verify</code>.</td>
 </tr>
 <tr>
 <td><code>check --base</code> says the base does not exist</td>
@@ -937,7 +937,7 @@ is a safe sandbox (made-up services, no company code) if you need to demo withou
 </tr>
 <tr>
 <td><strong>Custom agent</strong></td>
-<td>A named agent with its own instructions and limited tools (here: <code>context-steward</code>)</td>
+<td>A named agent with its own instructions and limited tools (here: <code>ctx-steward</code>)</td>
 </tr>
 <tr>
 <td><strong>Hook</strong></td>

@@ -138,13 +138,13 @@ just less well.</p>
 <tr>
 <td>3. Create context</td>
 <td>Lean <code>AGENTS.md</code>, scoped rules, <code>docs/context/</code>, guided by the code map</td>
-<td><code>/context-create</code> skill</td>
+<td><code>/ctx-create</code> skill</td>
 <td>Core</td>
 </tr>
 <tr>
 <td>3b. In-depth reference and score</td>
 <td>One reviewed page per dimension (architecture, domain, data, API, dependencies, security, testing, operations, decisions); readiness score 0–100</td>
-<td><code>/context-deep</code>, <code>/context-assess</code>, <code>context-tools readiness</code></td>
+<td><code>/ctx-deep</code>, <code>/ctx-assess</code>, <code>context-tools readiness</code></td>
 <td>When the team or management needs it</td>
 </tr>
 <tr>
@@ -168,7 +168,7 @@ just less well.</p>
 <tr>
 <td>6. Gather task context</td>
 <td>Relevant files, dependents, rules, traps — nothing else</td>
-<td><code>/story-start</code> + Graphify <code>query_graph</code> / <code>affected</code></td>
+<td><code>/ctx-story-start</code> + Graphify <code>query_graph</code> / <code>affected</code></td>
 <td>Core (+ Graphify)</td>
 </tr>
 <tr>
@@ -180,7 +180,7 @@ just less well.</p>
 <tr>
 <td>8. Agree the plan</td>
 <td>Proposal, spec scenarios, design (if needed), test-first tasks, fresh-eyes review — <strong>approved by a person</strong></td>
-<td><code>/opsx-propose</code>, then the <code>design-reviewer</code> agent (or <code>plan.md</code> from <code>/story-start</code>)</td>
+<td><code>/opsx-propose</code>, then the <code>ctx-design-reviewer</code> agent (or <code>plan.md</code> from <code>/ctx-story-start</code>)</td>
 <td>Core</td>
 </tr>
 <tr>
@@ -198,13 +198,13 @@ just less well.</p>
 <tr>
 <td>11. Check</td>
 <td>Tests for every scenario passing, impact of changes, spec and design coverage, context freshness</td>
-<td><code>/story-finish</code> + <code>/opsx-verify</code> + Graphify <code>affected</code> + <code>context-tools check</code></td>
+<td><code>/ctx-story-finish</code> + <code>/opsx-verify</code> + Graphify <code>affected</code> + <code>context-tools check</code></td>
 <td>Core</td>
 </tr>
 <tr>
 <td>12. Pull request</td>
 <td>Description drafted; created by you or by the agent with approval</td>
-<td><code>/story-finish</code>, Azure DevOps MCP <em>(optional)</em>, PR template</td>
+<td><code>/ctx-story-finish</code>, Azure DevOps MCP <em>(optional)</em>, PR template</td>
 <td>Core</td>
 </tr>
 <tr>
@@ -222,13 +222,13 @@ just less well.</p>
 <tr>
 <td>14b. Keep what the story taught</td>
 <td>Area page in <code>docs/context/</code> when understanding the area took a lot of tracing</td>
-<td><code>/story-finish</code> step 6</td>
+<td><code>/ctx-story-finish</code> step 6</td>
 <td>When it applies</td>
 </tr>
 <tr>
 <td>15. Learn</td>
 <td>Agent mistakes and repeated review comments become rules</td>
-<td><code>/context-learn</code></td>
+<td><code>/ctx-learn</code></td>
 <td>Core</td>
 </tr>
 <tr>
@@ -240,7 +240,7 @@ just less well.</p>
 <tr>
 <td>16. Upkeep</td>
 <td>Digest, prune, review against the code map</td>
-<td><code>context-steward</code> agent</td>
+<td><code>ctx-steward</code> agent</td>
 <td>Core</td>
 </tr>
 </tbody>
@@ -268,22 +268,22 @@ just less well.</p>
 <td><strong>AGENTS.md + scoped instructions + docs/context</strong></td>
 <td>Lasting context</td>
 <td>Repo</td>
-<td>Created by <code>/context-create</code></td>
+<td>Created by <code>/ctx-create</code></td>
 </tr>
 <tr>
 <td><strong>Kit skills</strong></td>
-<td><code>context-create</code> (quick and deep), <code>context-assess</code>, <code>story-start</code>, <code>story-finish</code>, <code>context-update</code>, <code>context-learn</code>, <code>onboard-me</code>; each ends with What changed · Checks · Next</td>
+<td><code>ctx-create</code> (quick and deep), <code>ctx-assess</code>, <code>ctx-story-start</code>, <code>ctx-story-finish</code>, <code>ctx-update</code>, <code>ctx-learn</code>, <code>ctx-onboard</code>; each ends with What changed · Checks · Next</td>
 <td><code>.github/skills/</code> (Claude Code <code>.claude/skills/</code>, Codex <code>.agents/skills/</code>)</td>
 <td>Call by name; agents often skip skills they are not told to use</td>
 </tr>
 <tr>
-<td><strong>context-steward agent</strong></td>
+<td><strong>ctx-steward agent</strong></td>
 <td>Maintains context files only</td>
 <td><code>.github/agents/</code></td>
 <td>Sprint and quarter upkeep</td>
 </tr>
 <tr>
-<td><strong>design-reviewer agent</strong></td>
+<td><strong>ctx-design-reviewer agent</strong></td>
 <td>Fresh-eyes, read-only review of the plan before code</td>
 <td><code>.github/agents/</code></td>
 <td>Starts with no memory of the chat that wrote the plan</td>
@@ -363,7 +363,7 @@ just less well.</p>
 </tr>
 <tr>
 <td><strong>Static analysis (for example SonarQube)</strong></td>
-<td>Add its findings to the story-finish check</td>
+<td>Add its findings to the ctx-story-finish check</td>
 <td>Whatever your team already runs</td>
 </tr>
 <tr>
@@ -603,11 +603,11 @@ auto-approve list in VS Code settings (search settings for "auto approve"). Neve
 </tr>
 <tr>
 <td><strong>Bug fix</strong></td>
-<td>Ask the agent to find the cause with <code>query_graph</code>, check <code>known-traps.md</code>, and run <code>graphify affected</code> on what it plans to change. Fix, add a regression test, <code>/context-learn</code> if the bug came from a missing rule.</td>
+<td>Ask the agent to find the cause with <code>query_graph</code>, check <code>known-traps.md</code>, and run <code>graphify affected</code> on what it plans to change. Fix, add a regression test, <code>/ctx-learn</code> if the bug came from a missing rule.</td>
 </tr>
 <tr>
 <td><strong>Small change (under a day)</strong></td>
-<td><code>/story-start</code> (sizes it) → an OpenSpec change, or for a tiny fix just a failing test and the fix → <code>/story-finish</code>.</td>
+<td><code>/ctx-story-start</code> (sizes it) → an OpenSpec change, or for a tiny fix just a failing test and the fix → <code>/ctx-story-finish</code>.</td>
 </tr>
 <tr>
 <td><strong>Story (1–5 days)</strong></td>
@@ -619,7 +619,7 @@ auto-approve list in VS Code settings (search settings for "auto approve"). Neve
 </tr>
 <tr>
 <td><strong>Story across several micro-frontends and services</strong></td>
-<td><code>/cross-repo-story</code> from the product context hub; <code>hub.mjs workspace</code> for the window; producers first, shell last (<a href="multi-repo.html">MULTI-REPO.md</a>).</td>
+<td><code>/ctx-cross-repo-story</code> from the product context hub; <code>hub.mjs workspace</code> for the window; producers first, shell last (<a href="multi-repo.html">MULTI-REPO.md</a>).</td>
 </tr>
 <tr>
 <td><strong>Rewriting an old module</strong></td>
@@ -631,11 +631,11 @@ auto-approve list in VS Code settings (search settings for "auto approve"). Neve
 </tr>
 <tr>
 <td><strong>New team member</strong></td>
-<td><code>/onboard-me</code>, <code>graph.html</code>, then a small story with a buddy.</td>
+<td><code>/ctx-onboard</code>, <code>graph.html</code>, then a small story with a buddy.</td>
 </tr>
 <tr>
 <td><strong>Incident or production bug</strong></td>
-<td>Fix it, then add the trap to <code>docs/context/known-traps.md</code> with <code>/context-learn</code>.</td>
+<td>Fix it, then add the trap to <code>docs/context/known-traps.md</code> with <code>/ctx-learn</code>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -647,7 +647,7 @@ order.</p>
 <li><strong>Map it.</strong> <code>graphify god-nodes</code> and <code>graphify affected "&lt;main classes&gt;"</code> show what the module is
    built around and what outside code depends on it. <code>graphify export callflow-html</code> gives a picture
    for the team.</li>
-<li><strong>Write its context.</strong> Run <code>/context-create</code> focused on the module: a <code>docs/context/&lt;module&gt;.md</code>
+<li><strong>Write its context.</strong> Run <code>/ctx-create</code> focused on the module: a <code>docs/context/&lt;module&gt;.md</code>
    page, its traps, and scoped rules for its folders.</li>
 <li><strong>Pin down current behaviour.</strong> Before changing anything, add tests that record what it does today
    (including the odd parts). With OpenSpec, run <code>/opsx-explore</code> on the module and write baseline
@@ -660,7 +660,7 @@ order.</p>
      scratch), switch callers over, then turn its spec into OpenSpec baseline specs so later changes
      use the normal story workflow.</li>
 <li><strong>Each slice:</strong> <code>affected</code> before and after, the behaviour tests must still pass, and
-   <code>/context-update</code> as the module's structure changes.</li>
+   <code>/ctx-update</code> as the module's structure changes.</li>
 </ol>
 <hr />
 <h2 id="6-choosing-a-model">6. Choosing a model</h2>

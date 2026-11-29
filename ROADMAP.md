@@ -23,7 +23,7 @@ The kit is built in four layers. Only the thinnest one is tied to a tool.
 | --- | --- | --- |
 | **1. Knowledge** | `AGENTS.md`, `docs/context/` pages that name their code, OpenSpec specs and change folders, table pages. Plain Markdown with frontmatter in the shape of the Open Knowledge Format | No. `AGENTS.md` and MCP are both stewarded by the Linux Foundation's Agentic AI Foundation and read by every major agent |
 | **2. Checks** | `context-tools.cjs`: check, readiness, pages-for, migrate, schema-import, doctor | No. Runs from a terminal, a git hook, CI or an MCP call |
-| **3. Workflow** | Skills (`story-start`, `story-finish`, `context-*`), OpenSpec's default workflow, the design reviewer | Lightly. `SKILL.md` is a shared format; the installer places it where each tool looks |
+| **3. Workflow** | Skills (`ctx-story-start`, `ctx-story-finish`, `context-*`), OpenSpec's default workflow, the design reviewer | Lightly. `SKILL.md` is a shared format; the installer places it where each tool looks |
 | **4. Adapters** | Hook files, agent files, MCP registrations per tool | Yes, and deliberately small: `--tool` adds or removes them |
 
 Supporting a new agent means adding an adapter, never rewriting knowledge.
@@ -36,7 +36,7 @@ Supporting a new agent means adding an adapter, never rewriting knowledge.
 | Checks | Agent hooks in the editor, git hook | **Pull request check (`ci`)** runs whoever wrote the change, including a cloud agent | Policy as code: which change types may merge with which evidence |
 | Asking "what do I need to know about this file?" | After-edit hook | **MCP server (`mcp`)** and `pages-for` for agents with no editor | Context service shared across repos in a product |
 | Plan before code | OpenSpec change (proposal, specs, tasks), reviewed by a person | **Fresh-eyes design review** by an agent with no memory of the planning chat; the approved change folder is the handoff to any agent | Several reviewers with different roles; findings tracked to closure |
-| Running without a person in the chat | — | `story-start` records assumptions and stops after the plan when nobody can answer | Orchestrator assigns stories by type and readiness |
+| Running without a person in the chat | — | `ctx-story-start` records assumptions and stops after the plan when nobody can answer | Orchestrator assigns stories by type and readiness |
 | Several agent tools | Copilot, Claude Code, Codex (`--tool`) | Same | New tools added as adapters |
 | Upgrades | `--upgrade`, `migrate`: no tokens spent | Same, in CI | Same |
 | Proof it helps | Story log, readiness score | Same | Evaluation set of real stories run against each agent |
@@ -58,13 +58,13 @@ team, and every change passes the same check. That is what keeps an organisation
 
 In rough order. Each item ships only after it has been tried on real stories.
 
-**Done in 2.7: the rest of the daily workflow.** Besides stories (`/story-start`, `/story-finish`):
+**Done in 2.7: the rest of the daily workflow.** Besides stories (`/ctx-story-start`, `/ctx-story-finish`):
 
-- **Bugs:** `/bug-start` takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
+- **Bugs:** `/ctx-bug-start` takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
   convention, reproduces it with a failing test, finds the root cause, proposes the smallest fix and waits
-  for a yes, then `/story-finish`. When the cause was missing knowledge, it adds the line that would have
+  for a yes, then `/ctx-story-finish`. When the cause was missing knowledge, it adds the line that would have
   prevented it.
-- **Code review:** `/pr-review`, in a new chat, checks a branch or a colleague's pull request against the
+- **Code review:** `/ctx-pr-review`, in a new chat, checks a branch or a colleague's pull request against the
   rules, the pages for the changed files, the names and data checks, a test per change in behaviour, the
   contracts with other repos and the packs of services you do not own. It reports findings with their
   source and never approves.
@@ -80,7 +80,7 @@ In rough order. Each item ships only after it has been tried on real stories.
   later whether agents may comment on work items or open pull requests.
 - **History of past stories (to discuss separately).** Teams want what earlier sprint stories decided about a
   module. Copying the board into context would drift and grow without bound. Options to weigh: a short
-  decision log per area that `/story-finish` appends to (why, with the work item link), on-demand lookup of a
+  decision log per area that `/ctx-story-finish` appends to (why, with the work item link), on-demand lookup of a
   module's past work items through the Azure DevOps MCP server, and folding only lasting outcomes into area
   pages.
 - **Context still missing.** Possible additions, each only once a story shows the need: configuration and

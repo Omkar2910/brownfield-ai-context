@@ -176,7 +176,7 @@ context repo, or a provider repo's build output), or <code>hand-written</code> w
 shows each pack's version.</p>
 <h2 id="3-creating-a-pack-for-a-service-you-call">3. Creating a pack for a service you call</h2>
 <p><img alt="Creating, publishing and updating a context pack" src="images/external-context-flow.png" /></p>
-<p>Ask the agent: <code>/context-external create ciam-service</code>. It works through these steps:</p>
+<p>Ask the agent: <code>/ctx-external create ciam-service</code>. It works through these steps:</p>
 <ol>
 <li><strong>Where to put it.</strong> It proposes the level from the table above and asks you to confirm.</li>
 <li><strong>A published pack first.</strong> If the provider has published one (in the organisation context repo, or as
@@ -209,15 +209,15 @@ the people who own the service.</p>
    contracts, drops anchors into your code, refuses anything that looks like a secret, and writes <code>pack.json</code>
    with the version and commit.</li>
 <li>Publish the result where callers get it, usually a pull request to the organisation context repo
-   (<code>external/&lt;name&gt;/</code>), whenever a release changes the API or the rules for callers. <code>/context-external
+   (<code>external/&lt;name&gt;/</code>), whenever a release changes the API or the rules for callers. <code>/ctx-external
    publish</code> walks you through it.</li>
 </ol>
 <h2 id="5-how-a-story-uses-it">5. How a story uses it</h2>
-<p><code>/story-start</code> reads the catalogue. For every external service the story's repo calls, it reads the
+<p><code>/ctx-story-start</code> reads the catalogue. For every external service the story's repo calls, it reads the
 pack's <code>README.md</code>, the pages for the endpoints the story uses, and <code>our-usage.md</code>. The pack's rules
 (permissions, what to do on failure, limits) bind the plan, and the plan names the pack version it relied
 on.</p>
-<p>If a story calls a service that has no pack, <code>/story-start</code> says so and offers <code>/context-external create</code>
+<p>If a story calls a service that has no pack, <code>/ctx-story-start</code> says so and offers <code>/ctx-external create</code>
 before planning.</p>
 <p>Outside a story, the <code>AGENTS.md</code> line points the agent to the pack, and <code>pages-for</code> finds <code>our-usage.md</code>
 through your class names.</p>
@@ -273,7 +273,7 @@ organisation's authorization service. Without its pack, the agent has to guess:
 <div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">- orders-service calls it through `PermissionClient.check`; base URL `ciam.base-url`, timeout 800 ms.
 - `PermissionCache` keeps decisions for 30 seconds.
 </code></pre></div>
-<p>The plan from <code>/story-start</code> then calls <code>PermissionClient.check</code> with <code>orders:cancel</code>, denies on failure,
+<p>The plan from <code>/ctx-story-start</code> then calls <code>PermissionClient.check</code> with <code>orders:cancel</code>, denies on failure,
 and tests both cases.</p>
 <h2 id="8-commands">8. Commands</h2>
 <div class="tablebox"><table>
@@ -285,15 +285,15 @@ and tests both cases.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>/context-external create &lt;service&gt;</code></td>
+<td><code>/ctx-external create &lt;service&gt;</code></td>
 <td>Writes the pack and <code>our-usage.md</code> for a service you call, and registers it</td>
 </tr>
 <tr>
-<td><code>/context-external publish</code></td>
+<td><code>/ctx-external publish</code></td>
 <td>Publishes your own service's pack for its callers</td>
 </tr>
 <tr>
-<td><code>/context-external update &lt;service&gt;</code></td>
+<td><code>/ctx-external update &lt;service&gt;</code></td>
 <td>Updates the copy and fixes what the update made untrue</td>
 </tr>
 <tr>

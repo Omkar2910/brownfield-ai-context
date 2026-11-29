@@ -169,7 +169,7 @@ workflow that assumes a person in a chat window typing commands, with checks tha
 </tr>
 <tr>
 <td><strong>3. Workflow</strong></td>
-<td>Skills (<code>story-start</code>, <code>story-finish</code>, <code>context-*</code>), OpenSpec's default workflow, the design reviewer</td>
+<td>Skills (<code>ctx-story-start</code>, <code>ctx-story-finish</code>, <code>context-*</code>), OpenSpec's default workflow, the design reviewer</td>
 <td>Lightly. <code>SKILL.md</code> is a shared format; the installer places it where each tool looks</td>
 </tr>
 <tr>
@@ -218,7 +218,7 @@ workflow that assumes a person in a chat window typing commands, with checks tha
 <tr>
 <td>Running without a person in the chat</td>
 <td>—</td>
-<td><code>story-start</code> records assumptions and stops after the plan when nobody can answer</td>
+<td><code>ctx-story-start</code> records assumptions and stops after the plan when nobody can answer</td>
 <td>Orchestrator assigns stories by type and readiness</td>
 </tr>
 <tr>
@@ -282,13 +282,13 @@ workflow that assumes a person in a chat window typing commands, with checks tha
 team, and every change passes the same check. That is what keeps an organisation free to change tools.</p>
 <h2 id="planned">Planned</h2>
 <p>In rough order. Each item ships only after it has been tried on real stories.</p>
-<p><strong>Done in 2.7: the rest of the daily workflow.</strong> Besides stories (<code>/story-start</code>, <code>/story-finish</code>):</p>
+<p><strong>Done in 2.7: the rest of the daily workflow.</strong> Besides stories (<code>/ctx-story-start</code>, <code>/ctx-story-finish</code>):</p>
 <ul>
-<li><strong>Bugs:</strong> <code>/bug-start</code> takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
+<li><strong>Bugs:</strong> <code>/ctx-bug-start</code> takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
   convention, reproduces it with a failing test, finds the root cause, proposes the smallest fix and waits
-  for a yes, then <code>/story-finish</code>. When the cause was missing knowledge, it adds the line that would have
+  for a yes, then <code>/ctx-story-finish</code>. When the cause was missing knowledge, it adds the line that would have
   prevented it.</li>
-<li><strong>Code review:</strong> <code>/pr-review</code>, in a new chat, checks a branch or a colleague's pull request against the
+<li><strong>Code review:</strong> <code>/ctx-pr-review</code>, in a new chat, checks a branch or a colleague's pull request against the
   rules, the pages for the changed files, the names and data checks, a test per change in behaviour, the
   contracts with other repos and the packs of services you do not own. It reports findings with their
   source and never approves.</li>
@@ -304,7 +304,7 @@ team, and every change passes the same check. That is what keeps an organisation
   later whether agents may comment on work items or open pull requests.</li>
 <li><strong>History of past stories (to discuss separately).</strong> Teams want what earlier sprint stories decided about a
   module. Copying the board into context would drift and grow without bound. Options to weigh: a short
-  decision log per area that <code>/story-finish</code> appends to (why, with the work item link), on-demand lookup of a
+  decision log per area that <code>/ctx-story-finish</code> appends to (why, with the work item link), on-demand lookup of a
   module's past work items through the Azure DevOps MCP server, and folding only lasting outcomes into area
   pages.</li>
 <li><strong>Context still missing.</strong> Possible additions, each only once a story shows the need: configuration and

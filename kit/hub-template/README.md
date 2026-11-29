@@ -31,6 +31,6 @@ context/platform/         rules every repo follows (auth, micro-frontends, error
 contracts/<service>/      copies of each service's API contract
 initiatives/              one note per cross-repo story
 workspaces/               generated VS Code workspace files (one per story or area)
-.github/skills/           cross-repo-story skill (loaded when the hub is open in the window)
+.github/skills/           ctx-cross-repo-story skill (loaded when the hub is open in the window)
 scripts/hub.mjs           the helper (Node 18+, no dependencies)
 ```

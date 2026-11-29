@@ -240,7 +240,7 @@ and a page should change in the same pull request as the code it describes.</p>
 <p>Then it offers, one at a time: context for each repo (services first), database pages where there is a schema
 export, the product pages, and the pull request step for your pipeline. It never commits or pushes, and it
 skips repos with uncommitted changes. Run it again at any time: it shows only what is left. After setup the
-same agent is the <code>/kit-setup</code> skill: "add repo X", "we also use Codex", "upgrade the kit", "is it working?".</p>
+same agent is the <code>/ctx-setup</code> skill: "add repo X", "we also use Codex", "upgrade the kit", "is it working?".</p>
 <p><strong>Without an agent:</strong> <code>node ai-context-kit/kit/setup.mjs</code> in a terminal asks the same questions and runs the
 same plan. <code>node ai-context-kit/kit/setup.mjs scan</code> only shows what it found.</p>
 <h3 id="the-pull-request-check-ci">The pull request check (<code>--ci</code>)</h3>
@@ -352,73 +352,73 @@ instead of <code>/opsx-propose</code>.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>/context-create</code></td>
+<td><code>/ctx-create</code></td>
 <td>Once per repo</td>
 <td>A lean <code>AGENTS.md</code>, two to four rule files, an architecture page and a traps page, after five questions to you</td>
 </tr>
 <tr>
-<td><code>/context-deep</code></td>
+<td><code>/ctx-deep</code></td>
 <td>After that, one page at a time</td>
 <td>In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions</td>
 </tr>
 <tr>
-<td><code>/context-assess</code></td>
+<td><code>/ctx-assess</code></td>
 <td>After pages are reviewed</td>
 <td>A readiness score from 0 to 100, with the three biggest gaps</td>
 </tr>
 <tr>
-<td><code>/context-update</code></td>
+<td><code>/ctx-update</code></td>
 <td>When a check says context is out of date, after a database migration, after a kit upgrade</td>
 <td>Only the out-of-date lines fixed</td>
 </tr>
 <tr>
-<td><code>/context-learn</code></td>
+<td><code>/ctx-learn</code></td>
 <td>When the agent got something wrong</td>
 <td>The correction turned into a one-line rule in the right file</td>
 </tr>
 <tr>
-<td><code>/story-start &lt;id&gt;</code></td>
+<td><code>/ctx-story-start &lt;id&gt;</code></td>
 <td>Start of every story</td>
 <td>The story read, the repos and files it touches, what to know, one change folder per repo, a fresh-eyes plan review</td>
 </tr>
 <tr>
-<td><code>/story-finish</code></td>
+<td><code>/ctx-story-finish</code></td>
 <td>End of every story</td>
 <td>Tests and scenarios checked, impact checked, context fixed, the pull request description drafted</td>
 </tr>
 <tr>
-<td><code>/bug-start &lt;id&gt;</code></td>
+<td><code>/ctx-bug-start &lt;id&gt;</code></td>
 <td>A bug, from QA, UAT or production</td>
-<td>A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then <code>/story-finish</code></td>
+<td>A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then <code>/ctx-story-finish</code></td>
 </tr>
 <tr>
-<td><code>/pr-review</code></td>
+<td><code>/ctx-pr-review</code></td>
 <td>Before you raise a pull request (in a new chat), or on a colleague's</td>
 <td>Findings with severity, file and line, and the rule or page each comes from; it never approves</td>
 </tr>
 <tr>
-<td><code>/onboard-me</code></td>
+<td><code>/ctx-onboard</code></td>
 <td>A new joiner's first day</td>
 <td>A guided tour built from the same knowledge</td>
 </tr>
 <tr>
-<td><code>/product-context</code> (workspace)</td>
-<td>Once, then after repos are added (<code>/product-context update</code>)</td>
+<td><code>/ctx-product</code> (workspace)</td>
+<td>Once, then after repos are added (<code>/ctx-product update</code>)</td>
 <td>System map, flows across repos, glossary, platform rules</td>
 </tr>
 <tr>
-<td><code>/cross-repo-story</code> (workspace)</td>
+<td><code>/ctx-cross-repo-story</code> (workspace)</td>
 <td>A story across several repos</td>
 <td>One plan that links each repo's change</td>
 </tr>
 <tr>
-<td><code>/kit-setup</code></td>
+<td><code>/ctx-setup</code></td>
 <td>Adding a repo or an agent, the pull request check, an upgrade, "is it working?"</td>
 <td>The setup agent: it asks, shows the plan, runs it after your yes</td>
 </tr>
 </tbody>
 </table></div>
-<p>Two helper agents: <strong>context-steward</strong> (can only edit knowledge files) and <strong>design-reviewer</strong> (reviews a
+<p>Two helper agents: <strong>ctx-steward</strong> (can only edit knowledge files) and <strong>ctx-design-reviewer</strong> (reviews a
 plan with no memory of the chat that wrote it, and changes nothing).</p>
 <p><strong>Every skill ends with the same three lines,</strong> so you always see what happened:
 <strong>What changed</strong> (files, as links) · <strong>Checks</strong> (what was run, and the result) · <strong>Next</strong> (your next step).</p>
@@ -438,7 +438,7 @@ few words: <code>48213-add-report-export</code>.</p>
 <tbody>
 <tr>
 <td>1. Start</td>
-<td><code>/story-start 48213</code></td>
+<td><code>/ctx-story-start 48213</code></td>
 <td>The agent reads the work item (or asks you to paste it), finds the repos and files it touches, pulls the context lines that anchor or name those files (in a workspace also the product flow pages), sizes it, and proposes the branch name from your naming convention</td>
 <td>Answer at most one question; say yes or no to creating the branch</td>
 </tr>
@@ -450,7 +450,7 @@ few words: <code>48213-add-report-export</code>.</p>
 </tr>
 <tr>
 <td>3. Fresh-eyes review</td>
-<td>Run the <code>design-reviewer</code> agent on the change</td>
+<td>Run the <code>ctx-design-reviewer</code> agent on the change</td>
 <td>A table of gaps: scenarios without a test, files that don't exist, rules broken, context to update</td>
 <td>Decide what to fix</td>
 </tr>
@@ -468,7 +468,7 @@ few words: <code>48213-add-report-export</code>.</p>
 </tr>
 <tr>
 <td>6. Finish</td>
-<td><code>/story-finish</code></td>
+<td><code>/ctx-story-finish</code></td>
 <td>Tests run, every scenario has a test, impact checked, <code>/opsx-verify</code>, context updated, pull request title and text drafted with the work item link</td>
 <td>Review the diff</td>
 </tr>
@@ -487,7 +487,7 @@ few words: <code>48213-add-report-export</code>.</p>
 </tbody>
 </table></div>
 <p><strong>Tiny stories</strong> (one or two files, no API, data or permission change) skip steps 2 to 4: a failing test,
-the fix, then <code>/story-finish</code>.</p>
+the fix, then <code>/ctx-story-finish</code>.</p>
 <p><strong>Stories across repos:</strong> one change folder per repo, same change id. Plan and build the service first,
 then the UI against the finished API. One pull request per repo, each linking the others.</p>
 <p><strong>Branch and pull request names.</strong> If <code>.ai-kit/conventions.json</code> exists (the kit ships one; your
@@ -537,7 +537,7 @@ tool can count features, production fixes, QA and UAT fixes and maintenance sepa
 </table></div>
 <p><code>node .ai-kit/context-tools.cjs conventions name --type bugfix --id 812 --summary "Price is null for
 archived items"</code> prints the branch, the title and the work item link for work that did not start with
-<code>/story-start</code>. The commit check warns when a branch does not follow it; the pull request check compares the
+<code>/ctx-story-start</code>. The commit check warns when a branch does not follow it; the pull request check compares the
 branch and the title. In the file, <code>check</code> is <code>off</code>, <code>warn</code> or <code>block</code>, <code>createBranch</code> is <code>ask</code> or <code>never</code>,
 and <code>workItem</code> names your "Found In" field and maintenance tag.</p>
 <p><strong>Your own design or test format:</strong> if your team has a skill for a technical design document or test
@@ -596,12 +596,12 @@ scenarios in its house format, run it after step 2 and keep its output next to t
 <tr>
 <td>A new repo joins the workspace</td>
 <td>The home repo's session note says "no context yet"</td>
-<td><code>/context-create</code> for it, then <code>/product-context update</code></td>
+<td><code>/ctx-create</code> for it, then <code>/ctx-product update</code></td>
 </tr>
 <tr>
 <td>Each sprint or quarter</td>
 <td>—</td>
-<td>Run the context-steward agent in "sprint-digest" or "quarterly-review" mode, about 30 minutes</td>
+<td>Run the ctx-steward agent in "sprint-digest" or "quarterly-review" mode, about 30 minutes</td>
 </tr>
 </tbody>
 </table></div>
@@ -617,7 +617,7 @@ or not linked from where agents look (add a "Where to look" line in <code>AGENTS
 <li><strong>Export the schema (a person, once).</strong> Structure only, with a read-only user, from a development or QA
    database, one file per schema: <code>node .ai-kit/context-tools.cjs schemas</code> prints the <code>pg_dump</code> command for
    each schema and the folder it goes in (<code>docs/context/data/&lt;schema&gt;/schema.sql</code> in the repo that owns it).</li>
-<li><strong>In the agent chat:</strong> <code>/context-deep data</code>. The agent runs the import: one page per table,
+<li><strong>In the agent chat:</strong> <code>/ctx-deep data</code>. The agent runs the import: one page per table,
    linked to its entity, repository, SQL and migrations. It shows you where the code and the schema
    disagree and asks only what the code cannot answer.</li>
 <li><strong>Answer the questions:</strong> what the main status values mean, where the <code>_id</code> columns without a foreign
@@ -633,17 +633,17 @@ you when.</p>
 <h2 id="11-adding-moving-and-removing-repos">11. Adding, moving and removing repos</h2>
 <ul>
 <li><strong>Add a repo to the workspace:</strong> <code>node &lt;kit&gt;/install.mjs &lt;repo&gt; --workspace product-context</code>, then
-  <code>/context-create</code> for it and <code>/product-context update</code>.</li>
+  <code>/ctx-create</code> for it and <code>/ctx-product update</code>.</li>
 <li><strong>Move a one-repo install into the workspace:</strong> run the same command with <code>--upgrade</code>. It removes the
   repo's own copies of the skills, hooks, context tool and OpenSpec tool files (the home repo has them) and
   keeps everything your team wrote.</li>
 <li><strong>Remove a repo:</strong> delete its entry in <code>catalog.json</code> and <code>product.code-workspace</code>, run
-  <code>/product-context update</code> (it lists the product lines that mention the repo), and in the repo run
+  <code>/ctx-product update</code> (it lists the product lines that mention the repo), and in the repo run
   <code>git config --unset core.hooksPath</code>.</li>
 </ul>
 <hr />
 <h2 id="12-upgrading-the-kit">12. Upgrading the kit</h2>
-<p><strong>Easiest:</strong> put the new kit next to your repos and ask the agent "upgrade the kit" (<code>/kit-setup</code>), or run
+<p><strong>Easiest:</strong> put the new kit next to your repos and ask the agent "upgrade the kit" (<code>/ctx-setup</code>), or run
 <code>node &lt;kit&gt;/setup.mjs</code> in a terminal. It shows what is new, which repos are older, and the steps (including
 refreshing table pages and the page format when a version needs it), and runs them after your yes.</p>
 <p>By hand:</p>

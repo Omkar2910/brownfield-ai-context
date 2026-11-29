@@ -12,7 +12,7 @@
  *   readiness [--json]             Context readiness score (0-100) over 12 dimensions.
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
  *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
- *                                  missing, draft or reviewed. The menu of /context-deep.
+ *                                  missing, draft or reviewed. The menu of /ctx-deep.
  *   next [--json]                  Where the setup stands and the one thing to do next (what to say to the agent).
  *   names [--json] [--all]         Code names the pages mention in backticks, and the ones the code does not have.
  *   external [<name>] [--sync]     Services we call but do not own: their context packs, versions, and updates
@@ -33,7 +33,7 @@
  *   post-edit       After the agent edits a file, names any context line anchored to that file.
  *   stop            When the agent tries to finish: if files IT edited this session broke an anchor or touch
  *                   anchored code whose context line it did not revisit, blocks ONCE with the list.
- *   guard           Refuses edits outside context files (used only for the context-steward agent).
+ *   guard           Refuses edits outside context files (used only for the ctx-steward agent).
  *   Every hook run is logged in <git dir>/ai-kit/hook-log.jsonl (never committed); "doctor" reads it.
  *
  * Options: --repo <dir> (default: git root of the current folder), --format copilot|claude (default: auto).
@@ -73,7 +73,7 @@ const CONTEXT_GLOBS = [
   '.github/instructions/**/*.md', '.claude/rules/**/*.md', 'docs/context/**/*.md',
   'context/**/*.md',
 ];
-// What the context-steward agent may edit.
+// What the ctx-steward agent may edit.
 const STEWARD_GLOBS = CONTEXT_GLOBS.concat([
   '.github/skills/**', '.claude/skills/**', '.agents/skills/**', '.github/agents/**', '.claude/agents/**',
   'openspec/**', 'CHANGELOG.md', 'docs/context/**',
@@ -538,7 +538,7 @@ function runCheck(repo, { base, strict } = {}) {
     for (const n of shown) warnings.push(nameMessage(n, repo));
     if (nf.length > shown.length) warnings.push(`${nf.length - shown.length} more page name(s) not found in the code. List them all: ${toolCmd} names`);
   }
-  if (!a.agentsMd) warnings.push('No AGENTS.md at the repo root. Run /context-create to create one.');
+  if (!a.agentsMd) warnings.push('No AGENTS.md at the repo root. Run /ctx-create to create one.');
   else if (a.agentsMd.lines > MAX_AGENTS_LINES) warnings.push(`AGENTS.md has ${a.agentsMd.lines} lines (budget ${MAX_AGENTS_LINES}). Move detail into docs/context/ or a skill.`);
   const o = orgState(repo);
   if (o && o.outdated.length) warnings.push(`Org rules are older than your local ${o.name} clone (${o.outdated.join(', ')}). Re-sync: node <kit>/kit/install.mjs . --org ${o.path}`);
@@ -759,14 +759,14 @@ function hookSessionStart(input) {
     });
     lines.splice(1, 0, `Product workspace (this is the home repo: kit tools and product context). Repos: ${parts.join('; ') || 'none registered'}.`,
       'Each repo keeps its own AGENTS.md, rule files and docs/context; read a repo\'s AGENTS.md before working in it. Run OpenSpec commands inside the repo that changes, never in the home repo.');
-    if (noContext.length) lines.push(`No context yet in: ${noContext.join(', ')}. Suggest /context-create for each.`);
+    if (noContext.length) lines.push(`No context yet in: ${noContext.join(', ')}. Suggest /ctx-create for each.`);
     const extra = unregistered(repo);
     if (extra.length) lines.push(`Open in the workspace but not registered: ${extra.map(d => path.basename(d)).join(', ')}. Register with: node <kit>/install.mjs <repo> --workspace ${path.basename(repo)}`);
     user = `AI context kit (product workspace): ${ms.length} repo(s)${noContext.length ? `, no context yet: ${noContext.join(', ')}` : ''}${extra.length ? `, not registered: ${extra.map(d => path.basename(d)).join(', ')}` : ''}.`;
   }
   lines.push('Context files describe this code; when an edit changes what a context line says, the line is updated in the same change.');
   // The one next step for the setup, when there is one (cheap: no database scan at chat start).
-  try { const n = nextSteps(repo, { quick: true }).todo[0]; if (n && !/story-start/.test(n.say)) lines.push(`Setup, next: ${n.say} (${n.why}). Full list: node .ai-kit/context-tools.cjs next`); } catch { /* best effort */ }
+  try { const n = nextSteps(repo, { quick: true }).todo[0]; if (n && !/ctx-story-start/.test(n.say)) lines.push(`Setup, next: ${n.say} (${n.why}). Full list: node .ai-kit/context-tools.cjs next`); } catch { /* best effort */ }
   addContext('SessionStart', lines.join('\n'), user);
   return { notes: lines.length, broken: a.broken.length };
 }
@@ -922,7 +922,7 @@ function hookGuard(input) {
   const org = bad.filter(isOrgRule);
   const reason = org.length && org.length === bad.length
     ? `organisation rules change in the org context repo, not here; refused: ${org.join(', ')}`
-    : `context-steward may only edit context files (not organisation rules); refused: ${bad.join(', ')}`;
+    : `ctx-steward may only edit context files (not organisation rules); refused: ${bad.join(', ')}`;
   if (format === 'copilot') emit({ permissionDecision: 'deny', permissionDecisionReason: reason });
   else emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
   return { denied: bad.length };
@@ -1071,7 +1071,7 @@ function readinessConfig(repo) {
   return { ...READINESS_DEFAULT, source: 'default' };
 }
 
-// Ratings written by /context-assess: | dimension | rating | evidence | gaps | independent |
+// Ratings written by /ctx-assess: | dimension | rating | evidence | gaps | independent |
 function assessedRatings(repo) {
   const out = {};
   let text = '';
@@ -1190,12 +1190,12 @@ function computeReadiness(repo) {
   const band = [...cfg.bands].reverse().find(b => total >= b.min) || cfg.bands[0];
   const gaps = [...rows].sort((x, y) => y.lost - x.lost).filter(r => r.lost > 0).slice(0, 3).map(r => {
     const how = r.id === 'provenance' ? 'name the code each statement is about in backticks (`OrderService.cancel`, `orders.status`), or anchor it'
-      : r.id === 'freshness' ? 'fix broken anchors, run /context-update, re-review old pages'
-      : r.cap === 0 ? (r.id === 'code-understanding' ? 'run /context-create and build the code map' : 'no page yet: run /context-deep')
+      : r.id === 'freshness' ? 'fix broken anchors, run /ctx-update, re-review old pages'
+      : r.cap === 0 ? (r.id === 'code-understanding' ? 'run /ctx-create and build the code map' : 'no page yet: run /ctx-deep')
       : r.cap <= 2 ? 'page is a draft or has broken anchors: owner reviews it, sets status: stable and adds a verified entry'
-      : r.cap === 3 ? 'statements without code names, stale or old review: name the code, /context-update, re-review'
+      : r.cap === 3 ? 'statements without code names, stale or old review: name the code, /ctx-update, re-review'
       : r.cap === 4 ? 'independent review by a second person (needed for 5)'
-      : 'run /context-assess';
+      : 'run /ctx-assess';
     return { ...r, how };
   });
   return { repo: path.basename(repo), config: cfg.source, total, band: band.name, rows, gaps,
@@ -1206,7 +1206,7 @@ function readinessLines(result) {
     '| Dimension | Weight | Evidence | Cap | Rating | Points |', '| --- | --- | --- | --- | --- | --- |'];
   for (const r of result.rows) out.push(`| ${r.label} | ${r.weight}% | ${r.evidence.join('; ') || 'none'} | ${r.cap === null ? 'measured' : r.cap} | ${r.rating}${r.provisional ? '*' : ''} | ${r.points} |`);
   out.push('', `Total: ${result.total} / 100 · ${result.band}`);
-  if (result.rows.some(r => r.provisional)) out.push('* not assessed yet: provisional, at most 3 (run /context-assess)');
+  if (result.rows.some(r => r.provisional)) out.push('* not assessed yet: provisional, at most 3 (run /ctx-assess)');
   out.push(`Always-loaded context: ≈ ${result.alwaysOnTokens} tokens (budget ${result.alwaysOnBudget}). A high score with a large always-loaded size is a warning sign.`);
   if (result.gaps.length) { out.push('Biggest gaps:'); result.gaps.forEach(r => out.push(`  - ${r.label}: ${r.points} of ${r.weight} points. ${r.how}`)); }
   return out;
@@ -1436,7 +1436,7 @@ function cmdSchemas() {
   if (where.length) {
     console.log('\nExport each schema once, structure only, with a read-only user on a development or QA copy (never production):');
     for (const w of where) console.log(w.exported ? `  ✓ ${w.schema}: exported (${w.rel})` : `  ${w.schema}: ${exportCommand(w.schema, w.db, w.rel)}`);
-    if (where.some(w => !w.exported)) console.log('Then, in the repo that keeps it: /context-deep data (or: node .ai-kit/context-tools.cjs schema-import <file> --out <its folder>).');
+    if (where.some(w => !w.exported)) console.log('Then, in the repo that keeps it: /ctx-deep data (or: node .ai-kit/context-tools.cjs schema-import <file> --out <its folder>).');
   }
   if (!flag('--write')) { console.log(cat ? '\nConfirm or correct it, then record it: node .ai-kit/context-tools.cjs schemas --write (sets "schemas" in catalog.json; edit "owner" there, and set "confirmed": true).' : '\n(One repo: nothing to record. In a product workspace, run this in the home repo.)'); return; }
   if (!cat) { console.log('No catalog.json: run this in the home repo of a product workspace.'); process.exitCode = 2; return; }
@@ -1576,7 +1576,7 @@ function cmdPack() {
 }
 // ---------------------------------------------------------------- in-depth pages
 // The in-depth pages a repo of this kind can have, one per reading dimension, and whether each exists and is
-// reviewed. /context-deep shows this as its menu; next recommends from it.
+// reviewed. /ctx-deep shows this as its menu; next recommends from it.
 const DEEP_PAGES = {
   service: ['architecture', 'domain', 'data', 'api', 'dependencies', 'security', 'testing', 'operations'],
   ui: ['architecture', 'domain', 'screens', 'api', 'dependencies', 'security', 'testing', 'operations'],
@@ -1618,7 +1618,7 @@ function cmdPages() {
   for (const p of pages.concat(areas)) console.log(`  ${({ missing: '○', draft: '◐', reviewed: '●', 'not needed': '·' })[p.status] || ' '} ${p.page.padEnd(22)} ${p.status.padEnd(10)} ${p.what}`);
   const todo = pages.filter(p => p.status === 'missing').length;
   console.log(`\n○ missing  ◐ draft (needs review)  ● reviewed. ${todo} missing; each takes someone who knows the code about 30-60 minutes to review.`);
-  console.log('Build them: /context-deep (it asks which: recommended for the next stories, all, or the ones you pick).');
+  console.log('Build them: /ctx-deep (it asks which: recommended for the next stories, all, or the ones you pick).');
 }
 // ---------------------------------------------------------------- next
 // Where the setup stands, worked out from the files, and the one thing to do next (what to say to the agent).
@@ -1641,7 +1641,7 @@ function nextSteps(repo, { quick = false } = {}) {
   // Repo context, services before UIs.
   const kind = m => { const r = ((cat && cat.repos) || []).find(x => x.name === m.name); return r && /mfe|ui/.test(r.type || '') ? 1 : 0; };
   const noCtx = mem.filter(m => !exists(path.join(m.dir, 'AGENTS.md'))).sort((a, b) => kind(a) - kind(b));
-  if (noCtx.length) for (const m of noCtx) step(`/context-create  (in ${m.name})`, 'no AGENTS.md yet: commands, rules, traps, where to look');
+  if (noCtx.length) for (const m of noCtx) step(`/ctx-create  (in ${m.name})`, 'no AGENTS.md yet: commands, rules, traps, where to look');
   else done.push(`context in ${mem.length} repo(s)`);
   // Databases.
   if (!quick) {
@@ -1649,13 +1649,13 @@ function nextSteps(repo, { quick = false } = {}) {
     if (hasMig) {
       const found = schemaOwnership(root);
       const rec = new Map(((cat && cat.schemas) || []).map(x => [x.schema, x]));
-      if (ws && !rec.size) step('/context-deep data  (it starts with: node .ai-kit/context-tools.cjs schemas)', `${found.length} schema(s) in the migrations, owners not recorded yet: confirm who owns each`);
+      if (ws && !rec.size) step('/ctx-deep data  (it starts with: node .ai-kit/context-tools.cjs schemas)', `${found.length} schema(s) in the migrations, owners not recorded yet: confirm who owns each`);
       else {
         const unconf = [...rec.values()].filter(x => !x.confirmed);
         if (ws && unconf.length) step('confirm the schema owners in catalog.json ("confirmed": true)', `${unconf.map(x => x.schema).join(', ')}: owner proposed from the migrations, not confirmed by a person`);
         const homes = ws ? schemaHomes(home, found, rec) : found.filter(e => e.changedBy.length).map(e => ({ schema: e.schema, exported: exists(path.join(repo, 'docs/context/data', e.schema, 'schema.sql')) || exists(path.join(repo, 'docs/context/data/schema.sql')), rel: `docs/context/data/${e.schema}/schema.sql`, db: dbOf(repo), owner: path.basename(repo) }));
         const missing = homes.filter(h => !h.exported);
-        for (const h of missing) step(`/context-deep data  (in ${h.owner || (ws ? path.basename(home) : path.basename(repo))})`, `schema ${h.schema} has no export yet`, exportCommand(h.schema, h.db, h.rel));
+        for (const h of missing) step(`/ctx-deep data  (in ${h.owner || (ws ? path.basename(home) : path.basename(repo))})`, `schema ${h.schema} has no export yet`, exportCommand(h.schema, h.db, h.rel));
         if (homes.length && !missing.length) done.push(`${homes.length} schema export(s) with table pages`);
       }
     }
@@ -1663,27 +1663,27 @@ function nextSteps(repo, { quick = false } = {}) {
   // Product pages and external services.
   if (ws) {
     const flows = listFilesPlain(home).filter(f => /^context\/flows\/[^/]+\.md$/.test(f));
-    if (!noCtx.length && !flows.length) step('/product-context  (in the home repo)', 'no flow pages yet: the hand-offs between repos (events, calls, data other services rely on)');
+    if (!noCtx.length && !flows.length) step('/ctx-product  (in the home repo)', 'no flow pages yet: the hand-offs between repos (events, calls, data other services rely on)');
     else if (flows.length) done.push(`${flows.length} product flow page(s)`);
     for (const e of (cat && cat.external) || []) {
       const dir = path.join(home, e.pack || `context/external/${e.name}`);
-      if (!exists(path.join(dir, 'README.md'))) step(`/context-external create ${e.name}  (attach the context file or contract you have)`, `${e.name} is in catalog.json "external" but has no pack`);
+      if (!exists(path.join(dir, 'README.md'))) step(`/ctx-external create ${e.name}  (attach the context file or contract you have)`, `${e.name} is in catalog.json "external" but has no pack`);
       else done.push(`context pack for ${e.name}`);
     }
   }
   // In-depth pages the first stories need: the API page of a service other repos call, and the area page each
-  // product flow links to in a repo. Everything else: /context-deep all, or when a story needs it.
+  // product flow links to in a repo. Everything else: /ctx-deep all, or when a story needs it.
   if (!noCtx.length) {
     const called = new Set(((cat && cat.repos) || []).flatMap(r => r.calls || []));
     for (const m of mem) {
       const dp = deepPages(m.dir);
-      if (dp.kind === 'service' && (ws ? called.has(m.name) : true) && dp.pages.find(p => p.page === 'api').status === 'missing') step(`/context-deep api  (in ${m.name})`, ws ? 'other repos call it: their stories need its endpoints, fields and errors' : 'its endpoints, fields and errors');
+      if (dp.kind === 'service' && (ws ? called.has(m.name) : true) && dp.pages.find(p => p.page === 'api').status === 'missing') step(`/ctx-deep api  (in ${m.name})`, ws ? 'other repos call it: their stories need its endpoints, fields and errors' : 'its endpoints, fields and errors');
     }
     if (ws) for (const f of listFilesPlain(home).filter(x => /^context\/flows\/[^/]+\.md$/.test(x))) {
       let t = ''; try { t = fs.readFileSync(path.join(home, f), 'utf8'); } catch { continue; }
       for (const m of t.matchAll(/([A-Za-z0-9_.-]+)\/docs\/context\/([A-Za-z0-9_.-]+)\.md/g)) {
         const mm = mem.find(x => x.name === m[1]);
-        if (mm && !exists(path.join(mm.dir, 'docs/context', m[2] + '.md'))) step(`/context-deep area ${m[2]}  (in ${m[1]})`, `the flow ${path.posix.basename(f)} links to it: how ${m[1]} does its side`);
+        if (mm && !exists(path.join(mm.dir, 'docs/context', m[2] + '.md'))) step(`/ctx-deep area ${m[2]}  (in ${m[1]})`, `the flow ${path.posix.basename(f)} links to it: how ${m[1]} does its side`);
       }
     }
   }
@@ -1696,7 +1696,7 @@ function nextSteps(repo, { quick = false } = {}) {
     }
   }
   if (drafts && !todo.length) step('ask each page\'s owner to review it: node .ai-kit/context-tools.cjs review <page>  (in their own terminal)', `${drafts} page(s) still draft`);
-  if (!todo.length) step('/story-start <work item id>', 'the context is ready: start a story. More in-depth pages: /context-deep all now, or when a story needs one (/story-finish offers it)');
+  if (!todo.length) step('/ctx-story-start <work item id>', 'the context is ready: start a story. More in-depth pages: /ctx-deep all now, or when a story needs one (/ctx-story-finish offers it)');
   return { done, todo };
 }
 function cmdNext() {
@@ -2284,7 +2284,7 @@ function cmdSchemaImport() {
   if (p.mismatches.length) { console.log('  Code and schema disagree (fix the code, or export the schema again):'); p.mismatches.slice(0, 20).forEach(x => console.log('    ! ' + x.text)); }
   if (p.questions.length) { console.log(`  Questions for people (${p.questions.length} table(s)):`); p.questions.slice(0, 20).forEach(x => console.log('    ? ' + x)); }
   if (!p.relFile) console.log('  The schema file is outside the repo: pages cannot be checked against it. Copy it to docs/context/data/schema.sql and import again.');
-  console.log('  Next: people write "Meaning" and "Rules and traps" for the tables the main flows use (/context-deep data asks the questions above), then the owner runs `review`.');
+  console.log('  Next: people write "Meaning" and "Rules and traps" for the tables the main flows use (/ctx-deep data asks the questions above), then the owner runs `review`.');
 }
 
 // Every schema import recorded in the repo: an index page whose generated block names its schema file.
@@ -2480,7 +2480,7 @@ function cmdDoctor() {
       const toHome = hp && path.resolve(m.dir, hp) === path.resolve(repo, '.githooks');
       const agents = exists(path.join(m.dir, 'AGENTS.md'));
       (toHome && agents) ? ok('workspace', `${m.name}: context present, commit check from the home repo`)
-        : warn('workspace', `${m.name}: ${agents ? '' : 'no AGENTS.md yet (/context-create); '}${toHome ? '' : 'commit check not linked (re-run install.mjs <repo> --workspace on this clone)'}`.replace(/; $/, ''));
+        : warn('workspace', `${m.name}: ${agents ? '' : 'no AGENTS.md yet (/ctx-create); '}${toHome ? '' : 'commit check not linked (re-run install.mjs <repo> --workspace on this clone)'}`.replace(/; $/, ''));
     }
     const extra = unregistered(repo);
     if (extra.length) warn('workspace', `In product.code-workspace but not registered: ${extra.map(d => path.basename(d)).join(', ')}`);
@@ -2577,9 +2577,9 @@ function cmdDoctor() {
       const reviewed = pages.filter(f => { try { const m = pageMeta(fs.readFileSync(path.join(repo, f), 'utf8')); return m && m.reviewed; } catch { return false; } });
       (d.stale.length || d.mismatches.length ? warn : ok)('data', `${d.src.file}: ${pages.length} table page(s), ${withCode.length} linked to code, ${reviewed.length} reviewed${d.stale.length ? `; ${d.stale.length} out of date (run schema-import ${d.src.file})` : ''}${d.mismatches.length ? `; ${d.mismatches.length} place(s) where code and schema disagree (schema-import lists them)` : ''}`);
       for (const w of d.warns.filter(x => /^A migration was committed/.test(x))) warn('data', w);
-      rules ? ok('data', 'A rule file sends agents to docs/context/data when they touch data code') : warn('data', 'No rule file points agents at docs/context/data: add the "Data access" rule (/context-deep data does this)');
+      rules ? ok('data', 'A rule file sends agents to docs/context/data when they touch data code') : warn('data', 'No rule file points agents at docs/context/data: add the "Data access" rule (/ctx-deep data does this)');
     }
-    if (!srcs.length && files.some(f => MIGRATION_RE.test(f) && !SKIP_CODE_RE.test(f))) info('data', 'Migrations found but no table pages. Export the schema to docs/context/data/schema.sql, then /context-deep data');
+    if (!srcs.length && files.some(f => MIGRATION_RE.test(f) && !SKIP_CODE_RE.test(f))) info('data', 'Migrations found but no table pages. Export the schema to docs/context/data/schema.sql, then /ctx-deep data');
   }
   const g = graphState(repo);
   if (g) g.stale ? warn('code map', `Graphify map is older than HEAD: graphify update .`) : ok('code map', 'Graphify map current');

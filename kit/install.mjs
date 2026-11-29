@@ -80,7 +80,7 @@ if (has('--create-hub')) {
   if (!fs.existsSync(toolDest)) { if (!dry) { fs.mkdirSync(path.dirname(toolDest), { recursive: true }); fs.copyFileSync(path.join(filesDir, TOOL_PATH), toolDest); } r.added++; } else r.kept++;
   console.log(`Product context hub at ${hubDir}: ${r.added} files added, ${r.kept} already there.`);
   console.log('Next: edit catalog.json, run "node scripts/hub.mjs map", clone the repos next to the hub, open them');
-  console.log('together with the hub in VS Code and run /product-context. Then git init, commit and push to your hub repo.');
+  console.log('together with the hub in VS Code and run /ctx-product. Then git init, commit and push to your hub repo.');
   process.exit(0);
 }
 if (has('--create-org')) {
@@ -152,11 +152,11 @@ const write = (rel, text) => { const dest = path.join(root, ...rel.split('/')); 
 const rm = rel => { const p = path.join(root, ...rel.split('/')); if (!fs.existsSync(p)) return false; if (!dry) fs.rmSync(p, { recursive: true, force: true }); removed.push(rel); return true; };
 
 // Files the kit owns: safe to replace on --upgrade. Everything a team writes or customises is not listed.
-const KIT_SKILLS = ['context-create', 'kit-setup', 'context-update', 'context-assess', 'context-learn', 'story-start', 'story-finish', 'onboard-me', 'context-external', 'context-deep', 'bug-start', 'pr-review', 'design-review', 'product-context', 'cross-repo-story'];
-const OLD_SKILLS = ['context-bootstrap', 'context-baseline', 'context-refresh', 'story-to-change'];
+// Every kit skill and agent is named ctx-*: anything with that prefix is the kit's, anything else is the team's.
+const KIT_PREFIX = 'ctx-';
 const SKILL_DIRS = { copilot: '.github/skills', claude: '.claude/skills', codex: '.agents/skills' };
-const kitOwned = rel => /^\.(github|claude|agents)\/skills\/([^/]+)\//.test(rel) && KIT_SKILLS.includes(rel.split('/')[2])
-  || /(context-steward|design-reviewer)(\.agent)?\.md$/.test(rel) || rel.startsWith('.ai-kit/') && !['.ai-kit/readiness.json', '.ai-kit/conventions.json'].includes(rel)
+const kitOwned = rel => /^\.(github|claude|agents)\/skills\/ctx-[^/]+\//.test(rel)
+  || /^\.(github|claude)\/agents\/ctx-[^/]+\.md$/.test(rel) || rel.startsWith('.ai-kit/') && !['.ai-kit/readiness.json', '.ai-kit/conventions.json'].includes(rel)
   || rel === '.github/hooks/ai-context.json' || rel.startsWith('.githooks/') || rel === '.github/workflows/ai-context.yml';
 
 // ------------------------------------------------------------------ text for each tool
@@ -180,7 +180,7 @@ function forTool(t, rel, text) {
 function agentAsSkill(text) {
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
   const desc = (/^description: (.*)$/m.exec(fm[1]) || [])[1] || '';
-  return `---\nname: design-review\ndescription: ${desc} Run it in a new session, so it starts with no memory of the conversation that wrote the plan.\n---\n` + text.slice(fm[0].length);
+  return `---\nname: ctx-design-review\ndescription: ${desc} Run it in a new session, so it starts with no memory of the conversation that wrote the plan.\n---\n` + text.slice(fm[0].length);
 }
 
 // Every file to place, for every tool: [destRel, text]
@@ -194,7 +194,7 @@ for (const src of walk(filesDir)) {
   } else if (rel.startsWith('.github/agents/')) {
     if (uses('copilot')) plan.push([rel, text]);
     if (uses('claude')) plan.push([rel.replace('.github/agents/', '.claude/agents/').replace('.agent.md', '.md'), forTool('claude', rel, text)]);
-    if (uses('codex') && rel.endsWith('design-reviewer.agent.md')) plan.push(['.agents/skills/design-review/SKILL.md', agentAsSkill(text)]);
+    if (uses('codex') && rel.endsWith('ctx-design-reviewer.agent.md')) plan.push(['.agents/skills/ctx-design-review/SKILL.md', agentAsSkill(text)]);
   } else if (rel.startsWith('.github/hooks/')) {
     if (uses('copilot')) plan.push([rel, text]);
   } else plan.push([rel, text]); // .ai-kit/, .githooks/, .azuredevops/
@@ -216,7 +216,6 @@ log('');
 // ------------------------------------------------------------------ 0. Move a 1.x layout (only with --upgrade)
 if (upgrade && !memberOf) {
   for (const p of ['.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs']) rm(p);
-  for (const d of Object.values(SKILL_DIRS)) for (const s of OLD_SKILLS) rm(`${d}/${s}`);
   for (const f of OLD_STAMPS) rm(f);
   const oldWeights = path.join(root, '.github', 'context-readiness.json');
   if (fs.existsSync(oldWeights) && !fs.existsSync(path.join(root, '.ai-kit', 'readiness.json'))) {
@@ -230,7 +229,7 @@ if (upgrade && !memberOf) {
     let t = ''; try { t = fs.readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
     if (/hooks\/scripts\/context-tools\.cjs|\.claude\/hooks\/context-tools\.cjs|\/(story-to-change|context-bootstrap|context-baseline|context-refresh)\b/.test(t)) mentions.push(f);
   }
-  if (mentions.length) notes.push(`These files still mention 1.x paths or skill names (${mentions.join(', ')}). Replace: .github/hooks/scripts/context-tools.cjs → ${TOOL_PATH}, /story-to-change → /story-start, /context-bootstrap and /context-baseline → /context-create, /context-refresh → /context-update.`);
+  if (mentions.length) notes.push(`These files still mention 1.x paths or skill names (${mentions.join(', ')}). Replace: .github/hooks/scripts/context-tools.cjs → ${TOOL_PATH}, /story-to-change → /ctx-story-start, /context-bootstrap and /context-baseline → /ctx-create, /context-refresh → /ctx-update.`);
 }
 
 // ------------------------------------------------------------------ 1. Copy files (never overwrite, except kit-owned on --upgrade)
@@ -470,10 +469,9 @@ if (memberOf) {
   const copies = [];
   const add = rel => { if (fs.existsSync(path.join(root, ...rel.split('/')))) copies.push(rel); };
   for (const d of Object.values(SKILL_DIRS)) {
-    for (const s of [...KIT_SKILLS, ...OLD_SKILLS]) add(`${d}/${s}`);
-    try { for (const n of fs.readdirSync(path.join(root, ...d.split('/')))) if (n.startsWith('openspec-')) add(`${d}/${n}`); } catch { /* none */ }
+    try { for (const n of fs.readdirSync(path.join(root, ...d.split('/')))) if (n.startsWith(KIT_PREFIX) || n.startsWith('openspec-')) add(`${d}/${n}`); } catch { /* none */ }
   }
-  for (const f of ['.github/agents/context-steward.agent.md', '.github/agents/design-reviewer.agent.md', '.claude/agents/context-steward.md', '.claude/agents/design-reviewer.md',
+  for (const f of ['.github/agents/ctx-steward.agent.md', '.github/agents/ctx-design-reviewer.agent.md', '.claude/agents/ctx-steward.md', '.claude/agents/ctx-design-reviewer.md',
     '.github/hooks/ai-context.json', '.ai-kit/context-tools.cjs', '.ai-kit/ci', '.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs',
     '.githooks/pre-commit', '.githooks/post-commit', '.githooks/post-merge', '.githooks/post-checkout', '.githooks/graph-refresh', '.claude/commands/opsx']) add(f);
   try { for (const n of fs.readdirSync(path.join(root, '.github', 'prompts'))) if (/^opsx-.*\.prompt\.md$/.test(n)) add(`.github/prompts/${n}`); } catch { /* none */ }
@@ -585,21 +583,21 @@ log('Next steps:');
 if (memberOf) {
   const hn = path.basename(memberOf);
   log(`  1. Open ${hn}/product.code-workspace in VS Code (or start Claude Code with: node ${hn}/scripts/hub.mjs claude).`);
-  log(`  2. In agent chat, run /context-create for ${path.basename(root)} if it has no AGENTS.md yet, then /product-context update.`);
+  log(`  2. In agent chat, run /ctx-create for ${path.basename(root)} if it has no AGENTS.md yet, then /ctx-product update.`);
   log(`  3. Commit in both repos: this repo (stamp${ci ? ', pipeline' : ''}) and ${hn} (catalogue, workspace file).`);
   log(`  4. Check: node ${relPath(process.cwd(), path.join(memberOf, '.ai-kit', 'context-tools.cjs'))} doctor --repo ${relPath(process.cwd(), root)}`);
 } else if (isHome) {
   log(`  1. Add each repo: node <kit>/install.mjs <repo> --workspace ${relPath(process.cwd(), root)}`);
   log('  2. Open product.code-workspace in VS Code (home repo first), or for Claude Code: node scripts/hub.mjs claude');
-  log('  3. In agent chat: /context-create for each repo, then /product-context for the shared product picture.');
+  log('  3. In agent chat: /ctx-create for each repo, then /ctx-product for the shared product picture.');
   log(`  4. Run: node ${TOOL_PATH} doctor   (from the home repo: it lists every repo and what is missing)`);
   log('  5. Commit the home repo and push it where every team member can clone it next to the repos.');
 } else {
 log(`  1. Run: node ${TOOL_PATH} doctor        (checks hooks, git hook, skills and CI are wired up)`);
 if (uses('copilot')) log('  2. VS Code: in Chat, run "Chat: Open Customizations" and confirm the skills, agents and hooks are listed.');
-if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hooks, context-steward and design-reviewer.');
+if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hooks, ctx-steward and ctx-design-reviewer.');
 if (uses('codex')) log('  2. Codex: run /skills in the repo to confirm the kit skills are listed.');
-log('  3. In agent mode, type /context-create and review what it writes. Every kit skill ends with');
+log('  3. In agent mode, type /ctx-create and review what it writes. Every kit skill ends with');
 log('     "What changed · Checks · Next", so you can see what it did without relying on hooks.');
 log(`  4. Pull request check: ${ci === 'github' ? '.github/workflows/ai-context.yml was added; make it a required check later.' : 'create a pipeline from .ai-kit/ci/azure-pipelines.yml and add it as build validation (or use --ci github).'}`);
 log('  5. Commit everything on a branch and open a pull request for review.');

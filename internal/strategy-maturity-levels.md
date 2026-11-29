@@ -25,8 +25,8 @@ typing slash commands, and checks that live in one editor's hooks. A cloud agent
 | Checks only in the editor and git hook | `context-tools ci` and `--ci`: the same check on every pull request, whoever wrote it |
 | Tool-specific paths everywhere | `.ai-kit/` as one neutral home; adapters per tool (`--tool copilot,claude,codex`) |
 | No way for a headless agent to ask "what context covers this file?" | `pages-for` and the MCP server (preview) |
-| Plan review only by the person who prompted it | `design-reviewer`: memoryless review before code (the elephant-goldfish idea) |
-| Skills wait for a person | `story-start` records assumptions and stops after the plan when nobody can answer |
+| Plan review only by the person who prompted it | `ctx-design-reviewer`: memoryless review before code (the elephant-goldfish idea) |
+| Skills wait for a person | `ctx-story-start` records assumptions and stops after the plan when nobody can answer |
 | Context metadata in a kit-only format | OKF-shaped frontmatter that catalogue and knowledge tools can read |
 | Upgrades need an agent | `--upgrade` + `migrate`: deterministic, no tokens |
 
@@ -85,7 +85,7 @@ format for business, a data catalogue for data). The kit's view, argued in CONTE
 
 | Risk | Mitigation |
 | --- | --- |
-| OpenSpec or Graphify stops being maintained | Both optional; content is plain Markdown; story-start works without OpenSpec |
+| OpenSpec or Graphify stops being maintained | Both optional; content is plain Markdown; ctx-story-start works without OpenSpec |
 | Spec formats converge on something else (Spec Kit, Kiro, a vendor format) | Specs are Markdown; a converter is cheap compared with the reviewed content |
 | OKF changes before 1.0 | `migrate` exists for exactly this |
 | Agents ignore instructions | Checks, not instructions, enforce what must not break |

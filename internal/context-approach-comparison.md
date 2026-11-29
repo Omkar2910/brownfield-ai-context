@@ -21,12 +21,12 @@ part of the output.
 
 ## Side by side
 
-| Question | Generated analysis | Kit (`/context-create`, quick and deep) |
+| Question | Generated analysis | Kit (`/ctx-create`, quick and deep) |
 | --- | --- | --- |
 | Coverage of the code on the first run | **Strong.** Systematic: every file categorised, every domain examined, style guides per file type | Narrower on purpose. Quick mode covers commands, rules, traps and architecture; deep mode covers one dimension at a time |
 | What the agent loads on every request | One large combined file | `AGENTS.md` under 150 lines; everything else on demand |
 | Is each statement traceable? | No | Yes: anchors to the code, checked |
-| What happens when the code changes | The file silently goes stale; the only fix is re-running everything | Anchors flag the exact lines, in the chat, at commit and in the pull request; `/context-update` fixes only those |
+| What happens when the code changes | The file silently goes stale; the only fix is re-running everything | Anchors flag the exact lines, in the chat, at commit and in the pull request; `/ctx-update` fixes only those |
 | Human knowledge (the "why", traps, history) | Only what the code shows | Five questions to the team; "why" only from evidence; guesses go under Unverified |
 | Review and trust | Not part of the process | Draft → reviewed → independently reviewed; the readiness score is capped by it |
 | Business and data meaning | From code names | Domain, data and table pages with written meaning; schema import for structure |
@@ -65,5 +65,5 @@ each with (a) the generated file, (b) the kit's context, and (c) nothing. Compar
 read before the first edit, review rounds and tokens. The demo kit's "golden tasks" folder describes how.
 
 **Recommended combination:** run the generated analysis once as discovery input, then let
-`/context-create` turn it into a short `AGENTS.md`, rule files and reviewed pages. Do not load the combined
+`/ctx-create` turn it into a short `AGENTS.md`, rule files and reviewed pages. Do not load the combined
 file on every request.

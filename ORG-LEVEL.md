@@ -44,13 +44,13 @@ The copy is what the kit implements:
   the same weights, unless the repo keeps its own.
 - The org's `conventions.json` is copied to `.ai-kit/conventions.json` the same way: the branch and pull
   request naming every repo follows, so an engineering-metrics tool can tell features, production fixes,
-  QA and UAT fixes and maintenance apart. `/story-start` proposes the branch name (and creates it after
-  asking), `/story-finish` writes the title and the work item link, the commit check warns about a branch
+  QA and UAT fixes and maintenance apart. `/ctx-story-start` proposes the branch name (and creates it after
+  asking), `/ctx-story-finish` writes the title and the work item link, the commit check warns about a branch
   that does not follow it, and the pull request check compares branch and title. `check` in the file sets
   `off`, `warn` or `block`.
 - `context-tools check` warns when the copies are older than the local clone of the org repo, or were edited
   in the repo. The session-start note tells the agent which org rules it carries.
-- The agent is told not to edit org rules, and the context-steward agent is blocked from editing them.
+- The agent is told not to edit org rules, and the ctx-steward agent is blocked from editing them.
 - `install.mjs <repo> --upgrade` re-syncs from the recorded path: new rules are added, changed ones replaced,
   withdrawn ones removed.
 
@@ -133,7 +133,7 @@ Every part of the kit is a set of plain files with one owner, so each can be add
 | Organisation rules | `install.mjs <repo> --org <org-context>` | Delete `org/` rule folders and the `org` entry in `.ai-kit/kit.json` | The repo's own rules |
 | Product hub | `install.mjs --create-hub`, clone it next to the repos | Stop opening it in the window | Each repo's own context; `repo:path` anchors are simply not checked |
 | Code map | `--graphify` | Remove the MCP entry and `graphify-out/` | Search; the skills fall back to it |
-| OpenSpec | `openspec init`, then the installer again | Remove `openspec/` | `/story-start` writes one `plan.md` per story instead |
+| OpenSpec | `openspec init`, then the installer again | Remove `openspec/` | `/ctx-story-start` writes one `plan.md` per story instead |
 | Agent hooks | Installed by default | Delete `.github/hooks/ai-context.json` or the kit entries in `.claude/settings.json` | Git hook, PR check, the skills' final block |
 | MCP server | `--mcp` | Remove the `ai-context` entry from the MCP files | The command line and hooks |
 

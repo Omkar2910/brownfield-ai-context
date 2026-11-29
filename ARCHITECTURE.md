@@ -68,22 +68,22 @@ script.
 
 | Component | When used | What it does |
 | --- | --- | --- |
-| `/context-create` | Once per repo | Drafts `AGENTS.md`, rule files, architecture and traps from five questions and the code |
-| `/context-deep` | One page at a time, when a story or a mistake shows the knowledge is needed | Writes in-depth pages and table pages that name their code, with Unverified lists |
-| `/context-assess` | After review, then each sprint or quarter | Rates each dimension 0–5 within evidence caps; the tool computes the score |
-| `/story-start` | Start of each story | Reads the story, searches every repo in the window, groups repos, sizes the story, creates one change per repo |
-| `/story-finish` | End of each story | Tests per scenario, impact, context check, area page offer, PR description |
-| `/bug-start` | A Bug work item, a defect, a production incident | Hotfix or bugfix branch from the convention, a failing test that reproduces it, root cause (missing knowledge or code mistake), smallest fix after approval, then `/story-finish` |
-| `/pr-review` | Before raising a pull request, or on a colleague's | Reviews the diff against the rules, pages, names and data checks, tests, contracts and packs; findings with severity and source; never approves |
-| `/context-update` | When checks flag stale lines, after a migration or a kit upgrade | Fixes only the flagged lines; converts page format; refreshes table pages |
-| `/context-learn` | When the agent was corrected | Turns the correction into a permanent rule |
-| `/onboard-me` | A new joiner's first day | 30-minute guided tour from the same knowledge |
-| `/context-external` | A story calls a service you do not own, or others call yours | Creates, publishes or updates a service's context pack (see [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)) |
-| `/kit-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | Follows `kit/SETUP-AGENT.md`: asks once, shows the setup plan, runs it after a yes |
+| `/ctx-create` | Once per repo | Drafts `AGENTS.md`, rule files, architecture and traps from five questions and the code |
+| `/ctx-deep` | One page at a time, when a story or a mistake shows the knowledge is needed | Writes in-depth pages and table pages that name their code, with Unverified lists |
+| `/ctx-assess` | After review, then each sprint or quarter | Rates each dimension 0–5 within evidence caps; the tool computes the score |
+| `/ctx-story-start` | Start of each story | Reads the story, searches every repo in the window, groups repos, sizes the story, creates one change per repo |
+| `/ctx-story-finish` | End of each story | Tests per scenario, impact, context check, area page offer, PR description |
+| `/ctx-bug-start` | A Bug work item, a defect, a production incident | Hotfix or bugfix branch from the convention, a failing test that reproduces it, root cause (missing knowledge or code mistake), smallest fix after approval, then `/ctx-story-finish` |
+| `/ctx-pr-review` | Before raising a pull request, or on a colleague's | Reviews the diff against the rules, pages, names and data checks, tests, contracts and packs; findings with severity and source; never approves |
+| `/ctx-update` | When checks flag stale lines, after a migration or a kit upgrade | Fixes only the flagged lines; converts page format; refreshes table pages |
+| `/ctx-learn` | When the agent was corrected | Turns the correction into a permanent rule |
+| `/ctx-onboard` | A new joiner's first day | 30-minute guided tour from the same knowledge |
+| `/ctx-external` | A story calls a service you do not own, or others call yours | Creates, publishes or updates a service's context pack (see [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)) |
+| `/ctx-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | Follows `kit/SETUP-AGENT.md`: asks once, shows the setup plan, runs it after a yes |
 | Context-steward agent | Monthly or on request | A restricted agent that may only edit knowledge files; a guard hook blocks code and org-rule edits |
 | Design-reviewer agent | After the change's documents exist | Read-only review with no memory of the chat that wrote the plan: traceability, truth to the code, rules, contracts, tests, context impact |
-| `/product-context` (home repo or hub) | Once the repos have context; `update` after repos are added or removed | Writes the system map, end-to-end flows, glossary and platform rules, anchored into the repos |
-| `/cross-repo-story` (home repo or hub) | A story that changes several repos | One plan that links each repo's change |
+| `/ctx-product` (home repo or hub) | Once the repos have context; `update` after repos are added or removed | Writes the system map, end-to-end flows, glossary and platform rules, anchored into the repos |
+| `/ctx-cross-repo-story` (home repo or hub) | A story that changes several repos | One plan that links each repo's change |
 
 All skills are kit-owned and installed per tool: `.github/skills/` (Copilot), `.claude/skills/` (Claude Code),
 `.agents/skills/` (Codex). Every skill ends its reply with **What changed · Checks · Next**, so the person sees
@@ -108,10 +108,10 @@ the result whether or not the agent hooks run.
 | Code map connection | `.vscode/mcp.json`, `.graphifyignore` | Lets the agent query Graphify; keeps kit and story files out of the map | Team |
 | Version stamp | `.ai-kit/kit.json` | Which kit version, which tools and which org rules this repo runs | Kit |
 | Readiness weights | `.ai-kit/readiness.json` | Weights and bands, usually synced from the org | Org or team |
-| Branch and PR convention | `.ai-kit/conventions.json` | Per kind of work: work item type, branch pattern, title prefix, metrics category; exempt promotion branches; `check` off, warn or block. Used by `/story-start`, `/story-finish`, the commit and pull request checks | Org or team |
+| Branch and PR convention | `.ai-kit/conventions.json` | Per kind of work: work item type, branch pattern, title prefix, metrics category; exempt promotion branches; `check` off, warn or block. Used by `/ctx-story-start`, `/ctx-story-finish`, the commit and pull request checks | Org or team |
 | Setup planner | `kit/setup.mjs`, `kit/SETUP-AGENT.md` | Finds the repos next to the kit, works out the install or upgrade steps from what is on disk, shows them, runs them after a yes; skips repos with uncommitted changes; never commits or pushes | Kit repo only |
 | Installer | `kit/install.mjs` | The steps the planner runs: installs, upgrades, syncs org rules, creates workspaces, hubs and org repos; never overwrites team files | Kit repo only |
-| Product hub template | `kit/hub-template/` | Catalogue, platform rules, flows, contracts, `/product-context`, `hub.mjs` | Created once per product |
+| Product hub template | `kit/hub-template/` | Catalogue, platform rules, flows, contracts, `/ctx-product`, `hub.mjs` | Created once per product |
 | Org template | `kit/org-template/` | Org rules, shared platforms, AI usage policy, kit version, readiness weights | Created once per organisation |
 
 ## Knowledge model
@@ -160,7 +160,7 @@ provider) is known through its **context pack**: `README.md`, its API contract, 
 `pack.json` with a version, published by the owner or written by your team until they do. One read-only copy
 lives at the highest level that calls it (organisation context repo, home repo, or one repo's
 `docs/context/external/`), next to `our-usage.md`, which names your code. `catalog.json` lists these
-services under `"external"`; `/story-start` reads the packs of the services a repo calls; `context-tools
+services under `"external"`; `/ctx-story-start` reads the packs of the services a repo calls; `context-tools
 external --sync` updates a copy; the names check skips the pack's own pages and warns when an update removes
 a name your pages use. Details: [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md).
 
@@ -216,16 +216,16 @@ OpenSpec's own documents, created in a fixed order:
 
 | Order | Document | Holds | Created by | Needs |
 | --- | --- | --- | --- | --- |
-| 0 | `context.md` | The story pack: acceptance criteria, files per repo, rules, open questions | `/story-start` | — |
+| 0 | `context.md` | The story pack: acceptance criteria, files per repo, rules, open questions | `/ctx-story-start` | — |
 | 1 | `proposal.md` | Why and what changes | `/opsx-propose` | — |
 | 2 | `specs/<capability>/spec.md` | Required behaviour as requirements and when/then scenarios | `/opsx-propose` | proposal |
 | 3 | `design.md` | Only when needed: approach, decisions, risks | `/opsx-propose` | proposal |
 | 4 | `tasks.md` | Ordered tasks; the kit's config asks for each test before its code | `/opsx-propose` | specs (and design) |
 
 Then the design reviewer checks the plan with fresh eyes, a person approves it, `/opsx-apply` works
-through the tasks, `/opsx-verify` checks the code against the specs, and `/story-finish` checks every
+through the tasks, `/opsx-verify` checks the code against the specs, and `/ctx-story-finish` checks every
 scenario has a passing test. `/opsx-archive` merges the specs into `openspec/specs/`, the permanent record.
-Tiny fixes skip the folder: failing test, fix, finish. Without OpenSpec, `/story-start` writes one
+Tiny fixes skip the folder: failing test, fix, finish. Without OpenSpec, `/ctx-story-start` writes one
 `plan.md` instead. A team's own technical design or test-scenario format runs as its own skill after
 `/opsx-propose`, so OpenSpec itself stays unchanged and upgrades cleanly.
 
@@ -246,12 +246,12 @@ Tiny fixes skip the folder: failing test, fix, finish. Without OpenSpec, `/story
   5–10 steps with one line per step and a link to the repo page for the detail, field mapping across repos,
   the events and endpoints one repo relies on from another, platform rules, the glossary. Product pages link
   down and never copy.
-- **One story, one change per repo that changes, same change id.** `/story-start` searches every repo in
+- **One story, one change per repo that changes, same change id.** `/ctx-story-start` searches every repo in
   the window and sorts them into *changes*, *read only* and *connected but not open*. Producers are planned
   and built first (services, then UIs); each repo gets its own branch and PR, linked to each other.
 - **Incoming callers are the hard case.** A repo can see what it calls, not who calls it. `hub.mjs impact`
   lists repos that call or load the ones being changed, from the catalogue, including repos not open. The
-  catalogue is empty until `/product-context` fills it.
+  catalogue is empty until `/ctx-product` fills it.
 - **A product hub** (`--create-hub`) is the older form of the home repo, for repos that each keep their own
   copy of the kit. It holds the same product pages.
 
@@ -289,7 +289,7 @@ miss. Each later net exists because the earlier ones can be skipped.
 | 5. Story finish | End of story | Pages that anchor or name changed files updated or still true; names removed since main; PR lists context changes | Agent + reviewer |
 | 6. Pull request check (optional) | Each pull request | The same check as the commit, whoever or whatever wrote the code | Reviewer |
 
-Behind these, a steward run and `hub.mjs check` catch drift that slipped through, and `/context-learn` turns
+Behind these, a steward run and `hub.mjs check` catch drift that slipped through, and `/ctx-learn` turns
 every agent correction into a rule. The nets are only as good as their signal: they work per file, so
 a change of meaning without a change of name is never flagged (see "Names" above). Apart from missing
 files they warn rather than block, so updating still depends on people acting on them.
@@ -306,7 +306,7 @@ score cannot be raised by writing more:
 | Reviewed by its owner | 4 |
 | Also reviewed by a second person | 5 |
 
-Provenance and freshness are measured directly. `/context-assess` rates each dimension within its cap with
+Provenance and freshness are measured directly. `/ctx-assess` rates each dimension within its cap with
 evidence; the tool computes the weighted total, the band and the three biggest gaps. Weights and band names
 come from the organisation (`.ai-kit/readiness.json`, synced from the org repo). The report always
 prints the always-loaded size next to the score, because a high score with a bloated `AGENTS.md` would mean
@@ -316,7 +316,7 @@ worse agent results, not better. `hub.mjs status` shows every repo's score and t
 
 | Command | What it does |
 | --- | --- |
-| `node kit/setup.mjs` | **The usual way in.** The setup planner: finds the repos next to the kit, asks (in a terminal) or takes choices, shows the plan, runs the installer commands below after a yes. `kit/SETUP-AGENT.md` lets any agent drive it, and `/kit-setup` does the same later |
+| `node kit/setup.mjs` | **The usual way in.** The setup planner: finds the repos next to the kit, asks (in a terminal) or takes choices, shows the plan, runs the installer commands below after a yes. `kit/SETUP-AGENT.md` lets any agent drive it, and `/ctx-setup` does the same later |
 | `node kit/install.mjs <repo>` | Adds the kit files for Copilot. Never overwrites an existing file; lists what to merge by hand. Running it twice changes nothing. |
 | `… --graphify` | Also connects the code map and keeps its output out of git |
 | `… --tool claude`, `codex`, `all` | Same kit for Claude Code (`.claude/`, `/opsx:` command names) or Codex (`.agents/skills/`); several tools at once |
@@ -456,7 +456,7 @@ Everything above was tested on sample repos on Linux. Still open:
   tool or printed in the shell (`cat`, `head`, `tail`, `sed`); a page found with `grep` is not counted.
   Recording starts with this version, so `usage` needs a few weeks of work before "never read" means much.
 - **Pull request titles in Azure Pipelines** are not visible to the pipeline; the title rule there rests on
-  `/story-finish` and the PR template, and the branch name is checked. Linking every PR to a work item is best
+  `/ctx-story-finish` and the PR template, and the branch name is checked. Linking every PR to a work item is best
   enforced by Azure Repos' own branch policy.
 - **Behaviour can be described in three places** (domain pages, OpenSpec specs, product flow pages) and
   drift apart. Rule: behaviour in specs, structure, traps and reasons in the pages, product pages only link.

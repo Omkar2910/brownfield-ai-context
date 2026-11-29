@@ -21,7 +21,7 @@ agents, hooks and context tool live here once, for every repo in the workspace.
 - Services we call but do not own (`catalog.json` "external"): their context packs in
   `context/external/<name>/`. Read the pack's `README.md` and `our-usage.md` before changing code that calls
   one. The pack is a copy; change it only by updating from its source (`context-tools external <name> --sync`).
-- Stories that touch more than one repo: `initiatives/<id>.md`, and the `cross-repo-story` skill.
+- Stories that touch more than one repo: `initiatives/<id>.md`, and the `ctx-cross-repo-story` skill.
 
 ## Rules
 - Each repo's own rules live in that repo's AGENTS.md. Do not copy them here.
@@ -37,11 +37,11 @@ agents, hooks and context tool live here once, for every repo in the workspace.
 - `node scripts/hub.mjs check` — every name these pages mention still exists in some repo, every `[anchor: repo:path]` resolves; lines whose code changed since review
 - `node .ai-kit/context-tools.cjs schemas` — which repo changes and which reads each database schema
 - `node .ai-kit/context-tools.cjs external [<name>] [--sync]` — external services' context packs: versions, updates
-- `/context-external create <name>` — write the context pack of a service we call but do not own
+- `/ctx-external create <name>` — write the context pack of a service we call but do not own
 - `node scripts/hub.mjs readiness` — readiness score of this hub's context
 - `node scripts/hub.mjs claude` — start Claude Code here with every cloned repo added
 
 ## Creating the product-level context
-Run the `product-context` skill with the hub and the repos open in one window. Name the code each fact is
+Run the `ctx-product` skill with the hub and the repos open in one window. Name the code each fact is
 about in backticks (event, endpoint, class, table and column); add `[anchor: <repo-name>:<path>]` only when
 there is no name. Pages start as drafts; owners review them, set `status: stable` and add a `verified` entry.

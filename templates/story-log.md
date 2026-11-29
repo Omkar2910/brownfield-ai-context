@@ -15,17 +15,17 @@ The numbers here are what make a demo or presentation convincing.
 | Item | Value |
 | --- | --- |
 | Time to install OpenSpec + kit | |
-| Time for /context-create incl. review | |
+| Time for /ctx-create incl. review | |
 | AGENTS.md lines: draft → after pruning | |
 | Lines deleted as "findable by search" | |
 
 ## Phases
 | Phase | Time spent | Went well | Went wrong / corrected | Screenshot taken? |
 | --- | --- | --- | --- | --- |
-| 1. /story-start | | | | |
+| 1. /ctx-story-start | | | | |
 | 2. /opsx-propose + review | | | | |
 | 3. /opsx-apply | | | | |
-| 4. /opsx-verify + /story-finish | | | | |
+| 4. /opsx-verify + /ctx-story-finish | | | | |
 | 5. Pull request | | | | |
 | 6. /opsx-archive | | | | |
 

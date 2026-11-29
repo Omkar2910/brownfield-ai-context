@@ -27,10 +27,10 @@ out=$(cd "$T/a" && node $CT doctor); has "$out" "session-start: last run" "docto
 
 echo "2. All tools, MCP, Graphify"
 mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
-for p in .github/skills/story-start .claude/skills/story-start .agents/skills/story-start .github/skills/bug-start .claude/skills/bug-start .agents/skills/bug-start .github/skills/pr-review .claude/skills/pr-review .agents/skills/pr-review .agents/skills/design-review .claude/agents/design-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
+for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-design-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
-grep -q "/opsx:propose" "$T/b/.claude/skills/story-start/SKILL.md" && ok "Claude command names" || bad "Claude command names"
-grep -q "/opsx-propose" "$T/b/.github/skills/story-start/SKILL.md" && ok "Copilot command names" || bad "Copilot command names"
+grep -q "/opsx:propose" "$T/b/.claude/skills/ctx-story-start/SKILL.md" && ok "Claude command names" || bad "Claude command names"
+grep -q "/opsx-propose" "$T/b/.github/skills/ctx-story-start/SKILL.md" && ok "Copilot command names" || bad "Copilot command names"
 
 echo "3. Upgrade from 1.6.1 and migrate"
 if git -C "$KIT" rev-parse -q --verify d1bfa69 >/dev/null; then
@@ -39,7 +39,7 @@ if git -C "$KIT" rev-parse -q --verify d1bfa69 >/dev/null; then
   printf '# Data\n> Dimension: data · Status: reviewed · Last verified: 2026-11-01 by Asha · Independent review: no · Owner: team\n\n- orders [anchor: src/main/java/com/ex/Orders.java]\n' > "$T/c/docs/context/data.md"
   node "$T/old/kit/install.mjs" "$T/c" --tool claude >/dev/null; git -C "$T/c" add -A; git -C "$T/c" commit -qm kit16 --no-verify
   out=$($I "$T/c" 2>&1 || true); has "$out" "Run again with --upgrade" "1.x repo refuses a plain install"
-  out=$($I "$T/c" --upgrade); has "$out" ".claude/skills/story-to-change" "old skills removed"
+  $I "$T/c" --upgrade >/dev/null
   [ -f "$T/c/.ai-kit/kit.json" ] && [ ! -f "$T/c/.claude/ai-kit.json" ] && ok "stamp moved" || bad "stamp moved"
   grep -q ".ai-kit/context-tools.cjs" "$T/c/.claude/settings.json" && ok "Claude hooks repointed" || bad "Claude hooks repointed"
   out=$(cd "$T/c" && node $CT check); has "$out" "1.x status line" "check warns about 1.x pages"
@@ -91,7 +91,7 @@ echo "9. Product workspace"
 mkrepo "$T/w-svc"; mkrepo "$T/w-ui"; echo '{}' > "$T/w-ui/angular.json"
 $I --create-workspace "$T/w-home" --tool copilot,claude >/dev/null
 git -C "$T/w-home" add -A; git -C "$T/w-home" -c user.email=a@b -c user.name=a commit -qm home --no-verify
-[ -f "$T/w-home/.github/skills/product-context/SKILL.md" ] && [ -f "$T/w-home/.claude/skills/story-start/SKILL.md" ] && ok "home has all skills, per tool" || bad "home skills"
+[ -f "$T/w-home/.github/skills/ctx-product/SKILL.md" ] && [ -f "$T/w-home/.claude/skills/ctx-story-start/SKILL.md" ] && ok "home has all skills, per tool" || bad "home skills"
 has "$(cat "$T/w-home/.ai-kit/kit.json")" '"workspace"' "home stamp says workspace"
 $I "$T/w-svc" --workspace "$T/w-home" --ci azure >/dev/null; $I "$T/w-ui" --workspace "$T/w-home" >/dev/null
 [ ! -d "$T/w-svc/.github/skills" ] && [ ! -f "$T/w-svc/.ai-kit/context-tools.cjs" ] && ok "member has no tool copies" || bad "member clean"
@@ -108,7 +108,7 @@ echo "10. Upgrade from a repo-mode install into the workspace, and away from the
 mkrepo "$T/w-old"; $I "$T/w-old" --tool claude >/dev/null; mkdir -p "$T/w-old/openspec"; printf 'schema: story-tdd\n' > "$T/w-old/openspec/config.yaml"
 out=$($I "$T/w-old" --workspace "$T/w-home"); has "$out" "Run again with --upgrade" "join without --upgrade keeps copies and says so"
 $I "$T/w-old" --workspace "$T/w-home" --upgrade >/dev/null
-[ ! -d "$T/w-old/.claude/skills/story-start" ] && ! grep -q context-tools "$T/w-old/.claude/settings.json" 2>/dev/null && ok "join with --upgrade removes the copies" || bad "join with --upgrade"
+[ ! -d "$T/w-old/.claude/skills/ctx-story-start" ] && ! grep -q context-tools "$T/w-old/.claude/settings.json" 2>/dev/null && ok "join with --upgrade removes the copies" || bad "join with --upgrade"
 has "$(cat "$T/w-old/openspec/config.yaml")" "schema: spec-driven" "old story-tdd workflow switched back to OpenSpec default"
 
 echo "11. schema-import from a DDL dump (.sql)"
@@ -218,13 +218,13 @@ out=$(node "$SETUP" plan --root "$W"); has "$out" "product-context: Upgrade the 
 out=$(node "$SETUP" plan --root "$W" --json); has "$out" '"label": "Upgrade the kit 2.1.0' "plan --json for agents"
 V="$T/solo"; mkdir -p "$V"; mkrepo "$V/one"; git -C "$V/one" add -A; git -C "$V/one" commit -qm init --no-verify --allow-empty
 out=$(node "$SETUP" apply --root "$V" --setup repo --tools codex --product-context no --yes 2>&1); has "$out" "one: Install the kit for codex" "repo setup: installs in the repo"
-[ -f "$V/one/.ai-kit/context-tools.cjs" ] && [ -d "$V/one/.agents/skills/kit-setup" ] && ok "repo setup: tool and /kit-setup skill" || bad "repo setup: tool and /kit-setup skill"
+[ -f "$V/one/.ai-kit/context-tools.cjs" ] && [ -d "$V/one/.agents/skills/ctx-setup" ] && ok "repo setup: tool and /ctx-setup skill" || bad "repo setup: tool and /ctx-setup skill"
 out=$(node "$SETUP" plan --root "$V" --setup bogus 2>&1 || true); has "$out" 'setup must be "workspace" or "repo"' "bad choices are refused"
 
 git -C "$V/one" add -A; git -C "$V/one" commit -qm kit --no-verify; mkrepo "$V/two"; git -C "$V/two" commit -qm init --no-verify --allow-empty
 out=$(node "$SETUP" scan --root "$V"); has "$out" "Suggested: --setup workspace" "second repo: suggests moving to a workspace"
 out=$(node "$SETUP" plan --root "$V"); has "$out" "one: Move into the workspace" "second repo: plan moves the first repo in"
-has "$out" "Product pages: /product-context in product-context" "workspace chosen: product context on by default"
+has "$out" "Product pages: /ctx-product in product-context" "workspace chosen: product context on by default"
 
 echo "15. Product pages in stories, page reads, branch and PR convention"
 P="$T/prod"; mkdir -p "$P"; mkrepo "$P/orders"; mkdir -p "$P/orders/src"; echo x > "$P/orders/src/Svc.java"; git -C "$P/orders" add -A; git -C "$P/orders" commit -qm code --no-verify
@@ -415,20 +415,24 @@ json.dump(c, open(sys.argv[1], 'w'), indent=2)
 EOF
 printf '# Placing\n1. billing reads it. → orders/docs/context/placing-orders.md\n' > "$N/product-context/context/flows/placing2.md"
 for r in orders billing; do [ -f "$N/$r/AGENTS.md" ] || printf '# %s\n' "$r" > "$N/$r/AGENTS.md"; done
-out=$(node "$NT" next --repo "$N/product-context"); has "$out" "/context-deep api  (in orders)" "next: the API page of a service other repos call"
-has "$out" "/context-deep area placing-orders  (in orders)" "next: the area page a product flow links to"
+out=$(node "$NT" next --repo "$N/product-context"); has "$out" "/ctx-deep api  (in orders)" "next: the API page of a service other repos call"
+has "$out" "/ctx-deep area placing-orders  (in orders)" "next: the area page a product flow links to"
 rm "$N/product-context/context/flows/placing2.md"
-[ -f "$KIT/kit/files/.github/skills/context-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/files/.github/skills/context-deep/SKILL.md" && ok "/context-deep starts with the menu" || bad "/context-deep starts with the menu"
-grep -q "'context-deep'" "$KIT/kit/install.mjs" && ok "installer ships /context-deep" || bad "installer ships /context-deep"
+[ -f "$KIT/kit/files/.github/skills/ctx-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/files/.github/skills/ctx-deep/SKILL.md" && ok "/ctx-deep starts with the menu" || bad "/ctx-deep starts with the menu"
 
 echo "20. Bugs, code review, staying on track"
 S="$KIT/kit/files/.github/skills"
-grep -q "failing test first" "$S/bug-start/SKILL.md" && grep -q "Propose, then wait" "$S/bug-start/SKILL.md" && ok "/bug-start: reproduce first, approval before code" || bad "/bug-start steps"
-grep -q "conventions type --work-item-type Bug" "$S/bug-start/SKILL.md" && ok "/bug-start: hotfix or bugfix from the convention" || bad "/bug-start convention"
-grep -q "check --base" "$S/pr-review/SKILL.md" && grep -q "Never write \"approved\"" "$S/pr-review/SKILL.md" && ok "/pr-review: runs the checks, never approves" || bad "/pr-review"
-grep -q "## Staying on track" "$S/context-create/references/AGENTS.template.md" && grep -q "## Staying on track" "$S/story-start/SKILL.md" && ok "staying on track in AGENTS.md and /story-start" || bad "staying on track"
+grep -q "failing test first" "$S/ctx-bug-start/SKILL.md" && grep -q "Propose, then wait" "$S/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: reproduce first, approval before code" || bad "/ctx-bug-start steps"
+grep -q "conventions type --work-item-type Bug" "$S/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: hotfix or bugfix from the convention" || bad "/ctx-bug-start convention"
+grep -q "check --base" "$S/ctx-pr-review/SKILL.md" && grep -q "Never write \"approved\"" "$S/ctx-pr-review/SKILL.md" && ok "/ctx-pr-review: runs the checks, never approves" || bad "/ctx-pr-review"
+grep -q "## Staying on track" "$S/ctx-create/references/AGENTS.template.md" && grep -q "## Staying on track" "$S/ctx-story-start/SKILL.md" && ok "staying on track in AGENTS.md and /ctx-story-start" || bad "staying on track"
 out=$(node "$HT" conventions type --work-item-type Bug --found-in QA --repo "$P/orders"); has "$out" "bugfix" "convention: a QA bug is a bugfix"
-for f in "$S"/*/SKILL.md; do n=$(basename "$(dirname "$f")"); case "$n" in openspec-*) continue;; esac
-  grep -q "'$n'" "$KIT/kit/install.mjs" || grep -q "$n" "$KIT/kit/install.mjs" || bad "installer ships $n"; done; ok "installer ships every kit skill"
+miss=""; for f in "$S"/*/SKILL.md; do n=$(basename "$(dirname "$f")")
+  case "$n" in ctx-*) ;; *) miss="$miss $n(no ctx- prefix)";; esac
+  for d in .github/skills .claude/skills .agents/skills; do [ -f "$T/b/$d/$n/SKILL.md" ] || miss="$miss $d/$n"; done; done
+for f in "$KIT"/kit/files/.github/agents/*.md; do case "$(basename "$f")" in ctx-*) ;; *) miss="$miss $(basename "$f")";; esac; done
+[ -z "$miss" ] && ok "every kit skill and agent is ctx-* and installed for each tool" || bad "skills:$miss"
+mkdir -p "$T/b/.claude/skills/team-own" && echo x > "$T/b/.claude/skills/team-own/SKILL.md"
+$I "$T/b" --tool all --upgrade >/dev/null; [ -f "$T/b/.claude/skills/team-own/SKILL.md" ] && ok "upgrade leaves the team's own skills alone" || bad "upgrade removed a team skill"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

@@ -35,7 +35,7 @@ does.
 | --- | --- | --- |
 | Start of a chat | The agent searches for build commands, structure and patterns again, with slightly different results each time | It reads `AGENTS.md` (about 100 lines): commands, top rules, traps, where to look |
 | Knowledge not in the code | Not found. The agent guesses; a reviewer catches it, or nobody does | Written once by the people who know, reviewed, read when the task touches it |
-| A mistake the agent made last week | Nothing stops it happening again | `/context-learn` turns the correction into one line every later chat reads |
+| A mistake the agent made last week | Nothing stops it happening again | `/ctx-learn` turns the correction into one line every later chat reads |
 | A story | Each developer prompts differently; code may come before anyone agrees the plan | Same steps for everyone: plan, fresh-eyes review, approval, tests first, code |
 | Changes across repos | The agent sees one repo and guesses at the others | A product workspace: per-repo knowledge plus product pages anchored to each repo's code |
 | Pull requests | Names vary, so metrics tools cannot tell features from fixes | Branch and title follow one convention; the checks warn when they do not |
@@ -49,7 +49,7 @@ A line that gives neither should not exist.
 | --- | --- | --- |
 | `AGENTS.md` | Every chat, in every tool | Used. The most valuable piece, if it stays short and correct |
 | Rule files | When the agent opens a matching file (Copilot, Claude Code) | Used, if their path patterns match the real folders |
-| Known traps, area pages, table pages | `/story-start` pulls every line anchored to the files a story touches; hooks point at them after an edit | Used in stories; in a plain chat, only if the agent follows the index in `AGENTS.md` |
+| Known traps, area pages, table pages | `/ctx-story-start` pulls every line anchored to the files a story touches; hooks point at them after an edit | Used in stories; in a plain chat, only if the agent follows the index in `AGENTS.md` |
 | Product pages (flows across repos, platform rules) | `pages-for` lists those anchored to the files a story touches | Used in stories, from 2.4 |
 | In-depth pages for every area | Only through the index or anchors | Risk of being written and never read: write them when a story needed the knowledge |
 
@@ -157,9 +157,9 @@ Markdown in our repos, readable by any agent; removing the kit means deleting it
 
 1. Two repos, one service and one UI. Lean context only: `AGENTS.md`, rule files, known traps, table pages
    for the main tables, the product flow pages the stories touch.
-2. Six to ten real sprint stories through `/story-start` and `/story-finish`.
+2. Six to ten real sprint stories through `/ctx-story-start` and `/ctx-story-finish`.
 3. A log of every agent mistake, each tagged *knowledge* (context could have prevented it) or *skill* (it
-   could not); each knowledge miss becomes one line via `/context-learn`.
+   could not); each knowledge miss becomes one line via `/ctx-learn`.
 4. Per story, compared with similar recent stories without the kit: files searched before the first edit,
    premium requests, review comments, rework rounds, repeated mistakes, time to pull request
    (`templates/story-log.md`).

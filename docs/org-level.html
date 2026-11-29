@@ -214,13 +214,13 @@ and raise it with the org owners.</p>
   the same weights, unless the repo keeps its own.</li>
 <li>The org's <code>conventions.json</code> is copied to <code>.ai-kit/conventions.json</code> the same way: the branch and pull
   request naming every repo follows, so an engineering-metrics tool can tell features, production fixes,
-  QA and UAT fixes and maintenance apart. <code>/story-start</code> proposes the branch name (and creates it after
-  asking), <code>/story-finish</code> writes the title and the work item link, the commit check warns about a branch
+  QA and UAT fixes and maintenance apart. <code>/ctx-story-start</code> proposes the branch name (and creates it after
+  asking), <code>/ctx-story-finish</code> writes the title and the work item link, the commit check warns about a branch
   that does not follow it, and the pull request check compares branch and title. <code>check</code> in the file sets
   <code>off</code>, <code>warn</code> or <code>block</code>.</li>
 <li><code>context-tools check</code> warns when the copies are older than the local clone of the org repo, or were edited
   in the repo. The session-start note tells the agent which org rules it carries.</li>
-<li>The agent is told not to edit org rules, and the context-steward agent is blocked from editing them.</li>
+<li>The agent is told not to edit org rules, and the ctx-steward agent is blocked from editing them.</li>
 <li><code>install.mjs &lt;repo&gt; --upgrade</code> re-syncs from the recorded path: new rules are added, changed ones replaced,
   withdrawn ones removed.</li>
 </ul>
@@ -396,7 +396,7 @@ node brownfield-ai-context/kit/install.mjs &lt;repo&gt; --graphify --org ../org-
 <td>OpenSpec</td>
 <td><code>openspec init</code>, then the installer again</td>
 <td>Remove <code>openspec/</code></td>
-<td><code>/story-start</code> writes one <code>plan.md</code> per story instead</td>
+<td><code>/ctx-story-start</code> writes one <code>plan.md</code> per story instead</td>
 </tr>
 <tr>
 <td>Agent hooks</td>

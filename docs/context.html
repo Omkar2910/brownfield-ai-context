@@ -218,7 +218,7 @@ you write, so every unnecessary rule is work they will do.</p>
 </ol>
 <hr />
 <h2 id="4-creating-context-for-an-existing-repo">4. Creating context for an existing repo</h2>
-<p>Budget about two hours per repo, spread over a day. The kit's <code>/context-create</code> skill does steps
+<p>Budget about two hours per repo, spread over a day. The kit's <code>/ctx-create</code> skill does steps
 2, 4 and 5 for you, but you own the result.</p>
 <h3 id="step-1-harvest-what-already-exists-30-min">Step 1 — Harvest what already exists (30 min)</h3>
 <p>The best rules are already written somewhere, just not for agents. Collect, don't write:</p>
@@ -264,7 +264,7 @@ you write, so every unnecessary rule is work they will do.</p>
 <p><code>graphify extract . --code-only</code> then <code>graphify cluster-only . --no-label</code> (local, no API key). The report's
 most connected classes tell you what the architecture page must explain. See <a href="toolbox.html#3-graphify-in-depth">TOOLBOX.md</a>.</p>
 <h3 id="step-2-draft-with-the-agent-20-min">Step 2 — Draft with the agent (20 min)</h3>
-<p>In agent mode: <code>/context-create</code>. It reads the code and build files and drafts <code>AGENTS.md</code>, two to four
+<p>In agent mode: <code>/ctx-create</code>. It reads the code and build files and drafts <code>AGENTS.md</code>, two to four
 scoped rule files and <code>docs/context/architecture.md</code> and <code>known-traps.md</code>. Paste the harvest notes
 into the chat so it uses them.</p>
 <h3 id="step-3-interview-the-people-who-know-30-min">Step 3 — Interview the people who know (30 min)</h3>
@@ -306,11 +306,11 @@ The tech lead reviews the context files; that review is the quality gate.</p>
 </tr>
 <tr>
 <td><strong>Bug fix</strong></td>
-<td><code>/bug-start &lt;id&gt;</code>: a hotfix or bugfix branch from your convention, a failing test that reproduces the bug, the root cause, the smallest fix after your yes, then <code>/story-finish</code>.</td>
+<td><code>/ctx-bug-start &lt;id&gt;</code>: a hotfix or bugfix branch from your convention, a failing test that reproduces the bug, the root cause, the smallest fix after your yes, then <code>/ctx-story-finish</code>.</td>
 </tr>
 <tr>
 <td><strong>Bigger change or story</strong></td>
-<td><code>/story-start</code> gathers only the context the task needs (works with or without OpenSpec), then you agree a plan before coding.</td>
+<td><code>/ctx-story-start</code> gathers only the context the task needs (works with or without OpenSpec), then you agree a plan before coding.</td>
 </tr>
 <tr>
 <td><strong>Unfamiliar area</strong></td>
@@ -318,7 +318,7 @@ The tech lead reviews the context files; that review is the quality gate.</p>
 </tr>
 <tr>
 <td><strong>Code review</strong></td>
-<td><code>/pr-review</code> in a new chat, on the branch: it checks the diff against <code>AGENTS.md</code>, the rule files, the pages for the changed files, the names and data checks, tests and contracts, and lists findings with where each rule comes from. A person still approves.</td>
+<td><code>/ctx-pr-review</code> in a new chat, on the branch: it checks the diff against <code>AGENTS.md</code>, the rule files, the pages for the changed files, the names and data checks, tests and contracts, and lists findings with where each rule comes from. A person still approves.</td>
 </tr>
 <tr>
 <td><strong>Something else comes up mid-story</strong></td>
@@ -326,11 +326,11 @@ The tech lead reviews the context files; that review is the quality gate.</p>
 </tr>
 <tr>
 <td><strong>Agent got something wrong</strong></td>
-<td>Correct it, then <code>/context-learn &lt;what went wrong&gt;</code> so it is fixed for everyone (see Section 6).</td>
+<td>Correct it, then <code>/ctx-learn &lt;what went wrong&gt;</code> so it is fixed for everyone (see Section 6).</td>
 </tr>
 <tr>
 <td><strong>New team member</strong></td>
-<td><code>/onboard-me</code> for a guided tour.</td>
+<td><code>/ctx-onboard</code> for a guided tour.</td>
 </tr>
 </tbody>
 </table></div>
@@ -398,11 +398,11 @@ with four layers, from fully automatic to occasional.</p>
 </tr>
 <tr>
 <td>The checks report a stale or broken line</td>
-<td><code>/context-update</code>: it updates, moves or deletes only the affected lines</td>
+<td><code>/ctx-update</code>: it updates, moves or deletes only the affected lines</td>
 </tr>
 <tr>
 <td>The agent made a mistake a rule would have prevented</td>
-<td><code>/context-learn &lt;what happened&gt;</code>: it adds a short rule in the right place, with a reason, naming the code</td>
+<td><code>/ctx-learn &lt;what happened&gt;</code>: it adds a short rule in the right place, with a reason, naming the code</td>
 </tr>
 <tr>
 <td>A reviewer writes the same comment twice</td>
@@ -434,12 +434,12 @@ with four layers, from fully automatic to occasional.</p>
 <tbody>
 <tr>
 <td>End of each sprint (15 min)</td>
-<td>Select the <strong>context-steward</strong> agent: <code>sprint-digest</code>. Look at agent mistakes noted this sprint; turn repeats into rules.</td>
+<td>Select the <strong>ctx-steward</strong> agent: <code>sprint-digest</code>. Look at agent mistakes noted this sprint; turn repeats into rules.</td>
 <td>Tech lead</td>
 </tr>
 <tr>
 <td>Each quarter (1 hour)</td>
-<td><code>context-steward</code>: <code>quarterly-review</code> and <code>prune</code>. Re-run two or three past tasks. Delete rules that never mattered.</td>
+<td><code>ctx-steward</code>: <code>quarterly-review</code> and <code>prune</code>. Re-run two or three past tasks. Delete rules that never mattered.</td>
 <td>Tech lead + one developer</td>
 </tr>
 </tbody>
@@ -545,7 +545,7 @@ greenfield project's constitution. That is compatible with the research above, a
 <li><strong>It is kept current by the same machinery as everything else</strong>: the code each claim names, the checks,
    and each story's plan review listing the pages it makes out of date.</li>
 </ol>
-<p><strong>The pages</strong> (<code>/context-deep</code> creates them in <code>docs/context/</code>, one per dimension):</p>
+<p><strong>The pages</strong> (<code>/ctx-deep</code> creates them in <code>docs/context/</code>, one per dimension):</p>
 <div class="tablebox"><table>
 <thead>
 <tr>
@@ -696,7 +696,7 @@ references no entity maps. The kit combines them:</p>
    from a development or QA database: a DDL dump (<code>pg_dump --schema-only</code>, or a DB viewer's "Generate
    DDL"), one file per schema, saved as <code>docs/context/data/&lt;schema&gt;/schema.sql</code> in the repo that runs that
    schema's migrations (<code>context-tools schemas</code> prints the command and the place), or a tbls <code>schema.json</code>. Then
-   <code>/context-deep data</code>, which runs <code>schema-import ... --out docs/context/data/&lt;schema&gt;</code>. It writes one page per
+   <code>/ctx-deep data</code>, which runs <code>schema-import ... --out docs/context/data/&lt;schema&gt;</code>. It writes one page per
    table in <code>docs/context/data/&lt;schema&gt;/tables/</code> (columns, defaults, keys, references, "looks like a reference but
    has no foreign key", allowed enum values, indexes, triggers, comments) and an index. It also reads the
    code: the entity, repository, SQL and migrations for each table, references and enum values the
@@ -713,12 +713,12 @@ references no entity maps. The kit combines them:</p>
 hundred empty ones.</p>
 <p><strong>How a story keeps it current.</strong> A story that changes the database, an API and a screen lists those pages
 in its design's "Context impact" table (<code>data.md</code>, <code>api.md</code>, <code>screens.md</code>). The agent updates them in the
-same PR; <code>/story-finish</code> checks every listed page was updated and that no page naming the changed files was
+same PR; <code>/ctx-story-finish</code> checks every listed page was updated and that no page naming the changed files was
 missed. Even if both are skipped, the commit and pull request checks warn about every line that names code
 the change removed, on this repo's pages and on the home repo's.</p>
 <p><strong>Area pages</strong> (<code>docs/context/areas/&lt;area&gt;.md</code>) are for one complex area in more depth than a dimension
 page holds: a flow across UI, API, service and database, or a format such as an Excel export. Write one
-when a real story needed a lot of tracing to understand the area; <code>/story-finish</code> offers it at the end of
+when a real story needed a lot of tracing to understand the area; <code>/ctx-story-finish</code> offers it at the end of
 such a story, built from the story's checked <code>design.md</code>.</p>
 <p><strong>The readiness score.</strong> <code>node .ai-kit/context-tools.cjs readiness</code> scores the repo from 0 to
 100 over 12 weighted dimensions (code understanding 15%; architecture, domain, data, API, dependencies and
@@ -730,7 +730,7 @@ rated 0–5 (missing, fragmented, partial, usable, strong, verified):</p>
   independently reviewed → 5.</li>
 <li>Provenance (the share of statements that name their code, or anchor it) and freshness (broken anchors,
   code changed since review, age of reviews) are measured, not rated.</li>
-<li><code>/context-assess</code> rates each dimension within its cap, with evidence, in <code>docs/context/readiness.md</code>.</li>
+<li><code>/ctx-assess</code> rates each dimension within its cap, with evidence, in <code>docs/context/readiness.md</code>.</li>
 <li>Weights and band names can be changed in <code>.ai-kit/readiness.json</code>.</li>
 </ul>
 <p>The score measures the context, not the results. Read it next to the always-loaded size it prints (a high
@@ -766,31 +766,31 @@ score with a bloated <code>AGENTS.md</code> is a warning sign) and next to the s
 <tbody>
 <tr>
 <td>Create context</td>
-<td><code>/context-create</code> skill, templates, prune checklist</td>
+<td><code>/ctx-create</code> skill, templates, prune checklist</td>
 </tr>
 <tr>
 <td>Gather task context</td>
-<td><code>/story-start</code> skill (OpenSpec optional)</td>
+<td><code>/ctx-story-start</code> skill (OpenSpec optional)</td>
 </tr>
 <tr>
 <td>Fix a bug</td>
-<td><code>/bug-start</code> skill</td>
+<td><code>/ctx-bug-start</code> skill</td>
 </tr>
 <tr>
 <td>Review a change before the pull request</td>
-<td><code>/pr-review</code> skill</td>
+<td><code>/ctx-pr-review</code> skill</td>
 </tr>
 <tr>
 <td>Create the in-depth pages</td>
-<td><code>/context-deep</code>, page templates, <code>schema-import</code> for tables</td>
+<td><code>/ctx-deep</code>, page templates, <code>schema-import</code> for tables</td>
 </tr>
 <tr>
 <td>Fix context after changes, or after a kit upgrade</td>
-<td><code>/context-update</code> skill, <code>context-tools.cjs migrate</code></td>
+<td><code>/ctx-update</code> skill, <code>context-tools.cjs migrate</code></td>
 </tr>
 <tr>
 <td>Score it</td>
-<td><code>/context-assess</code> skill, <code>context-tools.cjs readiness</code></td>
+<td><code>/ctx-assess</code> skill, <code>context-tools.cjs readiness</code></td>
 </tr>
 <tr>
 <td>Know which context covers a file</td>
@@ -802,15 +802,15 @@ score with a bloated <code>AGENTS.md</code> is a warning sign) and next to the s
 </tr>
 <tr>
 <td>Learn from mistakes</td>
-<td><code>/context-learn</code> skill</td>
+<td><code>/ctx-learn</code> skill</td>
 </tr>
 <tr>
 <td>Tour for new joiners</td>
-<td><code>/onboard-me</code> skill</td>
+<td><code>/ctx-onboard</code> skill</td>
 </tr>
 <tr>
 <td>Sprint and quarter upkeep</td>
-<td><code>context-steward</code> agent</td>
+<td><code>ctx-steward</code> agent</td>
 </tr>
 <tr>
 <td>Notice drift automatically</td>
@@ -826,7 +826,7 @@ score with a bloated <code>AGENTS.md</code> is a warning sign) and next to the s
 </tr>
 <tr>
 <td>A second opinion on the plan</td>
-<td><code>design-reviewer</code> agent (fresh eyes, read-only)</td>
+<td><code>ctx-design-reviewer</code> agent (fresh eyes, read-only)</td>
 </tr>
 </tbody>
 </table></div>
@@ -837,7 +837,7 @@ not required; without it, skip the OpenSpec steps and everything above still wor
 <p><strong>Creating context (once per repo)</strong>
 - [ ] Harvest: build files, CI, README, review comments, incidents, code comments
 - [ ] Build the Graphify code map
-- [ ] <code>/context-create</code>, answer the five questions
+- [ ] <code>/ctx-create</code>, answer the five questions
 - [ ] Prune with the six properties; <code>AGENTS.md</code> about 100 lines
 - [ ] Code-dependent lines name their code in backticks; <code>context-tools.cjs names</code> finds them all
 - [ ] Try two past tasks in a fresh chat
@@ -846,10 +846,10 @@ not required; without it, skip the OpenSpec steps and everything above still wor
 - [ ] Did this change a command, convention, trap, contract or integration? Context updated in this PR
 - [ ] Check passes (pre-commit or pipeline)</p>
 <p><strong>Every sprint (15 min)</strong>
-- [ ] Agent mistakes noted this sprint → repeated ones become rules (<code>/context-learn</code>)
-- [ ] <code>context-steward</code>: <code>sprint-digest</code></p>
+- [ ] Agent mistakes noted this sprint → repeated ones become rules (<code>/ctx-learn</code>)
+- [ ] <code>ctx-steward</code>: <code>sprint-digest</code></p>
 <p><strong>Every quarter (1 hour)</strong>
-- [ ] <code>context-steward</code>: <code>quarterly-review</code>, then <code>prune</code>
+- [ ] <code>ctx-steward</code>: <code>quarterly-review</code>, then <code>prune</code>
 - [ ] Re-run two or three past tasks
 - [ ] Delete rules that never mattered</p>
     <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="pilot.html">Pilot walkthrough →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>

@@ -12,13 +12,13 @@ from the files where you are and names the next step with the exact words to say
 
 ```
 Done: kit installed (workspace, home repo product-context) · context in 3 repo(s)
-Next: say "/context-deep data  (in billing-service)"
+Next: say "/ctx-deep data  (in billing-service)"
       schema billing has no export yet
       First run this (it needs your database access, so the agent does not):
         pg_dump --schema-only --no-owner --no-privileges -n billing -h <dev-or-qa-host> -U <read-only-user> billing_db > ../billing-service/docs/context/data/billing/schema.sql
 Then:
-  - "/context-deep data  (in orders-service)": schema orders has no export yet
-  - "/product-context  (in the home repo)": no flow pages yet: the hand-offs between repos
+  - "/ctx-deep data  (in orders-service)": schema orders has no export yet
+  - "/ctx-product  (in the home repo)": no flow pages yet: the hand-offs between repos
 ```
 
 The same "next" line shows in the note at the start of each agent chat until the setup is done.
@@ -103,7 +103,7 @@ From now on, open the workspace with `product-context/product.code-workspace` in
 
 | | |
 | --- | --- |
-| **You say** | `/context-create`, one repo per chat, services first: orders-service, billing-service, then orders-ui |
+| **You say** | `/ctx-create`, one repo per chat, services first: orders-service, billing-service, then orders-ui |
 | **You give** | Answers to five questions in one message: what new joiners get wrong, which platform rules apply, what looks wrong but is deliberate, what an agent must never touch, and what kind of repo this is. Your answers are what the code can't say |
 | **The agent does** | Reads the code (commands, layout, integrations, conventions, comments that explain why). Writes `AGENTS.md` (about 100 lines at most), 2–4 rule files per layer, `docs/context/architecture.md`, `known-traps.md` and `CLAUDE.md`. Prunes every line that fails the checklist, and names the code each fact is about in backticks |
 | **You review** | Every line, like code. Delete anything generic or wrong. Expect about an hour per repo |
@@ -125,7 +125,7 @@ Example (`orders-service/AGENTS.md`, shortened):
 
 | | |
 | --- | --- |
-| **You say** | `/context-deep` in each repo (or answer the setup question about it once) |
+| **You say** | `/ctx-deep` in each repo (or answer the setup question about it once) |
 | **You give** | Your choice from its menu, and who owns (reviews) the pages |
 | **The agent does** | Shows the pages this repo can have and their state, then builds the ones you chose, one at a time, asking each page's questions in one message |
 | **You review** | Each page as it appears; the owner reviews it before it counts |
@@ -160,7 +160,7 @@ next.
 
 | | |
 | --- | --- |
-| **You say** | `/context-deep data` in each repo that owns a schema (or pick "data" in the menu; `next` names the repos); for shared schemas, in the home repo |
+| **You say** | `/ctx-deep data` in each repo that owns a schema (or pick "data" in the menu; `next` names the repos); for shared schemas, in the home repo |
 | **You give** | Confirmation of who owns each schema, then the export files (you run the commands it gives you) |
 | **The agent does** | The six steps below |
 | **You review** | The owners, the answers it wrote into the table pages, and the "Code and schema disagree" findings |
@@ -209,7 +209,7 @@ records it too.
 
 | | |
 | --- | --- |
-| **You say** | `/product-context` in the home repo, once every repo has context |
+| **You say** | `/ctx-product` in the home repo, once every repo has context |
 | **The agent does** | Writes the system map (from the catalogue), the **flows** for the features the pilot stories touch, `context/data/across-services.md` and the platform rules |
 | **You review** | That each flow page holds only hand-offs. The check warns over 60 lines |
 
@@ -248,13 +248,13 @@ crosses services:
 
 | | |
 | --- | --- |
-| **You say** | `/context-external create ciam-service` |
+| **You say** | `/ctx-external create ciam-service` |
 | **You give** | The CIAM context file you have, and its OpenAPI file if you have one |
 | **The agent does** | Puts it in `product-context/context/external/ciam-service/` (`README.md`, `api/`, `pack.json` with version and owner) and writes `our-usage.md` from your code (which classes call CIAM, settings, caching, what happens on failure). It adds the catalogue entry (if step 3 didn't) and a line in orders-service's `AGENTS.md`: "Calling ciam-service: read its README first" |
 | **You review** | That nothing secret was copied, and what `our-usage.md` says. Later, ask the CIAM team to review the pack |
 
 You don't need an organisation repo for this. When the CIAM team publishes its own pack, point `"source"` at
-it and say `/context-external update ciam-service`. Details: [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md).
+it and say `/ctx-external update ciam-service`. Details: [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md).
 
 ## 8. Review and commit
 
@@ -270,7 +270,7 @@ Then commit everything on a branch in each of the four repos. Teammates clone `p
 their repos and say "set up the AI context kit" once, to link the commit check.
 
 ```
-Next: say "/story-start <work item id>"
+Next: say "/ctx-story-start <work item id>"
       the context is ready: start a story.
 ```
 
@@ -286,8 +286,8 @@ they needed.
 - the CIAM pack.
 
 Also write, before the first story, the **area page for the pilot's area**
-(`/context-deep area order-cancellation` in orders-service) and the **API page** of a service other repos
-depend on (`/context-deep api`).
+(`/ctx-deep area order-cancellation` in orders-service) and the **API page** of a service other repos
+depend on (`/ctx-deep api`).
 
 **Not up front:** in-depth pages for every area. The research behind the kit found the risk is pages nobody
 reviews and pages nobody reads, which then go stale. Deep pages read on demand work well.
@@ -296,12 +296,12 @@ reviews and pages nobody reads, which then go stale. Deep pages read on demand w
 
 | When | What happens to the context |
 | --- | --- |
-| `/story-start` | Reads the pages for the files it touches. If no page covers an area, it says so and plans from the code |
+| `/ctx-story-start` | Reads the pages for the files it touches. If no page covers an area, it says so and plans from the code |
 | Building | The agent learns things the pages don't have yet |
-| `/story-finish`, update | Every page naming a changed file is updated in this PR or confirmed true: the area page gets the CIAM step, `our-usage.md` gets `CiamClient`, a table page is re-imported if a migration changed |
-| `/story-finish`, new page | If understanding an area took a lot of tracing and there's no page, it writes one from what this story verified, as a draft for the owner to review in this PR |
+| `/ctx-story-finish`, update | Every page naming a changed file is updated in this PR or confirmed true: the area page gets the CIAM step, `our-usage.md` gets `CiamClient`, a table page is re-imported if a migration changed |
+| `/ctx-story-finish`, new page | If understanding an area took a lot of tracing and there's no page, it writes one from what this story verified, as a draft for the owner to review in this PR |
 | A contract changed | It drafts the product flow change as a home-repo PR, linked to this one |
-| The agent got something wrong | `/context-learn` adds the one line that would have prevented it |
+| The agent got something wrong | `/ctx-learn` adds the one line that would have prevented it |
 
 After ten stories, the areas you actually work in have deep, reviewed, current pages.
 
@@ -312,7 +312,7 @@ user who may not gets an error with the order unchanged.
 
 ![People approve the plan and the code; the agent does the rest](docs/images/story-flow.png)
 
-1. **You say** `/story-start 5020`. The agent:
+1. **You say** `/ctx-story-start 5020`. The agent:
    - **reads the work item**, from Azure DevOps if connected or what you paste, and names the branch and
      title from your convention (real output):
      ```
@@ -337,7 +337,7 @@ user who may not gets an error with the order unchanged.
    Without the pack, the same agent marked every CIAM detail "unknown" and guessed the permission name wrong.
 2. **The plan review.** A fresh-eyes reviewer agent checks the plan. **You approve it before any code.**
 3. **Build:** tests first, one per acceptance check, then the code, service first.
-4. **You say** `/story-finish`. It runs the tests, checks every scenario has one, updates the context as in
+4. **You say** `/ctx-story-finish`. It runs the tests, checks every scenario has one, updates the context as in
    section 9, and writes the pull request title and description with the `AB#5020` link.
 5. **You** commit, push and open the pull request. The agent never does.
 
@@ -347,7 +347,7 @@ user who may not gets an error with the order unchanged.
 
 | | |
 | --- | --- |
-| **You say** | `/bug-start 5107` |
+| **You say** | `/ctx-bug-start 5107` |
 | **You give** | Nothing if Azure DevOps is connected; otherwise paste the bug (steps, expected, actual, Found In) |
 | **The agent does** | Works out hotfix from "Found In: Production" and asks which branch to start from; finds `CiamClient` and `OrderService`, reads their pages and the CIAM pack; writes a failing test that reproduces it; explains the root cause; proposes the smallest fix |
 | **You review** | The root cause and the proposed fix, before any code. A hotfix always waits for your yes |
@@ -361,11 +361,11 @@ link:      AB#5107  (put it in the pull request description)
 ```
 The root cause names whether it was **missing knowledge** (the pack's "on a timeout, deny" rule was not read,
 or not written) or a **code mistake**. Missing knowledge gets one line added, so the next story does not
-repeat it. Then `/story-finish` as for a story, with the root cause and the reproduction test in the pull
+repeat it. Then `/ctx-story-finish` as for a story, with the root cause and the reproduction test in the pull
 request description.
 
 **Review before the pull request.** Open a **new chat** on the branch (the chat that wrote the code is a poor
-reviewer of it) and say `/pr-review`, naming the target branch. It runs the checks and reads the rules, the
+reviewer of it) and say `/ctx-pr-review`, naming the target branch. It runs the checks and reads the rules, the
 pages for the changed files, the product flow and the packs, then reports, for example:
 
 | Severity | Where | Finding | Why (rule, page or test) | Suggested change |
@@ -384,7 +384,7 @@ request (switch to its branch locally).
 
 **Work that comes up mid-story.** Building story 5020, you notice the order list sorts wrongly and ask the
 agent to fix it. It says this is not part of story 5020 and asks: add it to the plan, park the story (it notes
-where it stopped in the story pack) and fix it on its own branch with `/bug-start`, or note it for later. One
+where it stopped in the story pack) and fix it on its own branch with `/ctx-bug-start`, or note it for later. One
 pull request stays one piece of work.
 
 ## 11. What the checks say during a story

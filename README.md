@@ -1,6 +1,6 @@
 # Brownfield AI Context
 
-A practical kit and guide for building user stories in **existing (brownfield) services** with AI agents.
+**ctx kit**: a practical kit and guide for building user stories in **existing (brownfield) services** with AI agents.
 It works with **GitHub Copilot** (VS Code, CLI and cloud agent), **Claude Code** and **OpenAI Codex**, and
 keeps the parts that matter in plain files any agent can read:
 
@@ -9,7 +9,7 @@ keeps the parts that matter in plain files any agent can read:
 - a **Graphify** code map it can query;
 - **OpenSpec** (its default workflow) to agree on the plan before code, with a fresh-eyes review of every
   plan and tasks written test-first;
-- reusable **skills**, a **context-steward** agent, and **checks** (git hook, pull request check, agent
+- reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-steward** agent, and **checks** (git hook, pull request check, agent
   hooks) that keep the context true, plus a readiness score that measures it.
 
 ## Start here
@@ -25,8 +25,8 @@ keeps the parts that matter in plain files any agent can read:
 | Set it up across many repos: micro-frontends, backend services, shared libraries | **[MULTI-REPO.md](MULTI-REPO.md)** (web page: [docs/multi-repo.html](docs/multi-repo.html)) |
 | Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
 | Work with services you do not own (another team's, a vendor's): context packs | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
-| Fix a bug or review a change before the pull request | `/bug-start <id>`, `/pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
-| Build an in-depth reference per repo and score context readiness | `/context-deep`, `/context-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
+| Fix a bug or review a change before the pull request | `/ctx-bug-start <id>`, `/ctx-pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
+| Build an in-depth reference per repo and score context readiness | `/ctx-deep`, `/ctx-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
 | Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
 | Track my first story and present the results | [templates/story-log.md](templates/story-log.md), [templates/presentation-outline.md](templates/presentation-outline.md) |
 | Try everything in a sandbox first | [demo-kit/](demo-kit/README.md) (made-up UI + backend services) |
@@ -43,7 +43,7 @@ Codex) and type:
 
 The setup agent looks at every repo, asks once what you want (a product workspace or each repo on its own,
 which repos and agents, product context, a pull request check), shows the plan and runs it after your yes. In
-a terminal, `node brownfield-ai-context/kit/setup.mjs` asks the same questions. Then type `/context-create` in
+a terminal, `node brownfield-ai-context/kit/setup.mjs` asks the same questions. Then type `/ctx-create` in
 each repo. Everything else is in [kit/GUIDE.md](kit/GUIDE.md).
 
 ## Repository layout

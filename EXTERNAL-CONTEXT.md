@@ -74,7 +74,7 @@ shows each pack's version.
 
 ![Creating, publishing and updating a context pack](docs/images/external-context-flow.png)
 
-Ask the agent: `/context-external create ciam-service`. It works through these steps:
+Ask the agent: `/ctx-external create ciam-service`. It works through these steps:
 
 1. **Where to put it.** It proposes the level from the table above and asks you to confirm.
 2. **A published pack first.** If the provider has published one (in the organisation context repo, or as
@@ -109,17 +109,17 @@ If other teams call your service, publish its pack so they don't each write thei
    contracts, drops anchors into your code, refuses anything that looks like a secret, and writes `pack.json`
    with the version and commit.
 4. Publish the result where callers get it, usually a pull request to the organisation context repo
-   (`external/<name>/`), whenever a release changes the API or the rules for callers. `/context-external
+   (`external/<name>/`), whenever a release changes the API or the rules for callers. `/ctx-external
    publish` walks you through it.
 
 ## 5. How a story uses it
 
-`/story-start` reads the catalogue. For every external service the story's repo calls, it reads the
+`/ctx-story-start` reads the catalogue. For every external service the story's repo calls, it reads the
 pack's `README.md`, the pages for the endpoints the story uses, and `our-usage.md`. The pack's rules
 (permissions, what to do on failure, limits) bind the plan, and the plan names the pack version it relied
 on.
 
-If a story calls a service that has no pack, `/story-start` says so and offers `/context-external create`
+If a story calls a service that has no pack, `/ctx-story-start` says so and offers `/ctx-external create`
 before planning.
 
 Outside a story, the `AGENTS.md` line points the agent to the pack, and `pages-for` finds `our-usage.md`
@@ -164,16 +164,16 @@ and your `our-usage.md` says:
 - `PermissionCache` keeps decisions for 30 seconds.
 ```
 
-The plan from `/story-start` then calls `PermissionClient.check` with `orders:cancel`, denies on failure,
+The plan from `/ctx-story-start` then calls `PermissionClient.check` with `orders:cancel`, denies on failure,
 and tests both cases.
 
 ## 8. Commands
 
 | Command | What it does |
 | --- | --- |
-| `/context-external create <service>` | Writes the pack and `our-usage.md` for a service you call, and registers it |
-| `/context-external publish` | Publishes your own service's pack for its callers |
-| `/context-external update <service>` | Updates the copy and fixes what the update made untrue |
+| `/ctx-external create <service>` | Writes the pack and `our-usage.md` for a service you call, and registers it |
+| `/ctx-external publish` | Publishes your own service's pack for its callers |
+| `/ctx-external update <service>` | Updates the copy and fixes what the update made untrue |
 | `node .ai-kit/context-tools.cjs external [<service>] [--sync]` | Lists packs and versions; updates from the source |
 | `node .ai-kit/context-tools.cjs pack [--version <v>] [--out <dir>]` | Provider side: builds the pack |
 | `node scripts/hub.mjs map` / `status` | The system map and status, with external services |

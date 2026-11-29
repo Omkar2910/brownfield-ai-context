@@ -46,7 +46,7 @@ def at_a_glance():
     b.append(named(226, 136, 300, 56, 'AI agent', 'GitHub Copilot · Claude Code · Codex'))
     b += [line('M376 108V134'), line('M376 192V208H136V222'), line('M376 208V222'), line('M376 208H616V222')]
     cols = [(24, 'Knowledge: what it reads', ['AGENTS.md: every chat', 'Rule files: by file type', 'Pages: when a task needs them', 'Table pages: what data means', 'Product pages: across repos']),
-            (264, 'Workflow: how a story runs', ['/story-start: code + context', 'Plan: OpenSpec or plan.md', 'Fresh-eyes review of the plan', 'Person approves; tests first', '/story-finish: tests, context']),
+            (264, 'Workflow: how a story runs', ['/ctx-story-start: code + context', 'Plan: OpenSpec or plan.md', 'Fresh-eyes review of the plan', 'Person approves; tests first', '/ctx-story-finish: tests, context']),
             (504, 'Checks: keep it true', ['After each agent edit', 'When the agent finishes', 'At commit: missing files block', 'Pull request (optional)', 'Table pages vs schema'])]
     for x, name, lines in cols:
         b.append(box(x, 224, 224, 144))
@@ -68,7 +68,7 @@ def when_it_runs():
                              ('Agent says it is done', 'Asks once: are the lines anchored to your edits still true?', 'Agent')]),
             ('In git', [('Commit', 'Blocks only knowledge pointing at a missing file; warns about the rest', 'Developer'),
                         ('Pull request (optional)', 'The same check, whoever or whatever wrote the code', 'Reviewer')]),
-            ('In the story', [('/story-finish', 'Every scenario has a test; pages for changed files still true', 'Agent + reviewer'),
+            ('In the story', [('/ctx-story-finish', 'Every scenario has a test; pages for changed files still true', 'Agent + reviewer'),
                               ('/opsx-archive', 'The story’s specs merge into the permanent specs', 'Developer')])]
     b, y, n = [], 60, 0
     for group, items in rows:
@@ -90,9 +90,9 @@ def when_it_runs():
 
 
 def story_flow():
-    steps = [('1. /story-start', 'work item, code, context', False), ('2. Plan', 'OpenSpec or plan.md', False),
+    steps = [('1. /ctx-story-start', 'work item, code, context', False), ('2. Plan', 'OpenSpec or plan.md', False),
              ('3. Fresh-eyes review', 'design reviewer agent', False), ('4. Person approves', 'the plan, before any code', True),
-             ('5. Build', 'test first, then code', False), ('6. /story-finish', 'tests, context, PR text', False),
+             ('5. Build', 'test first, then code', False), ('6. /ctx-story-finish', 'tests, context, PR text', False),
              ('7. Pull request', 'a person reviews, merges', True), ('8. Archive', 'specs updated', False)]
     b, w, gap = [], 160, 24
     xs = [24 + i * (w + gap) for i in range(4)]
@@ -107,7 +107,7 @@ def story_flow():
             b.append(line(f'M{x + w / 2} 116V170'))
         elif i < 7:
             b.append(line(f'M{x} 200H{x - gap + 2}'))
-    b.append(text(24, 264, 'Tiny fixes skip steps 2 to 4: a failing test, the fix, /story-finish. Without OpenSpec, step 2 is one plan.md and step 8 does not exist.', 11.5, fill=QUIET))
+    b.append(text(24, 264, 'Tiny fixes skip steps 2 to 4: a failing test, the fix, /ctx-story-finish. Without OpenSpec, step 2 is one plan.md and step 8 does not exist.', 11.5, fill=QUIET))
     b.append(text(24, 284, 'The developer commits, pushes and opens the pull request; the agent never pushes or merges.', 11.5, fill=QUIET))
     svg('story-flow', 760, 304, 'People approve the plan and the code; the agent does the rest', ''.join(b))
 
@@ -160,14 +160,14 @@ def external_layers():
 
 def external_flow():
     rows = [('Create (you call it)', [
-                ('1. /context-external create <service>', 'published pack? copy it · else its contract, its docs, our calling code'),
+                ('1. /ctx-external create <service>', 'published pack? copy it · else its contract, its docs, our calling code'),
                 ('2. Write the pack and our-usage.md', 'names its endpoints and fields; unconfirmed facts under Unverified'),
                 ('3. Register', 'catalog.json "external" · AGENTS.md line · system map')]),
             ('Publish (you own it)', [
                 ('4. Mark caller pages audience: consumers', 'how to call it, permissions, errors, limits; no internals'),
                 ('5. context-tools pack --version <v>', 'pages + contract → pack, anchors dropped, secrets refused')]),
             ('Use and update', [
-                ('6. /story-start', 'reads the README and our-usage.md of every service the repo calls'),
+                ('6. /ctx-story-start', 'reads the README and our-usage.md of every service the repo calls'),
                 ('7. context-tools external <service> --sync', 'new version: copy updated, catalog version recorded'),
                 ('8. names check', 'our pages naming what changed warn; the code change becomes a story')])]
     b, y = [], 60
@@ -221,12 +221,12 @@ def pilot_flow():
     steps = [('0', 'Prepare', 'kit next to the repos · Node 18+ · read-only dev/QA database user · CIAM file'),
              ('1', 'Install', 'say "set up the AI context kit" · answer once · yes · home repo created'),
              ('2', 'Catalogue', 'say "fill in the catalogue from the code" · confirm what each repo is and calls'),
-             ('3', 'Repo context', '/context-create in each repo, services first · then /context-deep: pick the in-depth pages'),
-             ('4', 'Data', 'confirm schema owners · run the export commands it gives you · /context-deep data'),
-             ('5', 'Product context', '/product-context: hand-offs between repos; internals go to repo pages'),
-             ('6', 'External service', '/context-external create ciam-service + the file you have'),
+             ('3', 'Repo context', '/ctx-create in each repo, services first · then /ctx-deep: pick the in-depth pages'),
+             ('4', 'Data', 'confirm schema owners · run the export commands it gives you · /ctx-deep data'),
+             ('5', 'Product context', '/ctx-product: hand-offs between repos; internals go to repo pages'),
+             ('6', 'External service', '/ctx-external create ciam-service + the file you have'),
              ('7', 'Review and commit', 'owners review the drafts · commit on a branch in each repo'),
-             ('8', 'Story', '/story-start → plan, review, approve → tests first → code → /story-finish'),
+             ('8', 'Story', '/ctx-story-start → plan, review, approve → tests first → code → /ctx-story-finish'),
              ('9', 'Each story after', 'pages updated in the same PR · new area pages when a story needed one')]
     b, y = [], 60
     for i, (n, name, what) in enumerate(steps):

@@ -37,7 +37,7 @@ Three ideas behind it, all from published studies of coding agents:
 1. **Less is more.** Long, generated context files make agents slower and often *less* accurate.
    Keep `AGENTS.md` around 100 lines and only include what the code does not make obvious.
 2. **Agents read what is always loaded, and often skip the rest.** Put the critical rules in `AGENTS.md`
-   with a short "where to look" list, and call skills **by name** (`/story-start`) instead of
+   with a short "where to look" list, and call skills **by name** (`/ctx-story-start`) instead of
    hoping the agent picks them up.
 3. **The biggest gains come from agreeing on the plan and testing, not from more context.** That is why
    the workflow has a human review of the OpenSpec proposal before any code, and a verify step after.
@@ -49,22 +49,22 @@ Three ideas behind it, all from published studies of coding agents:
 ```
  One-time per repo                     Every story
  ─────────────────                     ───────────
- install kit (--graphify)              /story-start   read story; code map finds the files
+ install kit (--graphify)              /ctx-story-start   read story; code map finds the files
      │                                        │            and what depends on them
  build code map (Graphify)             /opsx-propose       proposal, spec changes, design (if
      │                                        │            needed), tasks: OpenSpec's own documents
- /context-create                    YOU REVIEW          ← the most important step
-     │                                 design-reviewer     fresh-eyes check of the plan
+ /ctx-create                    YOU REVIEW          ← the most important step
+     │                                 ctx-design-reviewer     fresh-eyes check of the plan
  review + commit                              │
      │                                 /opsx-apply         agent codes task by task
  doctor: is it all wired up?                  │
                                               │            (hooks remind it about context)
-                                       /story-finish       tests, impact (graphify affected),
+                                       /ctx-story-finish       tests, impact (graphify affected),
                                               │            /opsx-verify, context check, PR text
                                        pull request        (you, or the agent with your approval)
                                               │
                                        /opsx-archive       PR approved: specs updated,
-                                       /context-learn      code map refreshed by git hooks,
+                                       /ctx-learn      code map refreshed by git hooks,
                                                            mistakes turned into rules
 ```
 
@@ -155,18 +155,18 @@ What it adds:
 
 | File | What it does |
 | --- | --- |
-| `.github/skills/context-create/` | Creates the context every chat reads: `AGENTS.md`, rule files, architecture and traps (Step 6) |
-| `.github/skills/context-deep/` | Builds the in-depth pages, from a menu: the ones the next stories need, all, the ones you pick, or none |
-| `.github/skills/context-update/` | Updates only the context lines a change made out of date; also page format after a kit upgrade |
-| `.github/skills/context-assess/` | Readiness score with evidence (Step 6b) |
-| `.github/skills/context-learn/` | Turns an agent mistake or review comment into a short rule in the right file |
-| `.github/skills/story-start/` | Starts a story: reads it, gathers just the context it needs, prepares the change |
-| `.github/skills/story-finish/` | Ends a story: tests, verify, context check, PR description |
-| `.github/skills/bug-start/` | Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix |
-| `.github/skills/pr-review/` | Reviews a branch or pull request against the repo's rules, pages and checks; never approves |
-| `.github/skills/onboard-me/` | 15-minute tour for a new team member |
-| `.github/agents/context-steward.agent.md` | An agent that only maintains context files |
-| `.github/agents/design-reviewer.agent.md` | A read-only agent that reviews a story's plan with fresh eyes before code |
+| `.github/skills/ctx-create/` | Creates the context every chat reads: `AGENTS.md`, rule files, architecture and traps (Step 6) |
+| `.github/skills/ctx-deep/` | Builds the in-depth pages, from a menu: the ones the next stories need, all, the ones you pick, or none |
+| `.github/skills/ctx-update/` | Updates only the context lines a change made out of date; also page format after a kit upgrade |
+| `.github/skills/ctx-assess/` | Readiness score with evidence (Step 6b) |
+| `.github/skills/ctx-learn/` | Turns an agent mistake or review comment into a short rule in the right file |
+| `.github/skills/ctx-story-start/` | Starts a story: reads it, gathers just the context it needs, prepares the change |
+| `.github/skills/ctx-story-finish/` | Ends a story: tests, verify, context check, PR description |
+| `.github/skills/ctx-bug-start/` | Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix |
+| `.github/skills/ctx-pr-review/` | Reviews a branch or pull request against the repo's rules, pages and checks; never approves |
+| `.github/skills/ctx-onboard/` | 15-minute tour for a new team member |
+| `.github/agents/ctx-steward.agent.md` | An agent that only maintains context files |
+| `.github/agents/ctx-design-reviewer.agent.md` | A read-only agent that reviews a story's plan with fresh eyes before code |
 | `.ai-kit/context-tools.cjs` | The context tool: check, status, doctor, readiness, and the hooks (one script, no dependencies) |
 | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | `.github/hooks/ai-context.json` | Copilot agent hooks (Claude Code: `.claude/settings.json`) |
@@ -206,11 +206,11 @@ its code, and update context lines before archiving. Nothing else about OpenSpec
 upgrades work as usual.
 
 **Your own technical design or test-scenario format:** keep it as your own skill (in the skills folder)
-and run it after `/opsx-propose`; `/story-start` reminds you. Upgraded from kit 2.0, which used a custom
+and run it after `/opsx-propose`; `/ctx-story-start` reminds you. Upgraded from kit 2.0, which used a custom
 "story-tdd" workflow? `--upgrade` switches the repo back to OpenSpec's default; changes already started keep
 theirs until they are archived.
 
-Not using OpenSpec? `/story-start` writes one short `docs/stories/<story-id>/plan.md` (why, what changes,
+Not using OpenSpec? `/ctx-story-start` writes one short `docs/stories/<story-id>/plan.md` (why, what changes,
 acceptance checks, approach if needed, test-first tasks) and waits for your approval before any code.
 
 ### Step 5 — Check that VS Code sees everything
@@ -218,8 +218,8 @@ acceptance checks, approach if needed, test-first tasks) and waits for your appr
 1. Open the service repo in VS Code. Restart VS Code if it was already open (new commands load on start).
 2. Open the Chat view, switch to **Agent** mode, and pick your model (for example Claude Sonnet 5.5).
 3. Run **Chat: Open Customizations** from the Command Palette. You should see:
-   - **Skills:** `context-create`, `context-deep`, `context-update`, `context-assess`, `context-learn`, `context-external`, `story-start`, `story-finish`, `bug-start`, `pr-review`, `onboard-me`, `kit-setup`, plus the `openspec-*` skills
-   - **Agents:** `context-steward`, `design-reviewer`
+   - **Skills:** `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`, plus the `openspec-*` skills
+   - **Agents:** `ctx-steward`, `ctx-design-reviewer`
    - **MCP servers:** `graphify` (open the MCP view or run **MCP: List Servers**, start it, and trust it the first time)
    - **Hooks:** `ai-context.json` (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)
 4. Type `/` in the chat box: the skills and the `/opsx-*` commands should appear.
@@ -236,7 +236,7 @@ relying on hooks: **What changed** (files, as links), **Checks** (commands run a
 In agent mode, type:
 
 ```
-/context-create
+/ctx-create
 ```
 
 The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions (what do new joiners get
@@ -267,7 +267,7 @@ one service repo.
         node brownfield-ai-context/kit/install.mjs ../report-service --graphify
         node brownfield-ai-context/kit/install.mjs ../report-ui --graphify
 
-    Then run `/context-create` in each and build each code map (Step 4b) inside each repo.
+    Then run `/ctx-create` in each and build each code map (Step 4b) inside each repo.
 2. **What each repo ends up with:**
 
     | In each repo | report-service | report-ui |
@@ -290,7 +290,7 @@ one service repo.
 
 - **Set up OpenSpec in each repo** that will change (`openspec init`, then the kit installer again in that
   repo). Each repo has its own `openspec/` folder; nothing is shared between them.
-- **`/story-start` searches every repo in the window**, using each repo's own code map, and shows the
+- **`/ctx-story-start` searches every repo in the window**, using each repo's own code map, and shows the
   pack in the chat: one section per repo, every file a clickable link, the order to plan them in, and open
   questions.
 - **It then creates one change per repo that changes, with the same change id**, e.g.
@@ -341,7 +341,7 @@ root folder. Keep the root `AGENTS.md` short (shared rules and the map of folder
 When your team or management wants a full reference of the service (architecture, business rules, data,
 API, dependencies, security, testing, operations, decisions) and a readiness score:
 
-1. **Type `/context-deep`.** It shows the pages this repo can have (missing, draft or reviewed) and asks which
+1. **Type `/ctx-deep`.** It shows the pages this repo can have (missing, draft or reviewed) and asks which
    to build: recommended for the next stories, all of them, or the ones you pick. Then it builds them one at a
    time in `docs/context/`, every fact naming its code, unproven claims under "Unverified". Check each page as
    it appears. Write a page when a story needed the knowledge or the agent made a mistake, not all of them up
@@ -350,7 +350,7 @@ API, dependencies, security, testing, operations, decisions) and a readiness sco
 2. **Data pages.** If you can get a schema file (a DDL dump such as `pg_dump --schema-only` or a DB viewer's
    "Generate DDL", exported once by a person with a read-only user from a development or QA database),
    one file per schema, save it as `docs/context/data/<schema>/schema.sql` (`node .ai-kit/context-tools.cjs schemas`
-   prints the command for each schema, and which repo keeps it) and run `/context-deep data`, which runs
+   prints the command for each schema, and which repo keeps it) and run `/ctx-deep data`, which runs
    `schema-import docs/context/data/<schema>/schema.sql --out docs/context/data/<schema>`. It writes one page per table,
    linked to the entity, repository, SQL and migrations that use it; the skill then asks you only what the
    code cannot answer (what status values mean, where `_id` columns without a foreign key point).
@@ -359,7 +359,7 @@ API, dependencies, security, testing, operations, decisions) and a readiness sco
 3. **Review.** Each page's owner reads it against the code, resolves the Unverified lines, then runs
    `node .ai-kit/context-tools.cjs review <page or folder> --by <name>` in their own terminal (it sets the
    page to reviewed; an agent cannot run it).
-4. **Score it.** Type `/context-assess`. You get the 0–100 score, its band, and the three gaps that would
+4. **Score it.** Type `/ctx-assess`. You get the 0–100 score, its band, and the three gaps that would
    raise it most. Or run `node .ai-kit/context-tools.cjs readiness` any time.
 5. **Commit** through a normal PR. From then on, stories keep the pages current (Phase 2 and 4 below).
 
@@ -394,7 +394,7 @@ it in as you go — the numbers in it are what make the demo convincing.
 ### Phase 1 — Understand the story (20–40 minutes)
 **Type:**
 ```
-/story-start <story ID or paste the story text>
+/ctx-story-start <story ID or paste the story text>
 ```
 **Check:** the agent's summary matches the story; the 3–8 files it lists are the right ones (it finds
 them with the code map, and runs `graphify affected` to list what depends on them); its open
@@ -403,7 +403,7 @@ It also **sizes the story** and recommends a path. You decide:
 
 | Size | Path |
 | --- | --- |
-| Tiny: one or two files, no API, data or permission change | No change folder. Failing test, fix, `/story-finish`. |
+| Tiny: one or two files, no API, data or permission change | No change folder. Failing test, fix, `/ctx-story-finish`. |
 | Small: one repo, one layer or a small slice | An OpenSpec change (OpenSpec adds a design only if it is needed). |
 | Normal: several layers, an API or data change, or two repos | An OpenSpec change in each repo that changes, backend first. |
 
@@ -421,7 +421,7 @@ Optionally, before proposing, explore the risky part:
 ```
 /opsx-propose <change-id>   (use openspec/changes/<change-id>/context.md)
 ```
-It says the change already exists (`/story-start` created it): choose **continue**.
+It says the change already exists (`/ctx-story-start` created it): choose **continue**.
 **Check — this is the most important step in the whole workflow:**
 - `proposal.md`: is the scope right? Anything out of scope that crept in?
 - `specs/.../spec.md`: are the requirements and scenarios what the story really means? Missing edge cases (permissions, empty data, large data, errors)?
@@ -429,9 +429,9 @@ It says the change already exists (`/story-start` created it): choose **continue
 - `tasks.md`: small, ordered steps, each starting with its test? Does every scenario have a task that tests it, including the denied, empty, large and failure cases?
 - If your team has its own technical design or test-scenario skill, run it now and review its output too.
 
-**Then get a fresh-eyes review.** `/story-start` asks the `design-reviewer` agent to read the change with no
+**Then get a fresh-eyes review.** `/ctx-story-start` asks the `ctx-design-reviewer` agent to read the change with no
 memory of this chat (Claude Code runs it as a subagent; in VS Code pick it in the agent list in a new chat
-and give it the change id; in Codex start a new session and use the `design-review` skill). It reports
+and give it the change id; in Codex start a new session and use the `ctx-design-review` skill). It reports
 requirements without a test, files that don't exist, rules the design breaks and missing context updates.
 
 Edit the files directly or ask the agent to change them. **Show the proposal and spec to your tech lead**
@@ -450,16 +450,16 @@ straight away is not testing the change).
 context line points to, it is told which line to re-check.
 **Write down:** every time you corrected the agent, one line each (what it did, what was right). These
 are your `#agent-miss` notes. For anything that would trip up the agent again, run
-`/context-learn <what happened>` so it becomes a rule for everyone.
+`/ctx-learn <what happened>` so it becomes a rule for everyone.
 
 ### Phase 4 — Finish (20–40 minutes)
 **Type:**
 ```
 /opsx-verify <change-id>
-/story-finish <change-id>
+/ctx-story-finish <change-id>
 ```
-(`/story-finish` uses the verify report you just made; it does not ask for it again.)
-`/opsx-verify` checks the code against the requirements, scenarios and `design.md`. `/story-finish` runs the tests,
+(`/ctx-story-finish` uses the verify report you just made; it does not ask for it again.)
+`/opsx-verify` checks the code against the requirements, scenarios and `design.md`. `/ctx-story-finish` runs the tests,
 checks every scenario has a test that exists and passes,
 refreshes the code map and runs `graphify affected` on every class you changed (so you can confirm each
 dependent is tested), runs the context check, fixes out-of-date context lines with you, and drafts the
@@ -491,7 +491,7 @@ with the code and you don't need a second PR to a protected main branch. (Teams 
 after merge can; it just means one more small PR.) The story's documents stay there
 (`openspec/changes/archive/<date>-<change-id>/`); link them from the work item or copy them to your wiki if
 your process asks for that.
-At the end of the sprint, select the **context-steward** agent and type `sprint-digest`.
+At the end of the sprint, select the **ctx-steward** agent and type `sprint-digest`.
 
 ### Rough timeline for a 3–5 day story
 
@@ -579,7 +579,7 @@ is a safe sandbox (made-up services, no company code) if you need to demo withou
 | Upgraded from kit 1.x | `node kit/install.mjs <repo> --upgrade`, then `node .ai-kit/context-tools.cjs migrate` and `doctor`. See [CHANGELOG.md](CHANGELOG.md). |
 | Agent ignores a rule | Is the rule in `AGENTS.md` (always read)? Rules in other files are only read when matched or linked. Make the rule short and give the reason. |
 | Agent reads too much / is slow | `AGENTS.md` too long, or an instructions file uses `applyTo: '**'`. Run `context-tools.cjs status` to see the always-on size. |
-| Commit refused by the pre-commit hook | A context line points at a file that moved or was deleted. Fix the line (or run `/context-update`). Emergency: `git commit --no-verify`. |
+| Commit refused by the pre-commit hook | A context line points at a file that moved or was deleted. Fix the line (or run `/ctx-update`). Emergency: `git commit --no-verify`. |
 | `check --base` says the base does not exist | Run `git fetch`, then use the branch your PR targets, for example `origin/main` or `origin/develop`. |
 | The agent is asked to re-check context lines before finishing | It edited code that a context line points at. It should update the line only if the meaning changed; otherwise say it is still true. It is asked once per session, and only about its own edits. |
 | Proposal is too big or vague | Split the story, or give `/opsx-propose` a narrower goal. Edit the files; they are plain Markdown. |
@@ -597,7 +597,7 @@ is a safe sandbox (made-up services, no company code) if you need to demo withou
 | **AGENTS.md** | A file at the repo root that Copilot (and most other agents) reads on every request |
 | **Instructions file** | A rules file that is loaded only when the agent touches matching files (`applyTo`) |
 | **Skill** | A folder with step-by-step instructions the agent follows when you call `/skill-name` |
-| **Custom agent** | A named agent with its own instructions and limited tools (here: `context-steward`) |
+| **Custom agent** | A named agent with its own instructions and limited tools (here: `ctx-steward`) |
 | **Hook** | A small script the editor runs at a moment in the agent's work (session start, after an edit, before finishing) |
 | **Fresh-eyes review** | A review by an agent that has not seen the conversation that wrote the plan, so it judges the documents alone |
 | **Code map** | Graphify's local graph of classes, calls and dependencies (`graphify-out/`) |

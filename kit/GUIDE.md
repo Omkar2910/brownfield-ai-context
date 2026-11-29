@@ -85,7 +85,7 @@ The agent looks at every repo, asks you once what you want, shows the plan, and 
 Then it offers, one at a time: context for each repo (services first), database pages where there is a schema
 export, the product pages, and the pull request step for your pipeline. It never commits or pushes, and it
 skips repos with uncommitted changes. Run it again at any time: it shows only what is left. After setup the
-same agent is the `/kit-setup` skill: "add repo X", "we also use Codex", "upgrade the kit", "is it working?".
+same agent is the `/ctx-setup` skill: "add repo X", "we also use Codex", "upgrade the kit", "is it working?".
 
 **Without an agent:** `node ai-context-kit/kit/setup.mjs` in a terminal asks the same questions and runs the
 same plan. `node ai-context-kit/kit/setup.mjs scan` only shows what it found.
@@ -210,21 +210,21 @@ instead of `/opsx-propose`.
 
 | Skill | When | What you get |
 | --- | --- | --- |
-| `/context-create` | Once per repo | A lean `AGENTS.md`, two to four rule files, an architecture page and a traps page, after five questions to you |
-| `/context-deep` | After that, one page at a time | In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions |
-| `/context-assess` | After pages are reviewed | A readiness score from 0 to 100, with the three biggest gaps |
-| `/context-update` | When a check says context is out of date, after a database migration, after a kit upgrade | Only the out-of-date lines fixed |
-| `/context-learn` | When the agent got something wrong | The correction turned into a one-line rule in the right file |
-| `/story-start <id>` | Start of every story | The story read, the repos and files it touches, what to know, one change folder per repo, a fresh-eyes plan review |
-| `/story-finish` | End of every story | Tests and scenarios checked, impact checked, context fixed, the pull request description drafted |
-| `/bug-start <id>` | A bug, from QA, UAT or production | A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then `/story-finish` |
-| `/pr-review` | Before you raise a pull request (in a new chat), or on a colleague's | Findings with severity, file and line, and the rule or page each comes from; it never approves |
-| `/onboard-me` | A new joiner's first day | A guided tour built from the same knowledge |
-| `/product-context` (workspace) | Once, then after repos are added (`/product-context update`) | System map, flows across repos, glossary, platform rules |
-| `/cross-repo-story` (workspace) | A story across several repos | One plan that links each repo's change |
-| `/kit-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | The setup agent: it asks, shows the plan, runs it after your yes |
+| `/ctx-create` | Once per repo | A lean `AGENTS.md`, two to four rule files, an architecture page and a traps page, after five questions to you |
+| `/ctx-deep` | After that, one page at a time | In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions |
+| `/ctx-assess` | After pages are reviewed | A readiness score from 0 to 100, with the three biggest gaps |
+| `/ctx-update` | When a check says context is out of date, after a database migration, after a kit upgrade | Only the out-of-date lines fixed |
+| `/ctx-learn` | When the agent got something wrong | The correction turned into a one-line rule in the right file |
+| `/ctx-story-start <id>` | Start of every story | The story read, the repos and files it touches, what to know, one change folder per repo, a fresh-eyes plan review |
+| `/ctx-story-finish` | End of every story | Tests and scenarios checked, impact checked, context fixed, the pull request description drafted |
+| `/ctx-bug-start <id>` | A bug, from QA, UAT or production | A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then `/ctx-story-finish` |
+| `/ctx-pr-review` | Before you raise a pull request (in a new chat), or on a colleague's | Findings with severity, file and line, and the rule or page each comes from; it never approves |
+| `/ctx-onboard` | A new joiner's first day | A guided tour built from the same knowledge |
+| `/ctx-product` (workspace) | Once, then after repos are added (`/ctx-product update`) | System map, flows across repos, glossary, platform rules |
+| `/ctx-cross-repo-story` (workspace) | A story across several repos | One plan that links each repo's change |
+| `/ctx-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | The setup agent: it asks, shows the plan, runs it after your yes |
 
-Two helper agents: **context-steward** (can only edit knowledge files) and **design-reviewer** (reviews a
+Two helper agents: **ctx-steward** (can only edit knowledge files) and **ctx-design-reviewer** (reviews a
 plan with no memory of the chat that wrote it, and changes nothing).
 
 **Every skill ends with the same three lines,** so you always see what happened:
@@ -239,17 +239,17 @@ few words: `48213-add-report-export`.
 
 | Step | You type | What happens | You do |
 | --- | --- | --- | --- |
-| 1. Start | `/story-start 48213` | The agent reads the work item (or asks you to paste it), finds the repos and files it touches, pulls the context lines that anchor or name those files (in a workspace also the product flow pages), sizes it, and proposes the branch name from your naming convention | Answer at most one question; say yes or no to creating the branch |
+| 1. Start | `/ctx-story-start 48213` | The agent reads the work item (or asks you to paste it), finds the repos and files it touches, pulls the context lines that anchor or name those files (in a workspace also the product flow pages), sizes it, and proposes the branch name from your naming convention | Answer at most one question; say yes or no to creating the branch |
 | 2. Plan | `/opsx-propose 48213-add-report-export` (say which repo; services before UIs) | OpenSpec writes the proposal, the specs (scenarios), a design if the change needs one, and the tasks. Without OpenSpec, the agent writes one `plan.md` | Read it |
-| 3. Fresh-eyes review | Run the `design-reviewer` agent on the change | A table of gaps: scenarios without a test, files that don't exist, rules broken, context to update | Decide what to fix |
+| 3. Fresh-eyes review | Run the `ctx-design-reviewer` agent on the change | A table of gaps: scenarios without a test, files that don't exist, rules broken, context to update | Decide what to fix |
 | 4. **Approve** | — | — | **Approve the plan, or ask for changes. Nothing is coded before this.** |
 | 5. Build | `/opsx-apply` | The agent writes each test first, sees it fail, then writes the code, a slice at a time | Review each slice |
-| 6. Finish | `/story-finish` | Tests run, every scenario has a test, impact checked, `/opsx-verify`, context updated, pull request title and text drafted with the work item link | Review the diff |
+| 6. Finish | `/ctx-story-finish` | Tests run, every scenario has a test, impact checked, `/opsx-verify`, context updated, pull request title and text drafted with the work item link | Review the diff |
 | 7. Pull request | — | The pull request check runs | Commit, push, open the pull request yourself; the team reviews |
 | 8. Archive | `/opsx-archive 48213-add-report-export` | The story's specs merge into the repo's record of what it does | Push it as the last commit of the same pull request |
 
 **Tiny stories** (one or two files, no API, data or permission change) skip steps 2 to 4: a failing test,
-the fix, then `/story-finish`.
+the fix, then `/ctx-story-finish`.
 
 **Stories across repos:** one change folder per repo, same change id. Plan and build the service first,
 then the UI against the finished API. One pull request per repo, each linking the others.
@@ -268,7 +268,7 @@ tool can count features, production fixes, QA and UAT fixes and maintenance sepa
 
 `node .ai-kit/context-tools.cjs conventions name --type bugfix --id 812 --summary "Price is null for
 archived items"` prints the branch, the title and the work item link for work that did not start with
-`/story-start`. The commit check warns when a branch does not follow it; the pull request check compares the
+`/ctx-story-start`. The commit check warns when a branch does not follow it; the pull request check compares the
 branch and the title. In the file, `check` is `off`, `warn` or `block`, `createBranch` is `ask` or `never`,
 and `workItem` names your "Found In" field and maintenance tag.
 
@@ -289,8 +289,8 @@ scenarios in its house format, run it after step 2 and keep its output next to t
 | You change an entity, repository, query or migration | The hooks ask the agent to run `schema-import`; the commit check and the pull request check say which table pages are out of date | Nothing, or run `node .ai-kit/context-tools.cjs schema-import docs/context/data/schema.sql` yourself |
 | After a database migration | The commit check says the migration changed but the schema file did not | Once the migration has run on your local or development database, export the DDL again over `docs/context/data/schema.sql` and run `schema-import` (only the generated part of each table page changes) |
 | You have checked a page against the code | — | In your own terminal: `node .ai-kit/context-tools.cjs review <page or folder> --by <your name>` (sets it reviewed; an agent cannot run it) |
-| A new repo joins the workspace | The home repo's session note says "no context yet" | `/context-create` for it, then `/product-context update` |
-| Each sprint or quarter | — | Run the context-steward agent in "sprint-digest" or "quarterly-review" mode, about 30 minutes |
+| A new repo joins the workspace | The home repo's session note says "no context yet" | `/ctx-create` for it, then `/ctx-product update` |
+| Each sprint or quarter | — | Run the ctx-steward agent in "sprint-digest" or "quarterly-review" mode, about 30 minutes |
 
 To see whether the hooks actually run, use `node .ai-kit/context-tools.cjs doctor`. It shows when each
 hook last ran. Hook notes go to the agent, not to you, so "I don't see anything" is normal.
@@ -306,7 +306,7 @@ or not linked from where agents look (add a "Where to look" line in `AGENTS.md`)
 1. **Export the schema (a person, once).** Structure only, with a read-only user, from a development or QA
    database, one file per schema: `node .ai-kit/context-tools.cjs schemas` prints the `pg_dump` command for
    each schema and the folder it goes in (`docs/context/data/<schema>/schema.sql` in the repo that owns it).
-2. **In the agent chat:** `/context-deep data`. The agent runs the import: one page per table,
+2. **In the agent chat:** `/ctx-deep data`. The agent runs the import: one page per table,
    linked to its entity, repository, SQL and migrations. It shows you where the code and the schema
    disagree and asks only what the code cannot answer.
 3. **Answer the questions:** what the main status values mean, where the `_id` columns without a foreign
@@ -324,19 +324,19 @@ you when.
 ## 11. Adding, moving and removing repos
 
 - **Add a repo to the workspace:** `node <kit>/install.mjs <repo> --workspace product-context`, then
-  `/context-create` for it and `/product-context update`.
+  `/ctx-create` for it and `/ctx-product update`.
 - **Move a one-repo install into the workspace:** run the same command with `--upgrade`. It removes the
   repo's own copies of the skills, hooks, context tool and OpenSpec tool files (the home repo has them) and
   keeps everything your team wrote.
 - **Remove a repo:** delete its entry in `catalog.json` and `product.code-workspace`, run
-  `/product-context update` (it lists the product lines that mention the repo), and in the repo run
+  `/ctx-product update` (it lists the product lines that mention the repo), and in the repo run
   `git config --unset core.hooksPath`.
 
 ---
 
 ## 12. Upgrading the kit
 
-**Easiest:** put the new kit next to your repos and ask the agent "upgrade the kit" (`/kit-setup`), or run
+**Easiest:** put the new kit next to your repos and ask the agent "upgrade the kit" (`/ctx-setup`), or run
 `node <kit>/setup.mjs` in a terminal. It shows what is new, which repos are older, and the steps (including
 refreshing table pages and the page format when a version needs it), and runs them after your yes.
 

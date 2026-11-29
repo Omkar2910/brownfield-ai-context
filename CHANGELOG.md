@@ -13,36 +13,43 @@ The agent guides each step; flows are contracts between repos.
   change a schema disagree). The agent never connects to a database; the person runs the command.
 - **Endpoint paths in the names check**: `POST /api/orders/{id}/cancel` on a page is looked up in OpenAPI files
   and controller mappings (class prefix plus method); a change that removes or renames the path warns.
-- **Product flows as contracts**: `/product-context` writes the hand-offs between repos (about ten steps plus
+- **Product flows as contracts**: `/ctx-product` writes the hand-offs between repos (about ten steps plus
   "Across the boundaries"), each step linking to the repo's area page; internals go into draft area pages in
   that repo. A flow page over 60 lines warns (`CONTEXT_FLOW_MAX_LINES`).
 
-- **`/context-deep`**: a dedicated command for the in-depth pages (architecture, domain, data, API,
+- **`/ctx-deep`**: a dedicated command for the in-depth pages (architecture, domain, data, API,
   dependencies, security, testing, operations; screens for a UI; area pages for features). It opens with a
   menu of the pages this repo can have and their state (`context-tools pages`), and asks which to build:
   recommended for the next stories, all of them, the ones you pick, or none for now. Replaces
-  `/context-create deep`; `/context-create` writes only what every chat reads. Setup asks the same question once.
-- **`/bug-start`**: a bug from a work item to a pull request. Hotfix (production) or bugfix (QA, UAT) from
+  `/ctx-create deep`; `/ctx-create` writes only what every chat reads. Setup asks the same question once.
+- **`/ctx-bug-start`**: a bug from a work item to a pull request. Hotfix (production) or bugfix (QA, UAT) from
   the naming convention, the base branch asked, a failing test that reproduces it, the root cause (missing
-  knowledge or a code mistake), the smallest fix after a yes, then `/story-finish`. Missing knowledge gets
+  knowledge or a code mistake), the smallest fix after a yes, then `/ctx-story-finish`. Missing knowledge gets
   the line that would have prevented it.
-- **`/pr-review`**: reviews a branch or a colleague's pull request in a new chat, against `AGENTS.md`, the
+- **`/ctx-pr-review`**: reviews a branch or a colleague's pull request in a new chat, against `AGENTS.md`, the
   rule files, the pages for the changed files (`pages-for`), `check --base`, a test per change in
   behaviour, the title convention, data and contract changes, and the packs of services you do not own.
   Findings with severity, file and line, and the rule each comes from; it never approves or posts. Named
-  `pr-review` because Claude Code has a built-in `code-review` skill, and a repo skill with the same name hides it.
+  `ctx-pr-review` because Claude Code has a built-in `code-review` skill, and a repo skill with the same name hides it.
 - **Staying on track**: a request in the middle of a story that is different work is named as such; the
   agent asks whether to add it to the plan, park the story and do it on its own branch, or note it for
-  later (in `AGENTS.md` and `/story-start`).
+  later (in `AGENTS.md` and `/ctx-story-start`).
 - `next` also recommends the in-depth pages the first stories need: the API page of a service other repos call,
   and the area page each product flow links to.
 
 **Changed**
+- **The kit is called ctx kit, and every skill and agent starts with `ctx-`:** `/ctx-create`, `/ctx-deep`,
+  `/ctx-update`, `/ctx-assess`, `/ctx-learn`, `/ctx-external`, `/ctx-setup`, `/ctx-onboard`, `/ctx-story-start`,
+  `/ctx-story-finish`, `/ctx-bug-start`, `/ctx-pr-review`, `/ctx-product`, `/ctx-cross-repo-story`; agents
+  `ctx-steward` and `ctx-design-reviewer` (Codex: the `ctx-design-review` skill). Type `/ctx` to see them all;
+  they cannot clash with an agent's built-in commands or a team's own skills. The installer now treats anything
+  named `ctx-…` as the kit's, so a team's own skills must not use the prefix. Repos installed with an earlier
+  2.x keep the old skill folders: delete them, or reinstall.
 - Setup asks about databases and services you call but do not own, fills in the catalogue from the code for you
   to confirm, and follows `next` after the install.
-- `/story-start` says when no page covers an area the story changes; `/story-finish` writes a new area page
+- `/ctx-story-start` says when no page covers an area the story changes; `/ctx-story-finish` writes a new area page
   naming its code, as a draft for the owner to review in the same PR.
-- `/context-create deep data`: one export per schema in `docs/context/data/<schema>/`, the export command from
+- `/ctx-create deep data`: one export per schema in `docs/context/data/<schema>/`, the export command from
   `schemas` when one is missing.
 - [PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md) rewritten agent-first: for each step, what you say, what you
   give, what the agent does, what you review; what is written once and what each story adds; the three pages of

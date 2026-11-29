@@ -1,4 +1,4 @@
-# AI context kit
+# ctx kit (the AI context kit)
 
 The user guide is **[GUIDE.md](GUIDE.md)** (setup, skills, a story from start to finish, in every agent).
 This page is the reference for the installer and the files it adds.
@@ -48,6 +48,14 @@ The installer only adds files. Existing files are never overwritten (JSON settin
 them and tells you what to merge by hand. `--upgrade` also replaces the files the kit owns. OpenSpec is
 optional: run `openspec init` first so the installer can add the story workflow.
 
+## Naming: the `ctx-` prefix
+Every skill and agent the kit installs is named `ctx-…` (`/ctx-story-start`, `/ctx-deep`, `ctx-steward`). Type
+`/ctx` in the chat to see them all. The prefix keeps them apart from the agents' own built-in commands (Claude
+Code, for example, has its own `code-review`) and from your team's skills.
+
+**The installer treats anything named `ctx-…` as the kit's** and replaces it on `--upgrade`. Do not start your
+team's own skill or agent names with `ctx-`; anything else is left alone.
+
 ## What goes where
 
 | Kit file | Installed to | Purpose |
@@ -55,9 +63,9 @@ optional: run `openspec init` first so the installer can add the story workflow.
 | `files/.ai-kit/context-tools.cjs` | `.ai-kit/` (every tool) | The context tool: check, status, doctor, readiness, pages-for, migrate, schema-import, review, ci, mcp, and the agent hooks. Node 18+, no dependencies |
 | `files/.ai-kit/ci/` | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | (generated) | `.ai-kit/kit.json` | Kit version, tools, org rules carried (with their fingerprints). No address unless you pass `--source <url>` (for example your internal copy of the kit) |
-| `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `context-create`, `context-deep`, `context-update`, `context-assess`, `context-learn`, `context-external`, `story-start`, `story-finish`, `bug-start`, `pr-review`, `onboard-me`, `kit-setup`; in the home repo also `product-context`, `cross-repo-story` |
-| `files/.github/agents/context-steward.agent.md` | `.github/agents/`, `.claude/agents/context-steward.md` | Agent that edits context files only (a guard hook enforces it) |
-| `files/.github/agents/design-reviewer.agent.md` | `.github/agents/`, `.claude/agents/design-reviewer.md`, Codex: `.agents/skills/design-review/` | Fresh-eyes, read-only review of a story's plan before code |
+| `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
+| `files/.github/agents/ctx-steward.agent.md` | `.github/agents/`, `.claude/agents/ctx-steward.md` | Agent that edits context files only (a guard hook enforces it) |
+| `files/.github/agents/ctx-design-reviewer.agent.md` | `.github/agents/`, `.claude/agents/ctx-design-reviewer.md`, Codex: `.agents/skills/ctx-design-review/` | Fresh-eyes, read-only review of a story's plan before code |
 | `files/.github/hooks/ai-context.json` | `.github/hooks/` (Copilot) | Copilot hooks: session start, after edit, before finishing |
 | `optional/claude-code-settings.json` | merged into `.claude/settings.json` (Claude Code) | The same hooks in Claude Code's format |
 | `files/.githooks/pre-commit` | `.githooks/` + `git config core.hooksPath .githooks` | Refuses commits with broken anchors (every tool) |
@@ -91,8 +99,8 @@ node .ai-kit/context-tools.cjs doctor
 
 From 2.0, `--upgrade` switches OpenSpec back to its default documents (see below). From 1.x, `--upgrade` moves the context tool to `.ai-kit/`, the version stamp to `.ai-kit/kit.json` and the
 readiness weights to `.ai-kit/readiness.json`; renames the skills (`context-bootstrap` and
-`context-baseline` → `context-create`, `context-refresh` → `context-update`, `story-to-change` →
-`story-start`); points the Claude Code hooks at the new path; and lists files your team wrote that still
+`context-baseline` → `ctx-create`, `context-refresh` → `ctx-update`, `story-to-change` →
+`ctx-story-start`); points the Claude Code hooks at the new path; and lists files your team wrote that still
 name the old paths. It never edits `AGENTS.md`, rule files or `docs/context/`. `migrate` then converts the
 1.x status line (`> Dimension: … · Status: …`) into frontmatter. Upgrades cost no tokens: nothing in them
 needs an agent. See [`../CHANGELOG.md`](../CHANGELOG.md).
@@ -101,7 +109,7 @@ needs an agent. See [`../CHANGELOG.md`](../CHANGELOG.md).
 
 | Home repo (`--create-workspace`) | Each repo (`--workspace <home>`) |
 | --- | --- |
-| Every skill and agent, per tool; the product skills `product-context` and `cross-repo-story` | Nothing from the kit's tools |
+| Every skill and agent, per tool; the product skills `ctx-product` and `ctx-cross-repo-story` | Nothing from the kit's tools |
 | Hooks, `.ai-kit/context-tools.cjs`, `.githooks/` | `core.hooksPath` pointing at the home repo's `.githooks/` (per clone) |
 | `catalog.json`, `product.code-workspace`, product context pages, `scripts/hub.mjs` | `.ai-kit/kit.json`: a stamp naming the home repo |
 | OpenSpec's commands (`openspec init --tools <tool>` once) | `openspec/` only (`openspec init --tools none`) |
@@ -118,7 +126,7 @@ The kit uses OpenSpec's **default** documents (proposal, specs, a design when ne
 a short block to `openspec/config.yaml`: read `AGENTS.md` first, write each test before its code, update
 context lines before archiving. Kit 2.0 used a custom "story-tdd" schema; `--upgrade` switches a repo back
 to `schema: spec-driven` and leaves `openspec/schemas/story-tdd/` for changes already started with it.
-After the change's documents exist, `/story-start` asks the `design-reviewer` agent for a fresh-eyes review.
+After the change's documents exist, `/ctx-story-start` asks the `ctx-design-reviewer` agent for a fresh-eyes review.
 
 ## The context tool
 
@@ -186,7 +194,7 @@ extension keys, so tools that read OKF can read the pages. A page counts as revi
 If OKF later defines a field differently, `migrate` will convert the pages.
 
 **Readiness.** Reads each page's metadata, its anchors and whether its anchored code changed since review,
-plus ratings from `/context-assess` in `docs/context/readiness.md`. Each rating is capped by the evidence
+plus ratings from `/ctx-assess` in `docs/context/readiness.md`. Each rating is capped by the evidence
 (draft ≤ 2; generated, naming no code and unanchored, stale or old review ≤ 3; reviewed ≤ 4; independently reviewed = 5);
 provenance and freshness are measured. Weights and bands: `.ai-kit/readiness.json`
 (`{"dimensions":[{"id","label","weight"}…],"bands":[{"min","name"}…],"reviewMaxAgeDays":180}`).
@@ -202,7 +210,7 @@ and migrations with anchors, references and allowed values known only from code,
 numbers, and where the code and the schema disagree. `check`, `ci`, the hooks and `doctor` re-plan the
 import without writing, so they say when pages are out of date with the schema file or the code, and
 when a migration changed without a new export. A change to the code lines alone keeps the owner's
-review; a change to the table's structure does not. See the `context-create` skill's
+review; a change to the table's structure does not. See the `ctx-create` skill's
 `references/data-sources.md`.
 
 **review.** Sets `status: stable` and adds the OKF review event (`human:<name>`, today), removes unused
@@ -237,8 +245,8 @@ folder, the log into `.git/`), and exits quietly on any internal error so it can
 
 ## Area pages
 
-`story-finish/references/area-page.template.md` is the format for `docs/context/areas/<area>.md`: a deep
-page for one complex area. `/story-finish` offers to write one when a story needed a lot of tracing to
+`ctx-story-finish/references/area-page.template.md` is the format for `docs/context/areas/<area>.md`: a deep
+page for one complex area. `/ctx-story-finish` offers to write one when a story needed a lot of tracing to
 understand an area that has no page yet.
 
 ## Security

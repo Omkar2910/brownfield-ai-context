@@ -4,7 +4,7 @@
      Promotion between sprint and release branches: promote: feature_20 to release_20 -->
 
 ## What changed
-<!-- Grouped by area. /story-finish drafts this from openspec/changes/<change-id>/ -->
+<!-- Grouped by area. /ctx-story-finish drafts this from openspec/changes/<change-id>/ -->
 
 ## Spec
 - OpenSpec change: `openspec/changes/<change-id>/`

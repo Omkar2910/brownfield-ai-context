@@ -24,10 +24,10 @@ Windows (Git Bash) once too.
 | 3 | If 2 fails | Check the session target (Copilot harness), `chat.useHooks` for Local, Agent Debug Logs, org policy | You know which of the four it is |
 | 4 | Post-edit note | Ask the agent to change a file that a context line anchors | Debug log shows `additionalContext`; agent mentions the line |
 | 5 | Stop hook | Let it finish without updating that line | It is asked once to re-check |
-| 6 | Steward guard | Select context-steward, ask it to edit a Java file | Refused |
+| 6 | Steward guard | Select ctx-steward, ask it to edit a Java file | Refused |
 | 7 | Design reviewer | After `/opsx-propose`, run the design reviewer in a new chat | Findings table; it reads only the change and named files |
 | 8 | Claude Code | `/hooks`, `/agents`, start a session | Session-start message visible to you |
-| 9 | Codex | `/skills` in the repo | Kit skills and `design-review` listed |
+| 9 | Codex | `/skills` in the repo | Kit skills and `ctx-design-review` listed |
 | 10 | Copilot + Claude in one repo | Start a Copilot chat, check the hook log | Second call marked duplicate, no double notes |
 | 11 | PR check | Push a branch with a stale anchor through the pipeline | Warning in the pipeline output |
 | 12 | Schema import | Run tbls against a QA database (read-only user), then `schema-import` | Table pages generated; re-import after a migration changes only generated parts |
@@ -49,7 +49,7 @@ issue before the wider pilot.
 ## 3. Pilot measures (per story)
 
 From `templates/story-log.md`: agent corrections (`#agent-miss`), files read before first edit, review
-rounds, rework after review, premium requests, time to PR, design-reviewer findings that were real. Compare
+rounds, rework after review, premium requests, time to PR, ctx-design-reviewer findings that were real. Compare
 with similar stories done without the kit. One story is a demonstration; three to five per repo start to be
 evidence.
 

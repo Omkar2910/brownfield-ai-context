@@ -209,8 +209,8 @@ did not need the internals of either service.</p>
 </code></pre></div>
 <p>Keep all clones <strong>side by side in one folder</strong>. The home repo's scripts and the workspace file assume that.</p>
 <h3 id="what-each-kind-of-repo-says-about-the-others">What each kind of repo says about the others</h3>
-<p><code>/context-create</code> asks what kind of repo it is working in and adds these (details in
-<code>kit/files/.github/skills/context-create/references/repo-types.md</code>):</p>
+<p><code>/ctx-create</code> asks what kind of repo it is working in and adds these (details in
+<code>kit/files/.github/skills/ctx-create/references/repo-types.md</code>):</p>
 <div class="tablebox"><table>
 <thead>
 <tr>
@@ -256,9 +256,9 @@ node ai-context-kit/kit/install.mjs reports-mfe    --workspace product-context
 </code></pre></div>
 <h3 id="then-in-this-order">Then, in this order</h3>
 <ol>
-<li><strong>Context for each repo, services first:</strong> <code>/context-create</code> in each repo (and <code>/context-deep data</code>
+<li><strong>Context for each repo, services first:</strong> <code>/ctx-create</code> in each repo (and <code>/ctx-deep data</code>
    where a repo owns tables). Each team reviews its own.</li>
-<li><strong>The product picture, last:</strong> <code>/product-context</code> in the home repo. It fills <code>catalog.json</code> (who calls
+<li><strong>The product picture, last:</strong> <code>/ctx-product</code> in the home repo. It fills <code>catalog.json</code> (who calls
    whom), writes <code>context/architecture.md</code>, <code>context/glossary.md</code>, one <code>context/flows/&lt;flow&gt;.md</code> per important
    flow across repos, and <code>context/platform/</code>. Every fact names the code it is about in backticks (the event,
    endpoint, class, table and column), so each repo's own checks warn when a change removes something a
@@ -267,10 +267,10 @@ node ai-context-kit/kit/install.mjs reports-mfe    --workspace product-context
 <li><strong>Check and review:</strong> <code>node scripts/hub.mjs check</code> confirms every name exists in some repo and every
    anchor resolves; owners
    review their pages and run <code>node .ai-kit/context-tools.cjs review &lt;page&gt; --by &lt;name&gt;</code> in their own terminal.</li>
-<li><strong>A repo added later:</strong> run setup again (it adds the repo), <code>/context-create</code> in it, then
-   <code>/product-context update</code>.</li>
+<li><strong>A repo added later:</strong> run setup again (it adds the repo), <code>/ctx-create</code> in it, then
+   <code>/ctx-product update</code>.</li>
 </ol>
-<p><strong>How stories use the product pages.</strong> <code>pages-for &lt;file&gt;</code> (which <code>/story-start</code> and <code>/story-finish</code> run)
+<p><strong>How stories use the product pages.</strong> <code>pages-for &lt;file&gt;</code> (which <code>/ctx-story-start</code> and <code>/ctx-story-finish</code> run)
 lists the home repo's lines that anchor or name the files a story touches, next to the repo's own pages. So
 an agent changing <code>OrderService.java</code> is pointed at the cancellation flow page that says which event billing
 listens for, without anyone having to remember it. Agents also find these pages by searching for the names
@@ -308,7 +308,7 @@ name checks over every cloned repo at once.</p>
 <h3 id="services-the-product-calls-but-does-not-own">Services the product calls but does not own</h3>
 <p>They are listed in <code>catalog.json</code> under <code>"external"</code> and known through their context pack in
 <code>context/external/&lt;service&gt;/</code> (README, API contract, pages for callers, and your own <code>our-usage.md</code>).
-<code>/context-external create &lt;service&gt;</code> writes one; <code>context-tools external --sync</code> updates it from the
+<code>/ctx-external create &lt;service&gt;</code> writes one; <code>context-tools external --sync</code> updates it from the
 provider's published copy. See <a href="external.html">EXTERNAL-CONTEXT.md</a>.</p>
 <h3 id="database-schemas-one-home-per-schema">Database schemas: one home per schema</h3>
 <p>Each schema's export (<code>schema.sql</code>) and table pages live once, with whoever changes that schema, because they
@@ -338,7 +338,7 @@ must change in the same pull request as its migrations:</p>
 <p><code>node .ai-kit/context-tools.cjs schemas</code> (in the home repo) proposes this from the code: migrations show who
 creates, alters or fills each table; entities and SQL show who reads. A person confirms or corrects it, and
 <code>schemas --write</code> records it in <code>catalog.json</code> (<code>"schemas"</code>, with <code>"confirmed": true</code> once confirmed).
-<code>/context-deep data</code> and <code>/product-context</code> both start from it. The home repo keeps
+<code>/ctx-deep data</code> and <code>/ctx-product</code> both start from it. The home repo keeps
 <code>context/data/across-services.md</code> for what crosses services only: IDs that point into another service's data,
 and which columns another service reads. Nothing is copied up from the services.</p>
 <h3 id="keeping-the-kit-the-same-everywhere">Keeping the kit the same everywhere</h3>
@@ -386,18 +386,18 @@ window would hold more than five repos.</p>
 </tr>
 </tbody>
 </table></div>
-<p>With the home repo in the window, its skills (including <code>cross-repo-story</code>) serve every repo.</p>
+<p>With the home repo in the window, its skills (including <code>ctx-cross-repo-story</code>) serve every repo.</p>
 <hr />
 <h2 id="5-running-a-story-that-crosses-repos">5. Running a story that crosses repos</h2>
 <ol>
-<li><strong>Plan across repos:</strong> <code>/cross-repo-story &lt;story&gt;</code>. It reads the catalog and system map, lists the
+<li><strong>Plan across repos:</strong> <code>/ctx-cross-repo-story &lt;story&gt;</code>. It reads the catalog and system map, lists the
    repos involved, runs <code>hub.mjs impact</code> on every service whose API changes (to find every
    micro-frontend that calls it), agrees the API contract first, and writes
    <code>initiatives/&lt;change-id&gt;.md</code> with the repos <strong>in order</strong>:
    services and shared libraries → micro-frontend remotes → shell.</li>
 <li><strong>Review the initiative note</strong> with the tech lead. This replaces many late surprises between teams.</li>
-<li><strong>Per repo, in that order:</strong> the normal single-repo flow (<code>/story-start</code> → <code>/opsx-propose &lt;change-id&gt;</code>
-   → review → <code>/opsx-apply</code> → <code>/story-finish</code>). Same change id in every repo. One PR per repo, each linking
+<li><strong>Per repo, in that order:</strong> the normal single-repo flow (<code>/ctx-story-start</code> → <code>/opsx-propose &lt;change-id&gt;</code>
+   → review → <code>/opsx-apply</code> → <code>/ctx-story-finish</code>). Same change id in every repo. One PR per repo, each linking
    the initiative note.</li>
 <li><strong>After each service PR merges:</strong> <code>node scripts/hub.mjs contracts --sync</code> in the home repo and commit, so the
    micro-frontends see the new contract.</li>
@@ -500,7 +500,7 @@ dependency is added to the catalog in the same PR that introduces it.</p>
 </tr>
 <tr>
 <td>Quarterly</td>
-<td><code>context-steward quarterly-review</code> in each repo; review the catalog for drift</td>
+<td><code>ctx-steward quarterly-review</code> in each repo; review the catalog for drift</td>
 <td>Tech leads</td>
 </tr>
 </tbody>
@@ -528,7 +528,7 @@ team; catalog and initiatives → product tech leads; <code>contracts/</code> �
 <tbody>
 <tr>
 <td>Set up or upgrade everything</td>
-<td>Ask the agent (<code>SETUP-AGENT.md</code>, later <code>/kit-setup</code>), or <code>node ai-context-kit/kit/setup.mjs</code></td>
+<td>Ask the agent (<code>SETUP-AGENT.md</code>, later <code>/ctx-setup</code>), or <code>node ai-context-kit/kit/setup.mjs</code></td>
 </tr>
 <tr>
 <td>Create the home repo</td>
