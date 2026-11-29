@@ -25,6 +25,15 @@ Services you do not own: context packs.
 - The names check and anchor checks skip a pack's own pages (their names live in the provider's code) and
   check `our-usage.md`; an update that removes a field your pages name warns.
 
+**Fixed (found running a three-repo pilot)**
+- A service that only reads another service's table (an entity on a schema `catalog.json` gives to another
+  repo, or a table in another export of the same repo) is no longer reported as "not in the schema file".
+- A migration that changes only another repo's schema, or a shared one, no longer asks for this repo's export.
+- A name written as what not to use ("`OrderVoided`, not `OrderCancelled`", "instead of `X`") need not exist.
+
+**Docs**: [PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md): a pilot from an empty folder to a merged story (three
+repos, two databases, four schemas, an external service), with real output and two diagrams.
+
 ## 2.5.0 (November 2026)
 
 Pages name their code; the checks follow the names, across services and their data.

@@ -287,6 +287,7 @@ node "$KIT/kit/setup.mjs" apply --root "$N" --setup workspace --tools claude --p
 NT="$N/product-context/.ai-kit/context-tools.cjs"
 (cd "$N/orders" && node "$NT" schema-import docs/context/data/orders/schema.sql --out docs/context/data/orders >/dev/null && node "$NT" schema-import docs/context/data/payments/schema.sql --out docs/context/data/payments >/dev/null)
 git -C "$N/orders" add -A; git -C "$N/orders" commit -qm "kit and exports" --no-verify
+git -C "$N/billing" add -A; git -C "$N/billing" commit -qm "kit" --no-verify
 mkdir -p "$N/product-context/context/flows" "$N/product-context/context/data"
 printf '# Placing an order\n1. orders publishes `OrderCreated`; billing listens for it.\n' > "$N/product-context/context/flows/placing.md"
 printf '# Data across services\n- `orders.status` is read by billing through `OrderView`.\n- `billing.invoices.order_id` stores `orders.id`.\n' > "$N/product-context/context/data/across-services.md"
@@ -323,6 +324,15 @@ out=$(node "$NT" pages-for src/main/java/com/ex/OrderService.java --repo "$N/ord
 out=$(node "$NT" readiness --repo "$N/orders"); has "$out" "name the code they describe" "readiness counts named statements as traceable"
 printf '# Old\n- `RetiredThing` used to run nightly.\n' > "$N/product-context/context/old.md"
 out=$(cd "$N/product-context" && node scripts/hub.mjs check || true); has "$out" "names \`RetiredThing\`, which no cloned repo has" "hub check lists names no repo has"
+
+printf '# Billing\n- billing listens for `OrderView`, not `OrderCancelledGhost`.\n' > "$N/billing/docs-negation.md"; mkdir -p "$N/billing/docs/context"; mv "$N/billing/docs-negation.md" "$N/billing/docs/context/events.md"
+out=$(node "$NT" names --repo "$N/billing"); echo "$out" | grep -q "OrderCancelledGhost" && bad "a name written as 'not \`X\`' need not exist" || ok "a name written as 'not \`X\`' need not exist"
+mkdir -p "$N/billing/docs/context/data/billing"; printf 'CREATE TABLE billing.invoices (id bigint NOT NULL, order_id bigint NOT NULL);\n' > "$N/billing/docs/context/data/billing/schema.sql"
+out=$(cd "$N/billing" && node "$NT" schema-import docs/context/data/billing/schema.sql --out docs/context/data/billing); git -C "$N/billing" add -A; git -C "$N/billing" commit -qm "billing export" --no-verify
+out=$(cd "$N/billing" && node "$NT" check --repo .); echo "$out" | grep -q "OrderView maps table" && bad "a reader's entity on another service's schema is not a mismatch" || ok "a reader's entity on another service's schema is not a mismatch"
+printf 'ALTER TABLE orders.orders ADD COLUMN invoiced boolean;\n' > "$N/billing/src/main/resources/db/migration/V3__o.sql"; git -C "$N/billing" add -A
+out=$(cd "$N/billing" && node "$NT" check --staged --repo .); echo "$out" | grep -q "but docs/context/data/billing/schema.sql did not" && bad "a migration on another service's schema does not ask for our export" || ok "a migration on another service's schema does not ask for our export"
+git -C "$N/billing" reset -q --hard
 
 echo "17. External services: context packs"
 X="$T/ext"; mkrepo "$X/ciam"; mkdir -p "$X/ciam/docs/context/consumers" "$X/ciam/src/main/resources/openapi"

@@ -185,7 +185,64 @@ def external_flow():
     svg('external-context-flow', 760, y + 36, 'Creating, publishing and updating a context pack', ''.join(b))
 
 
+def pilot_layout():
+    b = []
+    b.append(text(24, 62, 'Databases: each schema exported once (structure only, dev or QA), kept by whoever runs its migrations', 12, 600, QUIET))
+    b.append(box(24, 72, 412, 64, fill=BAND))
+    b.append(text(40, 96, 'shop-db', 13, 600))
+    b.append(text(40, 118, 'orders, payments → orders-service · audit (shared) → home repo', 11.5))
+    b.append(box(460, 72, 276, 64, fill=BAND))
+    b.append(text(476, 96, 'billing-db', 13, 600))
+    b.append(text(476, 118, 'billing → billing-service', 11.5))
+    y = 176
+    b.append(text(24, y - 10, 'Your folder: the kit next to the repos', 12, 600, QUIET))
+    cols = [(24, 'orders-service', ['AGENTS.md, rule files', 'docs/context/known-traps.md', 'data/orders/ and data/payments/', 'calls ciam-service']),
+            (276, 'billing-service', ['AGENTS.md, rule files', 'data/billing/', 'reads orders.orders: links to', 'orders-service pages, no copy']),
+            (528, 'orders-ui', ['AGENTS.md, rule files', 'OrderDetailsComponent', 'calls orders-service', ''])]
+    for x, name, lines in cols:
+        b.append(box(x, y, 208, 130))
+        b.append(text(x + 14, y + 24, name, 13, 600))
+        for k, l in enumerate(lines):
+            if l: b.append(text(x + 14, y + 48 + 19 * k, l, 11.5))
+    for x in (128, 380, 632): b.append(line(f'M{x} 306V340', False))
+    hy = 342
+    b.append(box(24, hy, 712, 120, main=True))
+    b.append(text(40, hy + 24, 'product-context: the home repo (created by setup)', 13, 600))
+    for k, l in enumerate(['Kit tools once: skills, agents, hooks, context tool, commit check · catalog.json (repos, schemas, external)',
+                           'context/flows/order-cancellation.md · context/data/across-services.md (what crosses services)',
+                           'context/data/audit/: the shared schema (two services change it) · context/system-map.md (generated)',
+                           'context/external/ciam-service/: the CIAM file you were given, pack.json, our-usage.md']):
+        b.append(text(40, hy + 48 + 19 * k, l, 11.5))
+    b.append(text(24, 490, 'One copy of everything: each schema with its owner, shared things and the CIAM context in the home repo.', 11.5, fill=QUIET))
+    svg('pilot-layout', 760, 510, 'The pilot product: three repos, two databases, one external service', ''.join(b))
+
+
+def pilot_flow():
+    steps = [('0', 'Prepare', 'kit next to the repos · Node 18+ · read-only dev/QA database user'),
+             ('1', 'Install', '"set up the AI context kit": plan, yes · home repo created, repos linked'),
+             ('2', 'Repo context', '/context-create in each repo, services first · review · commit'),
+             ('3', 'Data', 'schemas → confirm owners → export each schema → schema-import → write meanings'),
+             ('4', 'Product context', '/product-context: flows across repos, data across services'),
+             ('5', 'External service', 'put the CIAM file in context/external/ciam-service/ · catalog entry'),
+             ('6', 'Check and commit', 'hub.mjs check · status · names · commit on a branch in each repo'),
+             ('7', 'Story', '/story-start → plan, review, approve → tests first → code → /story-finish'),
+             ('8', 'Pull request', 'branch and title from the convention · checks warn on what changed'),
+             ('9', 'Keep it current', 'warnings in each PR · /context-learn after a mistake · usage monthly')]
+    b, y = [], 60
+    for i, (n, name, what) in enumerate(steps):
+        main = n in ('1', '7')
+        b.append(box(24, y, 712, 40, main=main))
+        b.append(f"<circle cx='48' cy='{y + 20}' r='11' fill='{ACCENT}'/>")
+        b.append(text(48, y + 24.5, n, 12, 600, '#fff', 'middle'))
+        b.append(text(70, y + 25, name, 13, 600))
+        b.append(text(220, y + 25, what, 11.5))
+        if i < len(steps) - 1: b.append(line(f'M48 {y + 40}V{y + 50}'))
+        y += 50
+    b.append(text(24, y + 12, 'Steps 0-6 happen once (estimate: about a day for three repos, mostly review). Steps 7-9 repeat for every story.', 11.5, fill=QUIET))
+    svg('pilot-flow', 760, y + 32, 'From an empty folder to a merged story', ''.join(b))
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    at_a_glance(); when_it_runs(); story_flow(); many_repos(); external_layers(); external_flow()
+    at_a_glance(); when_it_runs(); story_flow(); many_repos(); external_layers(); external_flow(); pilot_layout(); pilot_flow()
     print('svg written to', OUT)

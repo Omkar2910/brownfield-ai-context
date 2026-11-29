@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}</style>
+</head>
+<body>
+<title>Pilot Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a working manual. Sticky section rail on wide screens, one reading column, tables and code scroll in their own boxes. */
+:root {
+  --bg: #f4f6f9; --surface: #ffffff; --ink: #16202c; --muted: #586779; --line: #d8dfe7;
+  --accent: #2b54d6; --accent-soft: #e7edfc; --code-bg: #edf1f6; --good: #1d7a4c;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --surface: #16202a; --ink: #e5ebf2; --muted: #9babbd; --line: #2a3746;
+    --accent: #85a3f6; --accent-soft: #1c2947; --code-bg: #1a2531; --good: #5cc28f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --surface: #16202a; --ink: #e5ebf2; --muted: #9babbd; --line: #2a3746;
+  --accent: #85a3f6; --accent-soft: #1c2947; --code-bg: #1a2531; --good: #5cc28f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.6; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 80px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; }
+nav.toc .label { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+nav.toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.toc ul ul { display: none; }
+nav.toc a { display: block; padding: 4px 10px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; }
+nav.toc a:hover, nav.toc a:focus-visible, nav.toc a.on { color: var(--ink); border-left-color: var(--accent); }
+main { min-width: 0; }
+header.top { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 8px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+h1 { font-family: var(--display); font-size: clamp(30px, 4.6vw, 44px); line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+h2 { font-family: var(--display); font-size: 27px; line-height: 1.2; margin: 48px 0 12px; padding-top: 8px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font-family: var(--display); font-size: 20px; margin: 30px 0 8px; scroll-margin-top: 16px; }
+p, li { max-width: 70ch; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0 0; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .86em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+strong { font-weight: 700; }
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+td code { white-space: nowrap; }
+.code { position: relative; margin: 12px 0; }
+.code pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 13.5px; line-height: 1.5; }
+.code pre code { background: none; padding: 0; font-size: inherit; }
+.copy { position: absolute; top: 8px; right: 8px; font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.copy:hover { color: var(--ink); border-color: var(--accent); }
+li.task { list-style: none; margin-left: -1.3em; }
+li.task input { accent-color: var(--good); margin-right: 6px; }
+h3 + p strong:first-child { color: var(--accent); }
+.other { display: inline-block; margin: 12px 20px 0 0; font-weight: 600; text-decoration: none; }
+.other:hover { text-decoration: underline; }
+footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+@media (max-width: 920px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  nav.toc { display: none; }
+}
+img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
+</style>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Sections">
+    <p class="label">Sections</p>
+    <div class="toc">
+<ul>
+<li><a href="#contents">Contents</a></li>
+<li><a href="#0-the-pilot-product">0. The pilot product</a></li>
+<li><a href="#1-before-you-start">1. Before you start</a></li>
+<li><a href="#2-install">2. Install</a></li>
+<li><a href="#3-context-for-each-repo">3. Context for each repo</a></li>
+<li><a href="#4-database-context">4. Database context</a></li>
+<li><a href="#5-product-context">5. Product context</a></li>
+<li><a href="#6-the-external-service-ciam">6. The external service (CIAM)</a></li>
+<li><a href="#7-check-and-commit">7. Check and commit</a></li>
+<li><a href="#8-a-story-end-to-end">8. A story, end to end</a></li>
+<li><a href="#9-what-the-checks-say-during-the-story">9. What the checks say during the story</a></li>
+<li><a href="#10-keeping-it-current">10. Keeping it current</a></li>
+<li><a href="#11-what-to-measure">11. What to measure</a></li>
+<li><a href="#12-where-does-it-go-quick-answers">12. Where does it go? Quick answers</a></li>
+</ul>
+</div>
+
+  </nav>
+  <main>
+    <header class="top">
+      <p class="eyebrow">VS Code + GitHub Copilot · OpenSpec · brownfield services</p>
+      <h1>Pilot walkthrough: from an empty folder to a merged story</h1>
+      <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
+    </header>
+    
+<p>Kit 2.6 · for the developer running a pilot, and the tech lead supporting it.</p>
+<p>This page follows one realistic product from the start: no kit, no context, three repos, two databases with
+four schemas, and one service another team owns. It goes through every step to a finished story. The
+command output shown is real, from a run on a sample product built the same way.</p>
+<h2 id="contents">Contents</h2>
+<ol start="0">
+<li><a href="#0-the-pilot-product">The pilot product</a></li>
+<li><a href="#1-before-you-start">Before you start</a></li>
+<li><a href="#2-install">Install</a></li>
+<li><a href="#3-context-for-each-repo">Context for each repo</a></li>
+<li><a href="#4-database-context">Database context</a></li>
+<li><a href="#5-product-context">Product context</a></li>
+<li><a href="#6-the-external-service-ciam">The external service (CIAM)</a></li>
+<li><a href="#7-check-and-commit">Check and commit</a></li>
+<li><a href="#8-a-story-end-to-end">A story, end to end</a></li>
+<li><a href="#9-what-the-checks-say-during-the-story">What the checks say during the story</a></li>
+<li><a href="#10-keeping-it-current">Keeping it current</a></li>
+<li><a href="#11-what-to-measure">What to measure</a></li>
+<li><a href="#12-where-does-it-go-quick-answers">Where does it go? Quick answers</a></li>
+</ol>
+<p><img alt="From an empty folder to a merged story" src="images/pilot-flow.png" /></p>
+<h2 id="0-the-pilot-product">0. The pilot product</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th>Repo</th>
+<th>What it is</th>
+<th>Database use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>orders-service</code></td>
+<td>Spring Boot API for orders and payments</td>
+<td>Runs the migrations for schemas <code>orders</code> and <code>payments</code> in <code>shop-db</code>; also writes <code>audit.audit_log</code></td>
+</tr>
+<tr>
+<td><code>billing-service</code></td>
+<td>Spring Boot API for invoices</td>
+<td>Runs the migrations for schema <code>billing</code> in <code>billing-db</code>; reads <code>orders.orders</code>; also changes <code>audit.audit_log</code></td>
+</tr>
+<tr>
+<td><code>orders-ui</code></td>
+<td>Angular app for customers</td>
+<td>None; calls <code>orders-service</code></td>
+</tr>
+<tr>
+<td><code>ciam-service</code></td>
+<td>Another team's service: who may do what</td>
+<td>Not ours. We only have a context file for it</td>
+</tr>
+</tbody>
+</table></div>
+<p>So there are three repos, two databases (<code>shop-db</code>, <code>billing-db</code>) and four schemas. One schema (<code>audit</code>) is
+changed by two services, and one external service has a context file.</p>
+<p>At the end it looks like this:</p>
+<p><img alt="The pilot product: three repos, two databases, one external service" src="images/pilot-layout.png" /></p>
+<p><strong>The one rule behind every "where does it go":</strong> each thing lives once, with whoever changes it.
+- A repo's own knowledge goes in that repo.
+- A schema goes with the service that runs its migrations.
+- Anything that crosses repos goes in the home repo: flows, data shared between services, shared schemas,
+  external services.</p>
+<h2 id="1-before-you-start">1. Before you start</h2>
+<ul>
+<li><strong>The folder:</strong> clone the three repos and the kit side by side.
+  <code>projects/
+  ├── ai-context-kit/       ← the kit
+  ├── orders-service/
+  ├── billing-service/
+  └── orders-ui/</code></li>
+<li><strong>Tools:</strong> Git, Node 18+, and the agent you use: VS Code with GitHub Copilot, Claude Code, or Codex.
+  OpenSpec and Graphify are optional.</li>
+<li><strong>Database access, for step 4:</strong> a <strong>read-only</strong> user on a <strong>development or QA</strong> copy, never production.
+  You only export the structure, never data.</li>
+<li><strong>The CIAM context file</strong> you were given, for step 6.</li>
+<li><strong>A branch</strong> in each repo for the setup changes (<code>maint/&lt;id&gt;-ai-context-kit</code>, or whatever your team uses
+  for maintenance work).</li>
+</ul>
+<h2 id="2-install">2. Install</h2>
+<p>In your agent, with <code>projects/</code> open, say:</p>
+<blockquote>
+<p>set up the AI context kit</p>
+</blockquote>
+<p>The agent runs the kit's setup, which looks at the folder and proposes a plan. You can also run it
+yourself with <code>node ai-context-kit/kit/setup.mjs</code>. Either way you see this first (real output):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Kit 2.6.0 · folder projects
+  Repo             Kind                  Kit       Context
+  billing-service  service (Java)        no kit    no context yet
+  orders-service   service (Java)        no kit    no context yet
+  orders-ui        ui or library (Node)  no kit    no context yet
+
+Plan (product workspace, home repo product-context; agents: copilot, claude; product context: yes; pull request check: none):
+  1. product-context: Create the home repo (skills, agents, hooks, context tool, product pages)
+  2. billing-service: Add to the workspace (stamp, commit check, pull request template; no kit copy)
+  3. orders-service: Add to the workspace (stamp, commit check, pull request template; no kit copy)
+  4. orders-ui: Add to the workspace (stamp, commit check, pull request template; no kit copy)
+</code></pre></div>
+<p>It asks which agents you use, whether you want product context (yes, for three repos), and whether to add
+a pull request check. <strong>Pull request check: choose "none" or "existing".</strong> "None" leaves your pipelines
+alone; "existing" shows the step to paste into your own pipeline later. Say yes, and it runs the plan.</p>
+<p><strong>What you get:</strong>
+- <strong>A new <code>product-context/</code> folder</strong> (the home repo). It holds the kit's skills, helper agents, hooks and
+  context tool, once for all repos, plus <code>catalog.json</code> (the list of repos), the commit check, and
+  <code>product.code-workspace</code>.
+- <strong>In each repo, only a small stamp</strong> (<code>.ai-kit/kit.json</code>), a pull request template, and a git setting
+  that runs the commit check from the home repo. No kit copy.</p>
+<p><strong>Check one thing:</strong> setup guesses each repo's type. Here it recorded <code>orders-ui</code> as <code>"library"</code>. Open
+<code>product-context/catalog.json</code> and fix it (<code>"mfe-remote"</code>), and fill in <code>description</code>, <code>owner</code> and
+<code>calls</code> for each repo. <code>calls</code> matters: it is how stories find related repos.</p>
+<p><strong>Open the workspace from now on:</strong>
+- VS Code: <code>product-context/product.code-workspace</code>;
+- Claude Code: <code>node product-context/scripts/hub.mjs claude</code>;
+- Codex: start in <code>product-context</code>.</p>
+<p>Setup never commits. Review the changes and commit them on your branch in each of the four repos.</p>
+<h2 id="3-context-for-each-repo">3. Context for each repo</h2>
+<p>One repo per chat, <strong>services first</strong> (the UI's context refers to them):</p>
+<blockquote>
+<p>/context-create</p>
+</blockquote>
+<p>in <code>orders-service</code>, then <code>billing-service</code>, then <code>orders-ui</code>. For each repo the agent:</p>
+<ol>
+<li><strong>Gathers facts</strong> from the code: build and test commands, layout, integrations, conventions, comments
+   that explain why.</li>
+<li><strong>Asks you five questions in one message</strong>, then waits:
+   - what new joiners get wrong;
+   - which platform rules apply;
+   - what looks wrong but is deliberate;
+   - what an agent must never touch;
+   - what kind of repo this is.</li>
+</ol>
+<p>Your answers are the most valuable part: they're what the code can't say.
+3. <strong>Writes</strong>:
+   - <code>AGENTS.md</code> (about 100 lines at most);
+   - 2–4 rule files per layer (<code>.github/instructions/</code>, <code>.claude/rules/</code>);
+   - <code>docs/context/architecture.md</code> and <code>known-traps.md</code>;
+   - <code>CLAUDE.md</code> (<code>@AGENTS.md</code>).
+4. <strong>Prunes</strong> every line that fails the checklist, and names the code each fact is about in backticks.</p>
+<p><strong>Example result</strong> (<code>orders-service/AGENTS.md</code>, shortened):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown"># orders-service
+Spring Boot service for orders and payments. Owns the `orders` and `payments` schemas.
+
+## Commands
+- Build and test: `mvn -B verify`
+
+## Rules that are not obvious from the code
+- Order status is an int: 1 PLACED, 2 PACKED, 3 SHIPPED, 7 CANCELLED. Only PLACED and PACKED can be cancelled.
+- `OrderService.remove` hard-deletes and exists only for the old admin tool; never use it for customers.
+- Every status change writes a row to `audit.audit_log` (a shared schema: its pages are in the home repo).
+
+## Where to look
+- Known traps: docs/context/known-traps.md
+- Tables: docs/context/data/orders/index.md, docs/context/data/payments/index.md
+- Product flows and shared data: ../product-context/context/
+- Calling ciam-service: read ../product-context/context/external/ciam-service/README.md first.
+</code></pre></div>
+<p><strong>Review it like code.</strong> Delete anything generic or wrong. Then commit it in the same branch as setup.
+Expect about an hour per repo, most of it your review.</p>
+<h2 id="4-database-context">4. Database context</h2>
+<p>Each schema's export and table pages live <strong>once, with whoever runs its migrations</strong>. Never copy them
+into every service that uses them.</p>
+<h3 id="4a-who-owns-which-schema">4a. Who owns which schema</h3>
+<p>In the home repo, run:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>node .ai-kit/context-tools.cjs schemas
+</code></pre></div>
+<p>It reads every repo's migrations (who creates, alters or fills each table) and its entities and SQL (who
+reads it). Real output for the pilot:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Schemas, from the migrations (who changes) and the entities and SQL (who reads):
+  audit: changed by billing-service, orders-service: shared, no single owner. Its export and table pages go once in the home repo (context/data/audit/)
+  billing: owned by billing-service: its export and table pages go in that repo
+  orders: owned by orders-service: its export and table pages go in that repo
+      read by: billing-service
+  payments: owned by orders-service: its export and table pages go in that repo
+</code></pre></div>
+<p><strong>Confirm it with the teams.</strong> If <code>audit</code> really belongs to one team, say so: edit <code>"owner"</code> in
+<code>catalog.json</code>. Then record it:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>node .ai-kit/context-tools.cjs schemas --write      # writes &quot;schemas&quot; into catalog.json
+</code></pre></div>
+<p>and set <code>"confirmed": true</code> on each entry you checked.</p>
+<h3 id="4b-export-each-schema">4b. Export each schema</h3>
+<p>Structure only, with the read-only user on dev or QA, <strong>one file per schema, saved where its owner
+keeps it</strong>:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-bash">pg_dump --schema-only --no-owner --no-privileges -n orders   -h &lt;dev-host&gt; -U &lt;readonly-user&gt; shop_db    &gt; orders-service/docs/context/data/orders/schema.sql
+pg_dump --schema-only --no-owner --no-privileges -n payments -h &lt;dev-host&gt; -U &lt;readonly-user&gt; shop_db    &gt; orders-service/docs/context/data/payments/schema.sql
+pg_dump --schema-only --no-owner --no-privileges -n billing  -h &lt;dev-host&gt; -U &lt;readonly-user&gt; billing_db &gt; billing-service/docs/context/data/billing/schema.sql
+pg_dump --schema-only --no-owner --no-privileges -n audit    -h &lt;dev-host&gt; -U &lt;readonly-user&gt; shop_db    &gt; product-context/context/data/audit/schema.sql
+</code></pre></div>
+<h3 id="4c-turn-each-export-into-table-pages">4c. Turn each export into table pages</h3>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>cd orders-service
+node ../product-context/.ai-kit/context-tools.cjs schema-import docs/context/data/orders/schema.sql --out docs/context/data/orders
+</code></pre></div>
+<p>Real output:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Schema import: 2 table(s) from docs/context/data/orders/schema.sql
+  Read from DDL: 2 table(s)/view(s), 0 reference(s), 0 enum type(s)
+  Code: 1 entity (1 matched to a table), 0 repositories
+  Added:
+    + docs/context/data/orders/tables/orders.orders.md
+    + docs/context/data/orders/tables/orders.order_items.md
+    + docs/context/data/orders/index.md
+</code></pre></div>
+<p>Do the same for <code>payments</code> (orders-service), <code>billing</code> (billing-service) and <code>audit</code> (in the home repo,
+<code>context/data/audit/</code>).</p>
+<p>Each table page has a part the kit writes and keeps current: columns, keys, references with no foreign
+key, and the entity and migrations that use it. It also has parts <strong>people write</strong>. For example, the
+generated part of <code>orders.orders</code>:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">### Columns
+| Column | Type | Null | Default | Comment |
+| id | bigint | no |  |  |
+| customer_id | bigint | no |  |  |
+| status | integer | no |  |  |
+| cancelled_at | timestamp without time zone | yes |  |  |
+
+### Look like references but have no foreign key
+- customer_id
+
+### Code that maps or queries it (found in the code)
+- Entity `Order`
+- Migrations that name it: 1, latest `V1__orders.sql`
+</code></pre></div>
+<h3 id="4d-write-what-the-schema-cannot-say">4d. Write what the schema cannot say</h3>
+<p>Run <code>/context-create deep data</code> in each owner repo, or edit the pages yourself. The agent asks about the
+tables the code uses most, and fills "Meaning" and "Rules and traps":</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">## Rules and traps
+- `status`: 1 PLACED, 2 PACKED, 3 SHIPPED, 7 CANCELLED. 3 is not cancelled.
+- `cancelled_at` is set in the same transaction as status 7.
+</code></pre></div>
+<p>Start with the tables your pilot stories touch. Don't write all of them up front.</p>
+<h3 id="4e-services-that-only-read-anothers-table">4e. Services that only read another's table</h3>
+<p>billing-service reads <code>orders.orders</code> but gets <strong>no copy</strong> of it. Its <code>AGENTS.md</code> says where to look, and
+the product's data page records the dependency (step 5):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">- Tables: docs/context/data/billing/index.md. Reads `orders.orders` through `OrderView`: see orders-service's table pages.
+</code></pre></div>
+<h2 id="5-product-context">5. Product context</h2>
+<p>In the home repo, with all repos open:</p>
+<blockquote>
+<p>/product-context</p>
+</blockquote>
+<p>The agent writes the pages no single repo owns, naming the code of each repo in backticks:</p>
+<ul>
+<li><code>context/system-map.md</code>: generated from <code>catalog.json</code> (<code>node scripts/hub.mjs map</code>). It covers who calls
+  whom and the external services.</li>
+<li><code>context/flows/order-cancellation.md</code>: a short flow across repos.
+  <code>markdown
+  1. orders-ui: the customer presses Cancel in `OrderDetailsComponent`.
+  2. orders-service asks ciam-service whether the user may cancel (permission `orders:cancel`).
+  3. orders-service sets `orders.status` to 7, sets `orders.cancelled_at`, writes `audit.audit_log`.
+  4. orders-service publishes `OrderVoided`; billing-service's `BillingListener` voids the invoice.</code></li>
+<li><code>context/data/across-services.md</code>: only what crosses services.
+  ```markdown</li>
+<li><code>billing.invoices.order_id</code> stores <code>orders.id</code> (no foreign key: different databases).</li>
+<li>billing-service reads <code>orders.status</code> through <code>OrderView</code>.</li>
+<li><code>audit.audit_log</code> is written by orders-service and billing-service.
+  ```</li>
+<li><code>context/platform/</code>: rules every repo follows (authentication, errors, logging). It starts from
+  templates; edit them to match your product.</li>
+</ul>
+<p><strong>Why naming the code matters:</strong> step 9 shows these lines warning the orders team when their change
+removes something billing relies on.</p>
+<h2 id="6-the-external-service-ciam">6. The external service (CIAM)</h2>
+<p>You have a context file for ciam-service. You don't need the other team, or an organisation repo, to
+start. Put it in the home repo:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>product-context/context/external/ciam-service/
+├── README.md       ← the file you were given (rename it)
+├── pack.json       { &quot;name&quot;: &quot;ciam-service&quot;, &quot;version&quot;: &quot;1.0&quot;, &quot;owner&quot;: &quot;platform-team&quot;, &quot;source&quot;: &quot;hand-written&quot; }
+└── our-usage.md    how OUR code calls it, naming our classes and settings
+</code></pre></div>
+<p>Then:</p>
+<ol>
+<li><strong>Register it</strong> in <code>product-context/catalog.json</code>, and add <code>"ciam-service"</code> to the <code>"calls"</code> of
+   <code>orders-service</code>:
+   <code>json
+   "external": [ { "name": "ciam-service", "description": "Permission checks", "owner": "platform-team",
+                   "pack": "context/external/ciam-service", "source": "hand-written", "version": "1.0",
+                   "calledBy": ["orders-service"] } ]</code></li>
+<li><strong>Point the agent at it</strong> with one line in <code>orders-service/AGENTS.md</code>: <code>Calling ciam-service: read
+   ../product-context/context/external/ciam-service/README.md first.</code></li>
+<li><strong>Check it:</strong>
+   <code>node .ai-kit/context-tools.cjs external
+   ciam-service: pack 1.0 in context/external/ciam-service, owner platform-team
+     source: hand-written</code></li>
+</ol>
+<p><strong>Shortcut:</strong> attach the file and say <code>/context-external create ciam-service</code>. The agent does the same
+steps and drafts <code>our-usage.md</code> from your code.</p>
+<p><strong>Later:</strong> when the CIAM team publishes its own pack, point <code>"source"</code> at it and run
+<code>context-tools external ciam-service --sync</code>. Full details: <a href="external.html">EXTERNAL-CONTEXT.md</a>.</p>
+<h2 id="7-check-and-commit">7. Check and commit</h2>
+<p>In the home repo:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>node scripts/hub.mjs status
+  ✓ billing-service   AGENTS.md ✓   no code map   readiness 17 (Context poor)   0 error(s), 0 warning(s)
+  ✓ orders-service    AGENTS.md ✓   no code map   readiness 17 (Context poor)   0 error(s), 0 warning(s)
+  ✓ orders-ui         AGENTS.md ✓   no code map   readiness 11 (Context poor)   0 error(s), 0 warning(s)
+  ◇ ciam-service      external: pack 1.0
+</code></pre></div>
+<p>and</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>node .ai-kit/context-tools.cjs names --repo ../orders-service
+Names on context pages: 26 (15 different), 0 not found in the code
+</code></pre></div>
+<p><code>names</code> checks that every class, event, table and column the pages mention exists in some repo. A name that
+deliberately lives elsewhere gets <code>&lt;!-- names: ignore X --&gt;</code> on its page.</p>
+<p><strong>A low readiness score at this point is normal.</strong> It rises as people review pages (<code>status: stable</code>, a
+<code>verified</code> entry) and add the in-depth pages stories need. It is a guide, not a target.</p>
+<p>Commit everything on your branch in each repo. Teammates then clone <code>product-context</code> next to their repos
+and run <code>node &lt;kit&gt;/setup.mjs</code> once to link the commit check.</p>
+<h2 id="8-a-story-end-to-end">8. A story, end to end</h2>
+<p><strong>Story 5020:</strong> only users allowed to cancel orders may cancel one. Cancelling asks ciam-service first; a
+user who may not gets an error and the order is unchanged.</p>
+<p><img alt="People approve the plan and the code; the agent does the rest" src="images/story-flow.png" /></p>
+<h3 id="8a-start">8a. Start</h3>
+<blockquote>
+<p>/story-start 5020</p>
+</blockquote>
+<p>In the agent, with the workspace open. The agent:</p>
+<ol>
+<li><strong>Reads the work item</strong> (from Azure DevOps if connected, or what you paste) and works out the kind of
+   work from the naming convention:
+   <code>node .ai-kit/context-tools.cjs conventions name --type feature --id 5020 --summary "Cancel an order only with permission"
+   branch:    feature/5020-cancel-order-only-permission
+   title:     feat: 5020 Cancel an order only with permission
+   link:      AB#5020  (put it in the pull request description)</code></li>
+<li><strong>Finds the code</strong> it touches in every repo: <code>OrderService</code>, <code>OrderController</code>, <code>OrderDetailsComponent</code>.</li>
+<li><strong>Collects only the relevant knowledge:</strong>
+   - <code>pages-for</code> on those files: the known trap about <code>remove</code>, the <code>orders.orders</code> table page, the
+     cancellation flow;
+   - the CIAM pack, because <code>catalog.json</code> says orders-service calls ciam-service: its README, its API
+     contract, and <code>our-usage.md</code>.</li>
+<li><strong>Sizes and orders it:</strong> a normal story in two repos. orders-service goes first (it provides the API),
+   orders-ui second.</li>
+<li><strong>Lists open questions</strong> for the product owner. Here: "the code has no cancel flow yet; should this
+   story build it?"</li>
+<li><strong>Writes the plan</strong> (OpenSpec, or <code>docs/stories/5020/plan.md</code>), proposes the branch, and asks before
+   creating it. It never pushes.</li>
+</ol>
+<p><strong>An excerpt of the plan the agent wrote</strong> in our test (real, with the CIAM pack):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">orders-service (producer, first):
+- New endpoint `POST /api/orders/{id}/cancel`. Declares permission `orders:cancel`.
+  - 403 `{ &quot;code&quot;: &quot;CIAM-403&quot;, ... }` when ciam-service denies, fails or times out.
+- New `CiamClient`: `POST {ciam.base-url}/api/v1/ciam/permissions/check` with
+  `{ subjectId, permission: &quot;orders:cancel&quot;, resourceId }`, service token (never the user's token),
+  800 ms timeout, deny on 5xx / connection error / timeout.
+
+Acceptance checks
+- AC2b (fail closed, pack rule): same result as a denial when ciam-service returns 5xx, refuses the
+  connection, or does not answer within 800 ms.
+</code></pre></div>
+<p>Every CIAM detail there (the permission name, the endpoint and fields, failing closed, 800 ms, <code>CIAM-403</code>)
+came from the pack. Without it, the same agent marked all of them "unknown" and guessed the permission
+name wrong.</p>
+<h3 id="8b-review-and-approve">8b. Review and approve</h3>
+<p>The fresh-eyes reviewer (a helper agent that hasn't seen the planning chat) checks the plan against the
+code and the rules. <strong>You approve the plan before any code is written.</strong> This is the most important step
+of the whole kit.</p>
+<h3 id="8c-build">8c. Build</h3>
+<p>Tests first: one per acceptance check (allowed, denied, CIAM down), then the code, in the order from the
+plan. With OpenSpec: <code>/opsx-apply</code>.</p>
+<h3 id="8d-finish">8d. Finish</h3>
+<blockquote>
+<p>/story-finish</p>
+</blockquote>
+<p>The agent:
+- runs the tests and checks every scenario has one;
+- runs the context check against the main branch;
+- updates the pages this change made untrue, for example adding <code>CiamClient</code> to <code>our-usage.md</code>;
+- writes the pull request title (<code>feat: 5020 ...</code>) and description with the <code>AB#5020</code> link.</p>
+<p><strong>You commit, push and open the pull request.</strong> The agent never does.</p>
+<h2 id="9-what-the-checks-say-during-the-story">9. What the checks say during the story</h2>
+<p>The commit check runs on every commit (from the home repo), and the pull request check if you added it.
+Real warnings from the pilot:</p>
+<p><strong>Someone drops a column another service relies on:</strong></p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>WARN  product-context:context/data/across-services.md:3  names `orders.status`, which this change removes
+      from the code (a product page: update it in the home repo, and tell the teams that rely on it)
+WARN  product-context:context/flows/order-cancellation.md:11  names `orders.status`, which this change removes ...
+WARN  2 table page(s) out of date with docs/context/data/orders/schema.sql or the code ... Run: ... schema-import ...
+</code></pre></div>
+<p><strong>billing-service adds a migration on a schema orders-service owns:</strong></p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>WARN  src/main/resources/db/migration/V2__flag.sql  changes orders.orders, but catalog.json says schema
+      &quot;orders&quot; belongs to orders-service: agree it with that team
+</code></pre></div>
+<p><strong>A branch that doesn't follow the naming convention:</strong></p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>WARN  Naming: branch &quot;quick-fix&quot; does not follow the naming convention (feature/{id}-{slug}, hotfix/{id}-{slug}, ...)
+</code></pre></div>
+<p><strong>Only one thing blocks a commit:</strong> a line anchored to a file that no longer exists. Everything else warns.
+You fix the page in the same pull request, or decide it's still true.</p>
+<h2 id="10-keeping-it-current">10. Keeping it current</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th>When</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Each pull request</td>
+<td>Act on the warnings; <code>/story-finish</code> handles most of them</td>
+</tr>
+<tr>
+<td>The agent got something wrong</td>
+<td><code>/context-learn &lt;what happened&gt;</code> adds the line that would have prevented it</td>
+</tr>
+<tr>
+<td>A migration changed a schema</td>
+<td>Export that schema again and run <code>schema-import</code> (the commit check reminds you)</td>
+</tr>
+<tr>
+<td>The CIAM team changes their API</td>
+<td>Update the pack (from their published copy: <code>context-tools external ciam-service --sync</code>), then fix what <code>names</code> reports</td>
+</tr>
+<tr>
+<td>Monthly</td>
+<td><code>context-tools usage</code>: which pages agents opened, and which nobody did. Delete pages nobody needs</td>
+</tr>
+<tr>
+<td>A new repo joins</td>
+<td>Run setup again; it adds only what's missing. Then <code>/context-create</code> there, and <code>/product-context update</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-what-to-measure">11. What to measure</h2>
+<p>Over six to ten pilot stories, compared with similar recent stories done without the kit (template:
+<code>templates/story-log.md</code>):</p>
+<ul>
+<li>files the agent searched before its first edit, and premium requests used;</li>
+<li>review comments and rework rounds;</li>
+<li>mistakes the agent repeated from an earlier story. Tag each mistake <em>knowledge</em> (context could have
+  prevented it) or <em>skill</em> (it could not);</li>
+<li>warnings from the checks, real or noise. Count these: they decide whether the checks stay as warnings,
+  get stricter, or get trimmed;</li>
+<li><code>usage</code> at the end: which pages were actually read.</li>
+</ul>
+<h2 id="12-where-does-it-go-quick-answers">12. Where does it go? Quick answers</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th>Thing</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Build commands, rules, traps of one repo</td>
+<td>That repo: <code>AGENTS.md</code>, rule files, <code>docs/context/</code></td>
+</tr>
+<tr>
+<td>A schema one service migrates</td>
+<td>That service: <code>docs/context/data/&lt;schema&gt;/</code></td>
+</tr>
+<tr>
+<td>A second schema of the same service</td>
+<td>Same service, its own folder: <code>docs/context/data/&lt;schema2&gt;/</code></td>
+</tr>
+<tr>
+<td>A schema several services migrate</td>
+<td>Home repo: <code>context/data/&lt;schema&gt;/</code></td>
+</tr>
+<tr>
+<td>A table another service only reads</td>
+<td>Nowhere new: the reader's <code>AGENTS.md</code> points to the owner's pages; <code>across-services.md</code> records it</td>
+</tr>
+<tr>
+<td>A flow across repos, data crossing services</td>
+<td>Home repo: <code>context/flows/</code>, <code>context/data/across-services.md</code></td>
+</tr>
+<tr>
+<td>Another team's service (CIAM)</td>
+<td>Home repo: <code>context/external/&lt;service&gt;/</code> (organisation context repo once many products use it)</td>
+</tr>
+<tr>
+<td>How our code calls that service</td>
+<td>Next to its pack: <code>our-usage.md</code></td>
+</tr>
+<tr>
+<td>Branch and pull request naming</td>
+<td><code>.ai-kit/conventions.json</code> in the home repo (or synced from the organisation)</td>
+</tr>
+</tbody>
+</table></div>
+    <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('button.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var pre = btn.parentElement.querySelector('pre');
+      var reset = function (t) { btn.textContent = t; setTimeout(function () { btn.textContent = 'Copy'; }, 1400); };
+      var select = function () {
+        var r = document.createRange(); r.selectNodeContents(pre);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); reset('Selected');
+      };
+      try { navigator.clipboard.writeText(pre.innerText).then(function () { reset('Copied'); }, select); } catch (e) { select(); }
+    });
+  });
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+  var heads = links.map(function (a) { return document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))); });
+  function mark() {
+    var y = window.scrollY + 120, idx = 0;
+    heads.forEach(function (h, i) { if (h && h.offsetTop <= y) idx = i; });
+    links.forEach(function (a, i) { a.classList.toggle('on', i === idx); });
+  }
+  window.addEventListener('scroll', mark, { passive: true }); mark();
+})();
+</script>
+
+</body>
+</html>

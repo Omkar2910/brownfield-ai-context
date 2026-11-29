@@ -23,6 +23,7 @@ keeps the parts that matter in plain files any agent can read:
 | See how the kit is built: components, layers, when each part runs, where it came from | **[ARCHITECTURE.md](ARCHITECTURE.md)** (web page: [docs/architecture.html](docs/architecture.html)) |
 | Roll it out across the organisation: org rules, product hubs, repos, measuring readiness | **[ORG-LEVEL.md](ORG-LEVEL.md)** (web page: [docs/org-level.html](docs/org-level.html)) |
 | Set it up across many repos: micro-frontends, backend services, shared libraries | **[MULTI-REPO.md](MULTI-REPO.md)** (web page: [docs/multi-repo.html](docs/multi-repo.html)) |
+| Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
 | Work with services you do not own (another team's, a vendor's): context packs | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
 | Build an in-depth reference per repo and score context readiness | `/context-create deep`, `/context-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
 | Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
@@ -52,6 +53,7 @@ CONTEXT-GUIDE.md    creating, using and maintaining context (any task, OpenSpec 
 TOOLBOX.md          every tool by tier, Graphify in depth, workflow per task type, module rewrites
 MULTI-REPO.md       many micro-frontends + services: product context hub, workspaces, cross-repo stories
 ORG-LEVEL.md        organisation layer: org rules synced into every repo, rollout, measuring
+PILOT-WALKTHROUGH.md a pilot from an empty folder to a merged story, with real output
 EXTERNAL-CONTEXT.md services you do not own: context packs, creating, publishing, updating
 ARCHITECTURE.md     how the kit is built and why, with sources
 ROADMAP.md          maturity levels: what the kit does at each, what comes next

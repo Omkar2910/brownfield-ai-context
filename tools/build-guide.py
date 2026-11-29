@@ -19,6 +19,7 @@ import markdown
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = [
     ("GUIDE.md", "index.html", "Brownfield Story Guide", "Setup and story workflow"),
+    ("PILOT-WALKTHROUGH.md", "pilot.html", "Pilot Walkthrough", "Pilot walkthrough"),
     ("CONTEXT-GUIDE.md", "context.html", "AI Context Guide", "Creating, using and maintaining context"),
     ("TOOLBOX.md", "toolbox.html", "Workflow Toolbox", "Workflow and toolbox"),
     ("MULTI-REPO.md", "multi-repo.html", "Many-Repo Setup", "Many repos"),
@@ -29,7 +30,7 @@ PAGES = [
     ("kit/GUIDE.md", "kit-guide.html", "Kit User Guide", "Kit user guide"),
 ]
 TEMPLATE = (ROOT / "tools" / "guide-template.html").read_text(encoding="utf-8")
-LINKS = {"GUIDE.md": "index.html", "CONTEXT-GUIDE.md": "context.html", "TOOLBOX.md": "toolbox.html", "MULTI-REPO.md": "multi-repo.html",
+LINKS = {"GUIDE.md": "index.html", "PILOT-WALKTHROUGH.md": "pilot.html", "CONTEXT-GUIDE.md": "context.html", "TOOLBOX.md": "toolbox.html", "MULTI-REPO.md": "multi-repo.html",
          "ORG-LEVEL.md": "org-level.html", "EXTERNAL-CONTEXT.md": "external.html", "ARCHITECTURE.md": "architecture.html", "ROADMAP.md": "roadmap.html", "kit/GUIDE.md": "kit-guide.html"}
 
 

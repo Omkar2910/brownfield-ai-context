@@ -320,7 +320,10 @@ function pageNames(text) {
     if (line.includes('<!-- generated:start')) gen = true;
     if (line.includes('<!-- generated:end')) { gen = false; return; }
     if (fence || gen) return;
-    for (const m of line.replace(/\[anchor:[^\]]*\]/g, '').matchAll(/`([^`\n]+)`/g)) {
+    const plain = line.replace(/\[anchor:[^\]]*\]/g, '');
+    for (const m of plain.matchAll(/`([^`\n]+)`/g)) {
+      // "billing listens for `OrderVoided`, not `OrderCancelled`": the second name is what NOT to use.
+      if (/(?:,\s*not|\bnot\s+(?:to\s+use\s+|use\s+)?|\binstead\s+of|\brather\s+than)\s*$/i.test(plain.slice(0, m.index))) continue;
       const name = m[1].trim().replace(/\(\)$/, ''), kind = nameKind(name);
       if (kind && !ignore.has(name)) out.push({ name, kind, line: i + 1, text: line.trim().slice(0, 140) });
     }
@@ -1833,7 +1836,7 @@ function codeMap(repo, files, schema, skipFile) {
   const entityTable = new Map(), orphanEntities = [];
   for (const e of scan.entities) {
     const t = e.table ? find(e.table, e.schema) : (find(snakeCase(e.name)) || find(e.name));
-    if (t) entityTable.set(e.cls, t); else orphanEntities.push({ file: e.file, cls: e.cls, table: e.table || snakeCase(e.name) });
+    if (t) entityTable.set(e.cls, t); else orphanEntities.push({ file: e.file, cls: e.cls, table: e.table || snakeCase(e.name), schema: e.schema || null });
   }
   for (const e of scan.entities) {
     const t = entityTable.get(e.cls); if (!t) continue;
@@ -2006,7 +2009,22 @@ function planSchemaImport(repo, file, { outDir = 'docs/context/data', code = tru
   // Index of tables, regenerated between markers (OKF index style: no frontmatter, bulleted links).
   const idxRel = `${outDir}/index.md`;
   const idxAbs = path.join(repo, ...idxRel.split('/'));
-  const orphans = cm ? cm.orphanEntities : [];
+  // An entity whose table is described elsewhere is not a mismatch: another schema export in this repo, or a
+  // schema the catalogue gives to another repo (this repo only reads it) or to the home repo (shared).
+  const elsewhere = (() => {
+    const own = new Set(schema.tables.map(t => t.name.toLowerCase()));
+    const other = new Set();
+    for (const src of schemaSources(repo, (files || listFiles(repo)).filter(isContextFile))) {
+      if (src.file === file) continue;
+      const st = exportTables(repo, src.file); if (st) st.names.forEach(n => { if (!own.has(n)) other.add(n); });
+    }
+    const home = workspaceHome(repo), cat = home && readJson(path.join(home, 'catalog.json'));
+    const me = home ? ((members(home).find(m => path.resolve(m.dir) === path.resolve(repo)) || {}).name || path.basename(repo)) : null;
+    const notMine = new Set(((cat && cat.schemas) || []).filter(x => x.owner !== me).map(x => x.schema.toLowerCase()));
+    return o => { const t = o.table.toLowerCase(), sch = (o.schema || (t.includes('.') ? t.split('.')[0] : '')).toLowerCase();
+      return other.has(t) || (sch && other.has(`${sch}.${bareName(t)}`)) || (sch && notMine.has(sch)); };
+  })();
+  const orphans = cm ? cm.orphanEntities.filter(o => !elsewhere(o)) : [];
   const list = [GEN_START, sourceLine, '',
     ...schema.tables.map(t => {
       const refs = relations.filter(r => r.table === t.name).map(r => r.parent_table), by = relations.filter(r => r.parent_table === t.name).map(r => r.table);
@@ -2073,7 +2091,7 @@ function exportTables(repo, file) {
   return { names, schemas };
 }
 function migrationOwners(repo, srcs) {
-  if (srcs.length < 2) return () => true;
+  if (!srcs.length) return () => true;
   const sets = new Map(srcs.map(s => [s.file, exportTables(repo, s.file)]));
   const cache = new Map();
   return (mig, srcFile) => {
@@ -2082,7 +2100,9 @@ function migrationOwners(repo, srcs) {
       const refs = [...t.matchAll(SQL_REF_RE)].map(x => unquoteId(x[1]).toLowerCase()).concat([...t.matchAll(TABLE_ATTR_RE)].map(x => unquoteId(x[1]).toLowerCase()));
       const owners = new Set();
       for (const [f, st] of sets) if (st && refs.some(r => st.names.has(r) || (r.includes('.') && st.schemas.has(r.split('.')[0])))) owners.add(f);
-      cache.set(mig, owners.size ? owners : null);
+      // Only schema-qualified tables of schemas none of our exports hold (another repo's, or a shared one): no export of ours.
+      const foreign = refs.length && refs.every(r => r.includes('.') && ![...sets.values()].some(st => st && (st.names.has(r) || st.schemas.has(r.split('.')[0]))));
+      cache.set(mig, owners.size ? owners : foreign ? new Set() : null);
     }
     const o = cache.get(mig);
     return !o || o.has(srcFile);
