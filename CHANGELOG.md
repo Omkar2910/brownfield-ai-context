@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.7.0 (November 2026)
+
+The agent guides each step; flows are contracts between repos.
+
+**Added**
+- **`context-tools next`**: works out from the files where the setup stands (kit, catalogue, context per repo,
+  schema owners and exports, product flows, external packs, reviews) and names the next step with the words to
+  say to the agent. The chat-start note shows it until the setup is done; the setup skill answers "what's next?".
+- **`schemas` prints the export command for each schema** (`pg_dump`, or `mysqldump`), writing to its owner's
+  folder, with the database name from the service's configuration (left as `<database>` when the services that
+  change a schema disagree). The agent never connects to a database; the person runs the command.
+- **Endpoint paths in the names check**: `POST /api/orders/{id}/cancel` on a page is looked up in OpenAPI files
+  and controller mappings (class prefix plus method); a change that removes or renames the path warns.
+- **Product flows as contracts**: `/product-context` writes the hand-offs between repos (about ten steps plus
+  "Across the boundaries"), each step linking to the repo's area page; internals go into draft area pages in
+  that repo. A flow page over 60 lines warns (`CONTEXT_FLOW_MAX_LINES`).
+
+- **`/context-deep`**: a dedicated command for the in-depth pages (architecture, domain, data, API,
+  dependencies, security, testing, operations; screens for a UI; area pages for features). It opens with a
+  menu of the pages this repo can have and their state (`context-tools pages`), and asks which to build:
+  recommended for the next stories, all of them, the ones you pick, or none for now. Replaces
+  `/context-create deep`; `/context-create` writes only what every chat reads. Setup asks the same question once.
+- `next` also recommends the in-depth pages the first stories need: the API page of a service other repos call,
+  and the area page each product flow links to.
+
+**Changed**
+- Setup asks about databases and services you call but do not own, fills in the catalogue from the code for you
+  to confirm, and follows `next` after the install.
+- `/story-start` says when no page covers an area the story changes; `/story-finish` writes a new area page
+  naming its code, as a draft for the owner to review in the same PR.
+- `/context-create deep data`: one export per schema in `docs/context/data/<schema>/`, the export command from
+  `schemas` when one is missing.
+- [PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md) rewritten agent-first: for each step, what you say, what you
+  give, what the agent does, what you review; what is written once and what each story adds; the three pages of
+  one feature (UI, service, product flow).
+
 ## 2.6.0 (November 2026)
 
 Services you do not own: context packs.

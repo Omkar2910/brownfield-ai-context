@@ -17,7 +17,7 @@ just less well.
 | 1. Install | Skills, steward agent, hooks, checks added to the repo | Kit installer `kit/install.mjs --graphify` | Core |
 | 2. Map the code | Builds a local map of classes, calls and imports | **Graphify** (code-only, no API key) | Recommended |
 | 3. Create context | Lean `AGENTS.md`, scoped rules, `docs/context/`, guided by the code map | `/context-create` skill | Core |
-| 3b. In-depth reference and score | One reviewed page per dimension (architecture, domain, data, API, dependencies, security, testing, operations, decisions); readiness score 0–100 | `/context-create deep`, `/context-assess`, `context-tools readiness` | When the team or management needs it |
+| 3b. In-depth reference and score | One reviewed page per dimension (architecture, domain, data, API, dependencies, security, testing, operations, decisions); readiness score 0–100 | `/context-deep`, `/context-assess`, `context-tools readiness` | When the team or management needs it |
 | 4. Add the plan layer | `/opsx-*` commands for agreeing on stories | **OpenSpec** | Recommended for stories |
 | **Every story** | | | |
 | 5. Read the story | Work item text and acceptance criteria | Azure DevOps MCP server *(optional)*, or paste it | Optional |

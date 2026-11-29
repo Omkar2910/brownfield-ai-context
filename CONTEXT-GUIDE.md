@@ -237,7 +237,7 @@ greenfield project's constitution. That is compatible with the research above, a
 3. **It is kept current by the same machinery as everything else**: the code each claim names, the checks,
    and each story's plan review listing the pages it makes out of date.
 
-**The pages** (`/context-create deep` creates them in `docs/context/`, one per dimension):
+**The pages** (`/context-deep` creates them in `docs/context/`, one per dimension):
 
 | Page | Dimension | Generated from code, or written |
 | --- | --- | --- |
@@ -300,9 +300,10 @@ references no entity maps. The kit combines them:
    query constants or native SQL, which show joins the entities do not.
 2. **From a schema file (when you can get one):** a person exports the schema once, with a read-only user,
    from a development or QA database: a DDL dump (`pg_dump --schema-only`, or a DB viewer's "Generate
-   DDL") saved as `docs/context/data/schema.sql`, or a tbls `schema.json`. Then
-   `node .ai-kit/context-tools.cjs schema-import docs/context/data/schema.sql`. It writes one page per
-   table in `docs/context/data/tables/` (columns, defaults, keys, references, "looks like a reference but
+   DDL"), one file per schema, saved as `docs/context/data/<schema>/schema.sql` in the repo that runs that
+   schema's migrations (`context-tools schemas` prints the command and the place), or a tbls `schema.json`. Then
+   `/context-deep data`, which runs `schema-import ... --out docs/context/data/<schema>`. It writes one page per
+   table in `docs/context/data/<schema>/tables/` (columns, defaults, keys, references, "looks like a reference but
    has no foreign key", allowed enum values, indexes, triggers, comments) and an index. It also reads the
    code: the entity, repository, SQL and migrations for each table, references and enum values the
    database does not declare, enums stored as numbers, and places where the code and the schema
@@ -373,7 +374,7 @@ score with a bloated `AGENTS.md` is a warning sign) and next to the story log's 
 | --- | --- |
 | Create context | `/context-create` skill, templates, prune checklist |
 | Gather task context | `/story-start` skill (OpenSpec optional) |
-| Create the in-depth pages | `/context-create deep`, page templates, `schema-import` for tables |
+| Create the in-depth pages | `/context-deep`, page templates, `schema-import` for tables |
 | Fix context after changes, or after a kit upgrade | `/context-update` skill, `context-tools.cjs migrate` |
 | Score it | `/context-assess` skill, `context-tools.cjs readiness` |
 | Know which context covers a file | `context-tools.cjs pages-for <file>`, the after-edit hook, the MCP server |

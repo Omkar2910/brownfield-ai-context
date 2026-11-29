@@ -7,7 +7,7 @@ description: Create, refresh or update (after repos were added) the product-leve
 
 Goal: the knowledge no single repo owns, written once, reviewed by the tech leads, kept current by
 checks against the cloned repos. Per-repo detail (its data, API, screens, security) stays in each
-repo's `docs/context/` (made with `/context-create deep` there); this hub links to it.
+repo's `docs/context/` (made with `/context-deep` there); this hub links to it.
 
 ## Before you start
 - `catalog.json` lists every repo with type, owner and calls/uses/loads; `node scripts/hub.mjs map`
@@ -23,13 +23,22 @@ repo's `docs/context/` (made with `/context-create deep` there); this hub links 
    share data (template `references/data-across-services.md`). Templates: `references/`.
    **Data first, if there is a database.** Run `node .ai-kit/context-tools.cjs schemas`: from the migrations
    (who changes) and the entities and SQL (who reads), it proposes, per schema, where its export and table
-   pages belong. Owned by one repo: that repo (its `/context-create deep data`). A migrations repo: that
+   pages belong. Owned by one repo: that repo (its `/context-deep data`). A migrations repo: that
    repo. Changed by several repos with no owner: once here, in `context/data/<schema>/`
    (`node .ai-kit/context-tools.cjs schema-import context/data/<schema>/schema.sql --out context/data/<schema>`).
    Show the proposal, ask the user to confirm or correct each owner, then `schemas --write` and set
    `"confirmed": true` in `catalog.json` for the ones they confirmed. Never copy a table page here that a
    repo owns.
-2. **Write one page at a time, architecture first.** For each fact, find it in a repo and name the code in
+2. **Flows are contracts between repos, not feature documentation.** A flow page holds the hand-offs: which
+   repo calls which endpoint with which fields and gets which responses, which events go to whom with which
+   fields, and the rules across the boundaries (publish after commit, idempotent consumers, what happens when
+   one side fails, timeouts). About ten numbered steps plus "Across the boundaries"; the check warns over 60
+   lines. Each step links to the area page of the repo that does it (`<repo>/docs/context/<area>.md`).
+   What happens **inside** one repo (validation, the service's own steps, the screen's states) goes in that
+   repo's area page instead: if it has none, write a short draft there (`/context-deep area <area>`
+   template) for that repo's owner to review, and link it. Write flows only for the features stories touch
+   first; more come as stories need them.
+3. **Write one page at a time, architecture first.** For each fact, find it in a repo and name the code in
    backticks: the event (`OrderVoided`), the endpoint, the class (`InventoryClient.release`), the table and
    column (`orders.status`). Every service's check then warns when its change removes a name a product page
    relies on. Add `[anchor: <repo-name>:<path or glob>]` (the repo name exactly as in `catalog.json`) only
@@ -37,12 +46,12 @@ repo's `docs/context/` (made with `/context-create deep` there); this hub links 
    `graphify query/path --graph <repo>/graphify-out/graph.json` inside each repo to trace a flow, and
    match UI HTTP calls to service endpoints to confirm each hop. Field mappings come from the code
    (form controls, DTOs, entities, columns), never from memory.
-3. **Same rules as repo pages:** frontmatter kept, `status: draft` until reviewed, the "why" only from
+4. **Same rules as repo pages:** frontmatter kept, `status: draft` until reviewed, the "why" only from
    evidence or the user, everything unproven under `## Unverified`, 60–250 lines a page, link to repo
    pages instead of copying them.
-4. **Check:** `node scripts/hub.mjs check` (every repo:path anchor resolves in the cloned repos, and every
+5. **Check:** `node scripts/hub.mjs check` (every repo:path anchor resolves in the cloned repos, and every
    name the pages mention exists in some repo), then `node scripts/hub.mjs readiness`.
-5. **Hand over the review:** each page's owner (the catalog owner of the repos it covers, or the tech
+6. **Hand over the review:** each page's owner (the catalog owner of the repos it covers, or the tech
    lead) reviews it, then sets `status: stable` and adds a line under `verified:` (`- { by: "human:<name>", at: "<date>" }`). Changes reach the
    hub through pull requests reviewed by the tech leads.
 

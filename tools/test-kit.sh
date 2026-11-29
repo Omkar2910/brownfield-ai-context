@@ -384,4 +384,41 @@ out=$(cd "$N/product-context" && node "$NT" check --staged --repo .); has "$out"
 (cd "$N/product-context" && node scripts/hub.mjs map >/dev/null); grep -q "External services (not ours)" "$N/product-context/context/system-map.md" && ok "system map lists external services" || bad "system map lists external services"
 out=$(cd "$N/product-context" && node scripts/hub.mjs status); has "$out" "external: pack 2.0.0" "hub status shows the pack version"
 
+echo "18. next, export commands, endpoints, product flow size"
+out=$(node "$NT" next --repo "$N/product-context"); has "$out" "Next:" "next: names one next step"
+has "$out" "confirm the schema owners" "next: asks to confirm schema owners proposed from the migrations"
+out=$(node "$NT" schemas --repo "$N/product-context"); has "$out" "pg_dump --schema-only --no-owner --no-privileges -n audit" "schemas: prints the export command per schema"
+has "$out" "✓ billing: exported (../billing/docs/context/data/billing/schema.sql)" "schemas: each export goes to its owner's folder"
+mkdir -p "$N/orders/src/main/java/com/ex/web" "$N/orders/docs/context"
+printf 'package com.ex.web;\n@RestController\n@RequestMapping("/api/orders")\npublic class OrderController {\n  @PostMapping("/{id}/cancel") public void cancel() {}\n  @GetMapping public void list() {}\n}\n' > "$N/orders/src/main/java/com/ex/web/OrderController.java"
+printf '# Cancelling\n- The UI calls `POST /api/orders/{orderId}/cancel`; lists come from `GET /api/orders`.\n' > "$N/orders/docs/context/cancelling.md"
+git -C "$N/orders" add -A; git -C "$N/orders" commit -qm "controller" --no-verify
+out=$(node "$NT" names --repo "$N/orders"); echo "$out" | grep -q "api/orders" && bad "endpoints: paths found in controller mappings (class prefix + method)" || ok "endpoints: paths found in controller mappings (class prefix + method)"
+sed -i 's#"/{id}/cancel"#"/{id}/void"#' "$N/orders/src/main/java/com/ex/web/OrderController.java"; git -C "$N/orders" add -A
+out=$(cd "$N/orders" && node "$NT" check --staged --repo .); has "$out" "names \`POST /api/orders/{orderId}/cancel\`, which this change removes" "endpoints: a changed path warns about the page that names it"
+git -C "$N/orders" reset -q --hard
+python3 -c "print('# Long flow'); [print(f'{i}. step {i}') for i in range(70)]" > "$N/product-context/context/flows/long.md"
+out=$(cd "$N/product-context" && node "$NT" check --repo .); has "$out" "context/flows/long.md  is 71 lines" "a long product flow warns: hand-offs only"
+rm "$N/product-context/context/flows/long.md"
+
+echo "19. In-depth pages: the menu and next"
+out=$(node "$NT" pages --repo "$N/orders"); has "$out" "In-depth pages for orders (service)" "pages: knows the kind of repo"
+has "$out" "○ api" "pages: lists a missing page"; has "$out" "area cancelling" "pages: lists the repo's area pages"
+python3 - "$N/product-context/catalog.json" <<'EOF'
+import json, sys
+c = json.load(open(sys.argv[1]))
+for r in c['repos']:
+    r['description'] = r.get('description') or 'x'; r['owner'] = 'team'
+    if r['name'] == 'billing': r['calls'] = ['orders']
+for x in c.get('schemas', []): x['confirmed'] = True
+json.dump(c, open(sys.argv[1], 'w'), indent=2)
+EOF
+printf '# Placing\n1. billing reads it. → orders/docs/context/placing-orders.md\n' > "$N/product-context/context/flows/placing2.md"
+for r in orders billing; do [ -f "$N/$r/AGENTS.md" ] || printf '# %s\n' "$r" > "$N/$r/AGENTS.md"; done
+out=$(node "$NT" next --repo "$N/product-context"); has "$out" "/context-deep api  (in orders)" "next: the API page of a service other repos call"
+has "$out" "/context-deep area placing-orders  (in orders)" "next: the area page a product flow links to"
+rm "$N/product-context/context/flows/placing2.md"
+[ -f "$KIT/kit/files/.github/skills/context-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/files/.github/skills/context-deep/SKILL.md" && ok "/context-deep starts with the menu" || bad "/context-deep starts with the menu"
+grep -q "'context-deep'" "$KIT/kit/install.mjs" && ok "installer ships /context-deep" || bad "installer ships /context-deep"
+
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

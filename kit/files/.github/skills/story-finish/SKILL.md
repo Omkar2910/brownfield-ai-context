@@ -42,8 +42,10 @@ links the other PRs and says which must merge first.
    does `docs/context/` have no page for it? If yes, and the area will be changed again, offer to turn
    what was verified about the area (from `design.md` if there is one, the plan and the code you read)
    into `docs/context/<area>.md` using
-   `references/area-page.template.md`: under ~150 lines, every step anchored, rules only when the code or
-   a test shows them, everything else under "Unverified". Add one line for it to AGENTS.md "Where to
+   `references/area-page.template.md`: under ~150 lines, every step naming the code it describes in
+   backticks (class and method, endpoint, event, table and column), rules only when the code or a test
+   shows them, everything else under "Unverified". The page is a draft for the area's owner to review in
+   this PR. Add one line for it to AGENTS.md "Where to
    look". If the area already has a page, update only the lines this story changed. If neither applies,
    skip this step and say so.
 7. **PR title and description.** If `.ai-kit/conventions.json` exists (here or in the home repo), get the

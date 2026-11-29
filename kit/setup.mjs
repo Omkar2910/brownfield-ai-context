@@ -239,8 +239,8 @@ function plan(s, c) {
   const changed = [...new Set(steps.map(x => x.repo))];
   const rank = n => { const t = (s.repos.find(r => r.name === n) || {}).type || ''; return t.startsWith('service') ? 0 : t.startsWith('ui') ? 2 : 1; };
   const ctx = c.context.filter(n => c.repos.includes(n) && !skipped.some(k => k.repo === n)).sort((a, b) => rank(a) - rank(b));
-  if (ctx.length) after.push(`Write context, one repo per chat: /context-create in ${ctx.join(', ')} (services first). Then /context-create deep, one page at a time.`);
-  for (const r of s.repos.filter(x => c.repos.includes(x.name) && x.schemaFile && !x.schemaSource)) after.push(`${r.name} has ${r.schemaFile}: /context-create deep data turns it into table pages.`);
+  if (ctx.length) after.push(`Write context, one repo per chat: /context-create in ${ctx.join(', ')} (services first). Then /context-deep, one page at a time.`);
+  for (const r of s.repos.filter(x => c.repos.includes(x.name) && x.schemaFile && !x.schemaSource)) after.push(`${r.name} has ${r.schemaFile}: /context-deep data turns it into table pages.`);
   if (c.setup === 'workspace' && c.productContext) after.push(`Product pages: /product-context in ${c.home}${homeRepo && homeRepo.pages ? ' update (only the pages new repos affect)' : ''}.`);
   if (c.setup === 'workspace' && !c.productContext) after.push(`Product pages skipped. Run /product-context in ${c.home} whenever you want them.`);
   if (c.ci === 'existing') {

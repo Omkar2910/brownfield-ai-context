@@ -218,19 +218,19 @@ def pilot_layout():
 
 
 def pilot_flow():
-    steps = [('0', 'Prepare', 'kit next to the repos · Node 18+ · read-only dev/QA database user'),
-             ('1', 'Install', '"set up the AI context kit": plan, yes · home repo created, repos linked'),
-             ('2', 'Repo context', '/context-create in each repo, services first · review · commit'),
-             ('3', 'Data', 'schemas → confirm owners → export each schema → schema-import → write meanings'),
-             ('4', 'Product context', '/product-context: flows across repos, data across services'),
-             ('5', 'External service', 'put the CIAM file in context/external/ciam-service/ · catalog entry'),
-             ('6', 'Check and commit', 'hub.mjs check · status · names · commit on a branch in each repo'),
-             ('7', 'Story', '/story-start → plan, review, approve → tests first → code → /story-finish'),
-             ('8', 'Pull request', 'branch and title from the convention · checks warn on what changed'),
-             ('9', 'Keep it current', 'warnings in each PR · /context-learn after a mistake · usage monthly')]
+    steps = [('0', 'Prepare', 'kit next to the repos · Node 18+ · read-only dev/QA database user · CIAM file'),
+             ('1', 'Install', 'say "set up the AI context kit" · answer once · yes · home repo created'),
+             ('2', 'Catalogue', 'say "fill in the catalogue from the code" · confirm what each repo is and calls'),
+             ('3', 'Repo context', '/context-create in each repo, services first · then /context-deep: pick the in-depth pages'),
+             ('4', 'Data', 'confirm schema owners · run the export commands it gives you · /context-deep data'),
+             ('5', 'Product context', '/product-context: hand-offs between repos; internals go to repo pages'),
+             ('6', 'External service', '/context-external create ciam-service + the file you have'),
+             ('7', 'Review and commit', 'owners review the drafts · commit on a branch in each repo'),
+             ('8', 'Story', '/story-start → plan, review, approve → tests first → code → /story-finish'),
+             ('9', 'Each story after', 'pages updated in the same PR · new area pages when a story needed one')]
     b, y = [], 60
     for i, (n, name, what) in enumerate(steps):
-        main = n in ('1', '7')
+        main = n in ('1', '8')
         b.append(box(24, y, 712, 40, main=main))
         b.append(f"<circle cx='48' cy='{y + 20}' r='11' fill='{ACCENT}'/>")
         b.append(text(48, y + 24.5, n, 12, 600, '#fff', 'middle'))
@@ -238,7 +238,7 @@ def pilot_flow():
         b.append(text(220, y + 25, what, 11.5))
         if i < len(steps) - 1: b.append(line(f'M48 {y + 40}V{y + 50}'))
         y += 50
-    b.append(text(24, y + 12, 'Steps 0-6 happen once (estimate: about a day for three repos, mostly review). Steps 7-9 repeat for every story.', 11.5, fill=QUIET))
+    b.append(text(24, y + 12, 'Steps 0-7 happen once (estimate: about a day for three repos, mostly review). At any point: "what\'s next?" or context-tools next.', 11.5, fill=QUIET))
     svg('pilot-flow', 760, y + 32, 'From an empty folder to a merged story', ''.join(b))
 
 

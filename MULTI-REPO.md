@@ -22,7 +22,14 @@ with the home repo.
 
 **The rule for what goes where:** if one team can change it in one pull request, it lives in that repo. If
 changing it needs two repos to agree, it lives in the home repo. Product pages link down to repo pages and
-never copy them.
+never copy them. A product flow is the **contract** between repos for a feature (the endpoint and its fields
+and responses, the events and their fields, who listens, the rules across the boundaries), about ten steps;
+how each repo implements its side is in that repo's area page, linked from the step. The check warns when a
+flow page passes 60 lines.
+
+**Where you are, and what next:** `node .ai-kit/context-tools.cjs next` in the home repo (or ask the agent
+"what's next?") works out from the files which step of the setup is next (catalogue, context per repo,
+schema owners and exports, product pages, external services, reviews) and the words to say for it.
 
 | In each repo (`docs/context/`) | In the home repo (`context/`) |
 | --- | --- |
@@ -98,7 +105,7 @@ node ai-context-kit/kit/install.mjs reports-mfe    --workspace product-context
 ```
 
 ### Then, in this order
-1. **Context for each repo, services first:** `/context-create` in each repo (and `/context-create deep data`
+1. **Context for each repo, services first:** `/context-create` in each repo (and `/context-deep data`
    where a repo owns tables). Each team reviews its own.
 2. **The product picture, last:** `/product-context` in the home repo. It fills `catalog.json` (who calls
    whom), writes `context/architecture.md`, `context/glossary.md`, one `context/flows/<flow>.md` per important
@@ -152,7 +159,7 @@ must change in the same pull request as its migrations:
 `node .ai-kit/context-tools.cjs schemas` (in the home repo) proposes this from the code: migrations show who
 creates, alters or fills each table; entities and SQL show who reads. A person confirms or corrects it, and
 `schemas --write` records it in `catalog.json` (`"schemas"`, with `"confirmed": true` once confirmed).
-`/context-create deep data` and `/product-context` both start from it. The home repo keeps
+`/context-deep data` and `/product-context` both start from it. The home repo keeps
 `context/data/across-services.md` for what crosses services only: IDs that point into another service's data,
 and which columns another service reads. Nothing is copied up from the services.
 

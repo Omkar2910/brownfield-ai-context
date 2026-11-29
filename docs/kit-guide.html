@@ -107,7 +107,7 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
       <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="pilot.html">Pilot walkthrough →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a>
     </header>
     
-<p>Kit 2.6 · for developers and tech leads · plain language</p>
+<p>Kit 2.7 · for developers and tech leads · plain language</p>
 <p>This guide covers everything you need to use the kit: setting it up, the skills, and running a story from
 start to finish in GitHub Copilot, Claude Code or OpenAI Codex. It assumes you have the kit's folder on
 your machine (the folder that contains this guide and <code>install.mjs</code>). Below, <code>&lt;kit&gt;</code> means that folder.</p>
@@ -357,7 +357,7 @@ instead of <code>/opsx-propose</code>.</p>
 <td>A lean <code>AGENTS.md</code>, two to four rule files, an architecture page and a traps page, after five questions to you</td>
 </tr>
 <tr>
-<td><code>/context-create deep</code></td>
+<td><code>/context-deep</code></td>
 <td>After that, one page at a time</td>
 <td>In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions</td>
 </tr>
@@ -605,9 +605,9 @@ or not linked from where agents look (add a "Where to look" line in <code>AGENTS
 <h3 id="database-context-step-by-step">Database context, step by step</h3>
 <ol>
 <li><strong>Export the schema (a person, once).</strong> Structure only, with a read-only user, from a development or QA
-   database: <code>pg_dump --schema-only --no-owner --no-privileges …</code>, or your DB viewer's "Generate DDL".
-   Save it as <code>docs/context/data/schema.sql</code>.</li>
-<li><strong>In the agent chat:</strong> <code>/context-create deep data</code>. The agent runs the import: one page per table,
+   database, one file per schema: <code>node .ai-kit/context-tools.cjs schemas</code> prints the <code>pg_dump</code> command for
+   each schema and the folder it goes in (<code>docs/context/data/&lt;schema&gt;/schema.sql</code> in the repo that owns it).</li>
+<li><strong>In the agent chat:</strong> <code>/context-deep data</code>. The agent runs the import: one page per table,
    linked to its entity, repository, SQL and migrations. It shows you where the code and the schema
    disagree and asks only what the code cannot answer.</li>
 <li><strong>Answer the questions:</strong> what the main status values mean, where the <code>_id</code> columns without a foreign

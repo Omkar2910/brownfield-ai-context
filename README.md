@@ -25,7 +25,7 @@ keeps the parts that matter in plain files any agent can read:
 | Set it up across many repos: micro-frontends, backend services, shared libraries | **[MULTI-REPO.md](MULTI-REPO.md)** (web page: [docs/multi-repo.html](docs/multi-repo.html)) |
 | Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
 | Work with services you do not own (another team's, a vendor's): context packs | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
-| Build an in-depth reference per repo and score context readiness | `/context-create deep`, `/context-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
+| Build an in-depth reference per repo and score context readiness | `/context-deep`, `/context-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
 | Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
 | Track my first story and present the results | [templates/story-log.md](templates/story-log.md), [templates/presentation-outline.md](templates/presentation-outline.md) |
 | Try everything in a sandbox first | [demo-kit/](demo-kit/README.md) (made-up UI + backend services) |
@@ -68,7 +68,7 @@ internal/           working notes for the maintainer (briefing, strategy, valida
 
 ## Status
 
-Kit 2.6.0. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
+Kit 2.7.0. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
 Agent hooks are preview features in VS Code; the git hook, the pull request check and the skills work without
 them, and `context-tools.cjs doctor` shows whether they run. The MCP server is a preview.
 Last updated November 2026. MIT licence.

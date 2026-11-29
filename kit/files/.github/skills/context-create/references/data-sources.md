@@ -20,23 +20,25 @@ no entity maps).
   not, and the owner looks at the page again.
 - The commit check, CI and the agent hooks say when pages no longer match the schema file or the code,
   and when a migration is newer than the schema file. The fix is always to run the import again.
-- Commit the schema file next to the pages (`docs/context/data/schema.sql` or `schema.json`) only if your team allows the
+- Commit the schema file next to the pages (`docs/context/data/<schema>/schema.sql` or `schema.json`) only if your team allows the
   schema itself in the repo. It contains structure, never data. If it may not be committed, import from a
   local copy: the pages then say the source is outside the repo and count as untraceable.
 - Never point an agent at a production database. Use a read-only role on a development or QA copy.
 - Write table pages first for the tables the main flows use. Twenty good pages beat four hundred empty ones.
-- A table owned by another service gets its page in that service's repo, or in the product hub. Link to it.
+- One export per schema, kept by the repo that runs that schema's migrations; a schema several repos migrate is
+  kept once in the home repo. `node .ai-kit/context-tools.cjs schemas` works it out and prints the commands.
+  A table owned by another service gets no page here: link to its owner's page.
 
 ## Producing the schema file
 
 **A DDL dump (simplest, no extra tools).** Export the schema only, no data, with a read-only user from a
 development or QA database:
-- `pg_dump --schema-only --no-owner --no-privileges -h <host> -U <user> <db> > docs/context/data/schema.sql`
+- `pg_dump --schema-only --no-owner --no-privileges -n <schema> -h <host> -U <user> <db> > docs/context/data/<schema>/schema.sql`
 - or your DB viewer's export: DBeaver "Generate SQL → DDL" on the schema, pgAdmin "Backup… → Only schema",
   DataGrip "SQL Scripts → Generate DDL to clipboard".
 
-Then: `node .ai-kit/context-tools.cjs schema-import docs/context/data/schema.sql` (add `--no-code` to
-skip reading the code).
+Then: `node .ai-kit/context-tools.cjs schema-import docs/context/data/<schema>/schema.sql --out docs/context/data/<schema>`
+(add `--no-code` to skip reading the code).
 
 The importer reads PostgreSQL DDL (simple MySQL and SQL Server `CREATE TABLE` statements mostly work):
 tables, columns, defaults, keys, foreign keys, unique and check constraints, indexes, comments, views,
@@ -47,7 +49,7 @@ statements it did not understand.
 - macOS / Linux: `TBLS_DSN="postgres://<user>@<host>:5432/<db>?sslmode=require" tbls out -t json -o docs/context/data/schema.json`
 - PowerShell: `$env:TBLS_DSN="postgres://..."; tbls out -t json -o docs/context/data/schema.json`
 
-**Pages that already exist** (for example written by `/context-create deep`): a page named
+**Pages that already exist** (for example written by `/context-deep`): a page named
 `tables/<table>.md` or `tables/<schema>.<table>.md` keeps every word; the importer adds a "Generated from the
 schema" section to it. Its earlier review stops counting (the page changed), so the owner looks at it again.
 

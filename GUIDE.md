@@ -338,15 +338,17 @@ root folder. Keep the root `AGENTS.md` short (shared rules and the map of folder
 When your team or management wants a full reference of the service (architecture, business rules, data,
 API, dependencies, security, testing, operations, decisions) and a readiness score:
 
-1. **Type `/context-create deep <page>`, one page at a time, starting where agents get things wrong.** It
-   writes in `docs/context/`, every fact naming its code, unproven claims under "Unverified". Check each page as it
-   appears. Write a page when a story needed the knowledge or the agent made a mistake, not all of them up
+1. **Type `/context-deep`.** It shows the pages this repo can have (missing, draft or reviewed) and asks which
+   to build: recommended for the next stories, all of them, or the ones you pick. Then it builds them one at a
+   time in `docs/context/`, every fact naming its code, unproven claims under "Unverified". Check each page as
+   it appears. Write a page when a story needed the knowledge or the agent made a mistake, not all of them up
    front: a page nothing points to is never read (`node .ai-kit/context-tools.cjs usage` shows which pages
    agents actually open).
 2. **Data pages.** If you can get a schema file (a DDL dump such as `pg_dump --schema-only` or a DB viewer's
    "Generate DDL", exported once by a person with a read-only user from a development or QA database),
-   save it as `docs/context/data/schema.sql` and run
-   `node .ai-kit/context-tools.cjs schema-import docs/context/data/schema.sql`. It writes one page per table,
+   one file per schema, save it as `docs/context/data/<schema>/schema.sql` (`node .ai-kit/context-tools.cjs schemas`
+   prints the command for each schema, and which repo keeps it) and run `/context-deep data`, which runs
+   `schema-import docs/context/data/<schema>/schema.sql --out docs/context/data/<schema>`. It writes one page per table,
    linked to the entity, repository, SQL and migrations that use it; the skill then asks you only what the
    code cannot answer (what status values mean, where `_id` columns without a foreign key point).
    Without one, it writes table pages from migrations, entities and query constants. See

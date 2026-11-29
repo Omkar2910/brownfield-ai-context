@@ -13,8 +13,8 @@ Goal: change only the context lines whose facts changed. Never rewrite context f
    else. Mention it in the summary.
 2. **Code map.** If `graphify-out/graph.json` exists, run `graphify update .` (local, no API key). For a
    moved or renamed class, `graphify query "<old name>"` helps find where it went.
-3. **Table pages.** If `docs/context/data/schema.sql` (or `schema.json`) exists, run
-   `node .ai-kit/context-tools.cjs schema-import <file>` whenever the check says pages are out of date or
+3. **Table pages.** For each schema export (`docs/context/data/<schema>/schema.sql` or `schema.json`), run
+   `node .ai-kit/context-tools.cjs schema-import <file> --out <its folder>` whenever the check says pages are out of date or
    the code changed entities, queries or migrations; ask the user for a newer export after a migration.
    Only the generated parts change, and the diff shows what moved. Never edit between the markers.
    Pages it lists as "no longer in the schema" and lines under "Code and schema disagree" need a decision

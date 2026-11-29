@@ -1,6 +1,6 @@
 # AI Context Kit: user guide
 
-Kit 2.6 · for developers and tech leads · plain language
+Kit 2.7 · for developers and tech leads · plain language
 
 This guide covers everything you need to use the kit: setting it up, the skills, and running a story from
 start to finish in GitHub Copilot, Claude Code or OpenAI Codex. It assumes you have the kit's folder on
@@ -211,7 +211,7 @@ instead of `/opsx-propose`.
 | Skill | When | What you get |
 | --- | --- | --- |
 | `/context-create` | Once per repo | A lean `AGENTS.md`, two to four rule files, an architecture page and a traps page, after five questions to you |
-| `/context-create deep` | After that, one page at a time | In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions |
+| `/context-deep` | After that, one page at a time | In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions |
 | `/context-assess` | After pages are reviewed | A readiness score from 0 to 100, with the three biggest gaps |
 | `/context-update` | When a check says context is out of date, after a database migration, after a kit upgrade | Only the out-of-date lines fixed |
 | `/context-learn` | When the agent got something wrong | The correction turned into a one-line rule in the right file |
@@ -302,9 +302,9 @@ or not linked from where agents look (add a "Where to look" line in `AGENTS.md`)
 ### Database context, step by step
 
 1. **Export the schema (a person, once).** Structure only, with a read-only user, from a development or QA
-   database: `pg_dump --schema-only --no-owner --no-privileges …`, or your DB viewer's "Generate DDL".
-   Save it as `docs/context/data/schema.sql`.
-2. **In the agent chat:** `/context-create deep data`. The agent runs the import: one page per table,
+   database, one file per schema: `node .ai-kit/context-tools.cjs schemas` prints the `pg_dump` command for
+   each schema and the folder it goes in (`docs/context/data/<schema>/schema.sql` in the repo that owns it).
+2. **In the agent chat:** `/context-deep data`. The agent runs the import: one page per table,
    linked to its entity, repository, SQL and migrations. It shows you where the code and the schema
    disagree and asks only what the code cannot answer.
 3. **Answer the questions:** what the main status values mean, where the `_id` columns without a foreign

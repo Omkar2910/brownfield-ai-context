@@ -1,11 +1,33 @@
-# Context create: deep
+---
+name: context-deep
+description: Build this repository's in-depth context pages, one per reading dimension (architecture, domain, data, API, dependencies, security, testing, operations, screens for a UI) and area pages for features. Starts with a menu of the pages and their state, and asks which to build - recommended for the next stories, all of them, or the ones you pick - then builds them one at a time. Use after /context-create, or when a story needs a page.
+---
 
-Goal: a reviewed, traceable reference of how this repo works, one page per dimension, that people read
-and agents open only when a task needs it. It is never loaded on every request: `AGENTS.md` stays short
-and only links here.
+# context-deep: in-depth context
+
+`AGENTS.md` and the rule files (from `/context-create`) are what every chat reads. In-depth pages are the
+reference people review and agents open only when a task needs them: never loaded on every request.
+
+Asked as `/context-deep` (the menu), `/context-deep all`, `/context-deep <page>` (`data`, `api`, `security`,
+...), or `/context-deep area <feature>`.
+
+## 0. The menu: what to build
+1. Run `node .ai-kit/context-tools.cjs pages` (in a product workspace, the home repo's copy with
+   `--repo <this repo>`). It lists the pages a repo of this kind can have, each missing, draft or reviewed,
+   and its area pages.
+2. Unless the request already named the pages, show that list and ask, in one message (the agent's question
+   picker if it has one):
+   - **Recommended for the next stories** (default): data, if the repo migrates a schema; api, if other repos
+     call it; the area pages for the features the next stories touch (ask which: the product flows and the
+     story the user is about to start are good hints); architecture, if missing.
+   - **All pages** for this kind of repo (say how many, and that each takes its owner about 30-60 minutes to
+     review: unreviewed drafts count little and can mislead).
+   - **Let me pick:** the list, to tick.
+   - **None for now:** pages get written when a story needs them (`/story-finish` offers it).
+3. Ask who owns the pages (the reviewer), once.
 
 ## Before you start
-- `AGENTS.md` must exist (run `/context-create` quick first). Deep pages add depth; they do not replace it.
+- `AGENTS.md` must exist (run `/context-create` first). In-depth pages add depth; they do not replace it.
 - Refresh the code map if Graphify is installed: `graphify update .`
 - Older documentation is a SOURCE, never copied: every line you keep must be confirmed in today's code.
 
@@ -20,21 +42,17 @@ These notes decide which pages to write and feed the rule files (one per file ki
 generated analysis exists (for example a results folder from another tool), use it as this pass's input,
 and keep only what today's code confirms.
 
-## 1. Plan the pages (templates in `pages/`)
-- Service: architecture, domain, data, api, dependencies, security, testing, operations.
-- UI / micro-frontend: architecture, domain, screens, api (calls it makes), dependencies, security,
-  testing, operations. Data only if it stores data itself.
-- Library: architecture, domain (what it offers), dependencies, testing.
-Show the list and ask: which screens, flows or rules matter most, and who owns each page. Then work through
-the pages one at a time: architecture, domain (and screens), data, api, dependencies, security; then
-testing, operations, decisions. With `deep <page>`, do only that page.
+## 1. Build the chosen pages, one at a time (templates in `../context-create/references/pages/`)
+Order: architecture, domain (and screens), data, api, dependencies, security; then testing, operations,
+decisions; area pages last. Ask the questions a page needs in one message, then write it, check it, show it,
+and go on to the next without asking again. Say where you are: "page 3 of 6: data".
 
 ## 2. For each page, gather evidence first, then write
 - Architecture: layout, entry points, `graphify god-nodes`, `graphify query` for the main flows,
   integration clients and config.
 - Domain and screens: services named after business concepts, validation and calculation code, enums and
   status lifecycles, `openspec/specs/`, routes and components, how form fields map to API fields and columns.
-- Data: follow `data-sources.md`. Overview page from `pages/data.md`. In this order:
+- Data: follow `../context-create/references/data-sources.md`. Overview page from `pages/data.md`. In this order:
   0. **Which schemas this repo owns.** Run `node .ai-kit/context-tools.cjs schemas` (in a product workspace,
      the home repo's copy with `--repo .`): per schema, which repo's migrations change it and which repos
      only read it. Show it and ask the user to confirm. Pages and an export only for the schemas this repo
@@ -43,14 +61,12 @@ testing, operations, decisions. With `deep <page>`, do only that page.
      repo reads in its data overview and link to the owner's pages. A schema several repos change: its
      export and pages go once in the home repo (the `product-context` skill). In a workspace, record the
      result with `schemas --write` in the home repo.
-  1. Find the schema file. Look for `docs/context/data/schema.sql` or `schema.json` first, then for other
-     `.sql` files with `CREATE TABLE` outside the migrations folder. If you find none, ask the user once:
-     "Do you have a schema export (a DDL .sql dump or a tbls schema.json)? If yes, tell me where it is, or
-     put it at docs/context/data/schema.sql. If not, I'll work from migrations and entities only (how to
-     export one: data-sources.md)." If they give a path elsewhere, suggest moving it to
-     `docs/context/data/schema.sql` so the pages can anchor to it.
-     Then run `node .ai-kit/context-tools.cjs schema-import <file>`. It writes `data/tables/<table>.md` and
-     `data/index.md`, and reads the code itself: JPA entities and their columns, Spring Data repositories,
+  1. Find each schema's export: `docs/context/data/<schema>/schema.sql` (or `schema.json`). If one is missing,
+     show the export command `schemas` printed for it and ask the user to run it and say when it is done
+     (the agent never connects to a database). If they give a file elsewhere, move it to that folder.
+     If they have no export and cannot make one, work from migrations and entities only (`../context-create/references/data-sources.md`).
+     Then, per schema, run `node .ai-kit/context-tools.cjs schema-import docs/context/data/<schema>/schema.sql
+     --out docs/context/data/<schema>`. It writes `tables/<table>.md` and `index.md` there, and reads the code itself: JPA entities and their columns, Spring Data repositories,
      SQL in strings and MyBatis mappers, migrations, references that exist only as `@JoinColumn`, and
      allowed values from Java enums (it flags enums stored as numbers). Never edit between the
      `generated` markers: run the import again instead.
@@ -61,10 +77,10 @@ testing, operations, decisions. With `deep <page>`, do only that page.
      without a foreign key that the code does not explain), plus what the main status values mean and
      which flows write each main table. Write the answers into "Meaning" and "Rules and traps"; anything
      not confirmed goes under "Unverified". Fill "Other code that reads or writes it" only with what the
-     generated part cannot show (other services, batch jobs, reports, code in other languages), with anchors.
-  4. In `data.md`, link each table to its page and describe how the main flows read and write data, with
-     anchors. Make sure `AGENTS.md` has "Changing tables, queries or migrations → docs/context/data.md".
-     If the repo has no data-access rule file, create it from `instructions-examples.md` ("Data access"),
+     generated part cannot show (other services, batch jobs, reports, code in other languages), naming that code.
+  4. In `data.md`, link each schema's index and describe how the main flows read and write data, naming the
+     classes and tables in backticks. Make sure `AGENTS.md` has "Changing tables, queries or migrations → docs/context/data.md".
+     If the repo has no data-access rule file, create it from `../context-create/references/instructions-examples.md` ("Data access"),
      so agents open the table page whenever they touch entities, repositories or migrations.
   5. Run `check` (0 errors) and `pages-for <an entity or repository>` to show the links work, and
      `doctor` for the data line (pages, pages linked to code, rule file).
@@ -79,6 +95,10 @@ testing, operations, decisions. With `deep <page>`, do only that page.
 - Security: security config, token handling, permission checks, logging of personal data.
 - Testing: test folders, frameworks, fixtures, the commands in `AGENTS.md`.
 - Operations: profiles and config, pipeline files, scheduled jobs, logging setup.
+- Area (`area <name>`): how this repo implements one feature, from `../story-finish/references/area-page.template.md`,
+  saved as `docs/context/<name>.md`: the entry point, the steps in order naming each class and method, the
+  rules and status changes, the tables, the events, the tests. Only this repo's side: what passes to other
+  repos is in the product flow, linked.
 - Decisions: one page per real decision found (comments explaining a choice, commit messages, archived
   `design.md` files), from `pages/decision.md`, in `docs/context/decisions/`.
 
@@ -88,21 +108,23 @@ testing, operations, decisions. With `deep <page>`, do only that page.
   The same goes for table pages: only the part between the `generated` markers belongs to the import.
 - Save as `docs/context/<page>.md`. Keep the template's frontmatter: `status: draft`, `verified: []`, and the
   owner the user named.
-- Every statement about the code ends with `[anchor: <path>]` (a file, folder or glob). A section whose
-  rows all come from one source can carry one `Source: [anchor: …]` line instead.
+- Every statement about the code names it in backticks: the class and method, the endpoint, the event, the
+  table and column (`OrderService.cancel`, `POST /api/orders/{id}/cancel`, `orders.status`). Agents find
+  pages by those names, and the checks warn when a change removes one. Add `[anchor: <path>]` only to a
+  statement with no name to point at.
 - Sections marked "generated" list what the code contains, not prose. Name the source.
 - Write the "why" only from evidence (comments, commit messages, docs) or the user. Everything you believe
   but cannot prove goes under `## Unverified`, never in the main text.
 - Do not repeat `AGENTS.md`, the build file or the API file; point at them.
-- 60–250 lines per page. A flow that needs more becomes `docs/context/areas/<area>.md` (template: the
-  `story-finish` skill's `area-page.template.md`).
+- 60–250 lines per page. A flow that needs more becomes an area page (`area <name>`).
 - Show each finished page to the user before starting the next.
 
 ## 4. Index, check, hand over the review
 - Create `docs/context/README.md` from `pages/index.md` (only pages that exist). In `AGENTS.md` under
   "Where to look", add one line per page: "Changing <what> → docs/context/<page>.md". Keep `AGENTS.md`
   under 150 lines.
-- Run `node .ai-kit/context-tools.cjs check` (fix every broken anchor), then `readiness`.
+- Run `node .ai-kit/context-tools.cjs check` (fix every warning about names the code does not have), then
+  `pages` (the menu, now updated) and `readiness`.
 - Each page stays `draft` (counts at most 2 out of 5) until its owner reviews it against the code and
   resolves the Unverified lines. The owner then runs, in their own terminal,
   `node .ai-kit/context-tools.cjs review <page or folder> --by <name>`: it sets `status: stable`, adds the
@@ -118,5 +140,5 @@ run `node <home>/.ai-kit/context-tools.cjs <command> --repo <this repo>` instead
 End your reply with this block, filled in:
 - **What changed:** each page created or edited, as a link, with its line count and Unverified count.
 - **Checks:** `check` result and the readiness score and band.
-- **Next:** 1) the owner reviews the draft pages and runs `review` on them; 2) the next page to write; 3)
-  `/context-assess` once the pages are reviewed.
+- **Next:** 1) the owner reviews the draft pages and runs `review` on them; 2) what `node .ai-kit/context-tools.cjs next`
+  names; 3) `/context-assess` once the pages are reviewed.

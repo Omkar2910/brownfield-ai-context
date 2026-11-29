@@ -86,16 +86,19 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
 <li><a href="#0-the-pilot-product">0. The pilot product</a></li>
 <li><a href="#1-before-you-start">1. Before you start</a></li>
 <li><a href="#2-install">2. Install</a></li>
-<li><a href="#3-context-for-each-repo">3. Context for each repo</a></li>
-<li><a href="#4-database-context">4. Database context</a></li>
-<li><a href="#5-product-context">5. Product context</a></li>
-<li><a href="#6-the-external-service-ciam">6. The external service (CIAM)</a></li>
-<li><a href="#7-check-and-commit">7. Check and commit</a></li>
-<li><a href="#8-a-story-end-to-end">8. A story, end to end</a></li>
-<li><a href="#9-what-the-checks-say-during-the-story">9. What the checks say during the story</a></li>
-<li><a href="#10-keeping-it-current">10. Keeping it current</a></li>
-<li><a href="#11-what-to-measure">11. What to measure</a></li>
-<li><a href="#12-where-does-it-go-quick-answers">12. Where does it go? Quick answers</a></li>
+<li><a href="#3-the-catalogue">3. The catalogue</a></li>
+<li><a href="#4-context-for-each-repo">4. Context for each repo</a></li>
+<li><a href="#4b-in-depth-context-what-to-build-now">4b. In-depth context: what to build now</a></li>
+<li><a href="#5-database-context">5. Database context</a></li>
+<li><a href="#6-product-context">6. Product context</a></li>
+<li><a href="#7-the-external-service-ciam">7. The external service (CIAM)</a></li>
+<li><a href="#8-review-and-commit">8. Review and commit</a></li>
+<li><a href="#9-what-is-written-once-and-what-each-story-adds">9. What is written once, and what each story adds</a></li>
+<li><a href="#10-a-story-end-to-end">10. A story, end to end</a></li>
+<li><a href="#11-what-the-checks-say-during-a-story">11. What the checks say during a story</a></li>
+<li><a href="#12-what-to-measure">12. What to measure</a></li>
+<li><a href="#13-where-does-it-go-quick-answers">13. Where does it go? Quick answers</a></li>
+<li><a href="#14-appendix-the-same-steps-without-the-agent">14. Appendix: the same steps without the agent</a></li>
 </ul>
 </div>
 
@@ -107,27 +110,42 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
       <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
     </header>
     
-<p>Kit 2.6 · for the developer running a pilot, and the tech lead supporting it.</p>
+<p>Kit 2.7 · for the developer running a pilot, and the tech lead supporting it.</p>
 <p>This page follows one realistic product from the start: no kit, no context, three repos, two databases with
-four schemas, and one service another team owns. It goes through every step to a finished story. The
-command output shown is real, from a run on a sample product built the same way.</p>
+four schemas, and one service another team owns. The agent does the work at every step. You say one
+sentence, give it a file or an answer, and review what it wrote. The command output shown is real, from a
+run on a sample product built the same way.</p>
+<p><strong>At any point, ask the agent "what's next?"</strong> It runs <code>node .ai-kit/context-tools.cjs next</code>, which works out
+from the files where you are and names the next step with the exact words to say:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Done: kit installed (workspace, home repo product-context) · context in 3 repo(s)
+Next: say &quot;/context-deep data  (in billing-service)&quot;
+      schema billing has no export yet
+      First run this (it needs your database access, so the agent does not):
+        pg_dump --schema-only --no-owner --no-privileges -n billing -h &lt;dev-or-qa-host&gt; -U &lt;read-only-user&gt; billing_db &gt; ../billing-service/docs/context/data/billing/schema.sql
+Then:
+  - &quot;/context-deep data  (in orders-service)&quot;: schema orders has no export yet
+  - &quot;/product-context  (in the home repo)&quot;: no flow pages yet: the hand-offs between repos
+</code></pre></div>
+<p>The same "next" line shows in the note at the start of each agent chat until the setup is done.</p>
+<p><img alt="From an empty folder to a merged story" src="images/pilot-flow.png" /></p>
 <h2 id="contents">Contents</h2>
 <ol start="0">
 <li><a href="#0-the-pilot-product">The pilot product</a></li>
 <li><a href="#1-before-you-start">Before you start</a></li>
 <li><a href="#2-install">Install</a></li>
-<li><a href="#3-context-for-each-repo">Context for each repo</a></li>
-<li><a href="#4-database-context">Database context</a></li>
-<li><a href="#5-product-context">Product context</a></li>
-<li><a href="#6-the-external-service-ciam">The external service (CIAM)</a></li>
-<li><a href="#7-check-and-commit">Check and commit</a></li>
-<li><a href="#8-a-story-end-to-end">A story, end to end</a></li>
-<li><a href="#9-what-the-checks-say-during-the-story">What the checks say during the story</a></li>
-<li><a href="#10-keeping-it-current">Keeping it current</a></li>
-<li><a href="#11-what-to-measure">What to measure</a></li>
-<li><a href="#12-where-does-it-go-quick-answers">Where does it go? Quick answers</a></li>
+<li><a href="#3-the-catalogue">The catalogue</a></li>
+<li><a href="#4-context-for-each-repo">Context for each repo</a>, and <a href="#4b-in-depth-context-what-to-build-now">in-depth context</a></li>
+<li><a href="#5-database-context">Database context</a></li>
+<li><a href="#6-product-context">Product context</a></li>
+<li><a href="#7-the-external-service-ciam">The external service (CIAM)</a></li>
+<li><a href="#8-review-and-commit">Review and commit</a></li>
+<li><a href="#9-what-is-written-once-and-what-each-story-adds">What is written once, and what each story adds</a></li>
+<li><a href="#10-a-story-end-to-end">A story, end to end</a></li>
+<li><a href="#11-what-the-checks-say-during-a-story">What the checks say during a story</a></li>
+<li><a href="#12-what-to-measure">What to measure</a></li>
+<li><a href="#13-where-does-it-go-quick-answers">Where does it go? Quick answers</a></li>
+<li><a href="#14-appendix-the-same-steps-without-the-agent">Appendix: the same steps without the agent</a></li>
 </ol>
-<p><img alt="From an empty folder to a merged story" src="images/pilot-flow.png" /></p>
 <h2 id="0-the-pilot-product">0. The pilot product</h2>
 <div class="tablebox"><table>
 <thead>
@@ -141,12 +159,12 @@ command output shown is real, from a run on a sample product built the same way.
 <tr>
 <td><code>orders-service</code></td>
 <td>Spring Boot API for orders and payments</td>
-<td>Runs the migrations for schemas <code>orders</code> and <code>payments</code> in <code>shop-db</code>; also writes <code>audit.audit_log</code></td>
+<td>Migrates schemas <code>orders</code> and <code>payments</code> (<code>shop_db</code>); writes <code>audit.audit_log</code></td>
 </tr>
 <tr>
 <td><code>billing-service</code></td>
 <td>Spring Boot API for invoices</td>
-<td>Runs the migrations for schema <code>billing</code> in <code>billing-db</code>; reads <code>orders.orders</code>; also changes <code>audit.audit_log</code></td>
+<td>Migrates schema <code>billing</code> (<code>billing_db</code>); reads <code>orders.orders</code>; changes <code>audit.audit_log</code></td>
 </tr>
 <tr>
 <td><code>orders-ui</code></td>
@@ -156,386 +174,450 @@ command output shown is real, from a run on a sample product built the same way.
 <tr>
 <td><code>ciam-service</code></td>
 <td>Another team's service: who may do what</td>
-<td>Not ours. We only have a context file for it</td>
+<td>Not ours: we only have a context file for it</td>
 </tr>
 </tbody>
 </table></div>
-<p>So there are three repos, two databases (<code>shop-db</code>, <code>billing-db</code>) and four schemas. One schema (<code>audit</code>) is
-changed by two services, and one external service has a context file.</p>
-<p>At the end it looks like this:</p>
 <p><img alt="The pilot product: three repos, two databases, one external service" src="images/pilot-layout.png" /></p>
 <p><strong>The one rule behind every "where does it go":</strong> each thing lives once, with whoever changes it.
 - A repo's own knowledge goes in that repo.
 - A schema goes with the service that runs its migrations.
-- Anything that crosses repos goes in the home repo: flows, data shared between services, shared schemas,
-  external services.</p>
+- What crosses repos goes in the home repo: the hand-offs between repos, data shared between services,
+  schemas several services change, and other teams' services.</p>
 <h2 id="1-before-you-start">1. Before you start</h2>
 <ul>
-<li><strong>The folder:</strong> clone the three repos and the kit side by side.
-  <code>projects/
-  ├── ai-context-kit/       ← the kit
-  ├── orders-service/
-  ├── billing-service/
-  └── orders-ui/</code></li>
-<li><strong>Tools:</strong> Git, Node 18+, and the agent you use: VS Code with GitHub Copilot, Claude Code, or Codex.
-  OpenSpec and Graphify are optional.</li>
-<li><strong>Database access, for step 4:</strong> a <strong>read-only</strong> user on a <strong>development or QA</strong> copy, never production.
-  You only export the structure, never data.</li>
-<li><strong>The CIAM context file</strong> you were given, for step 6.</li>
-<li><strong>A branch</strong> in each repo for the setup changes (<code>maint/&lt;id&gt;-ai-context-kit</code>, or whatever your team uses
-  for maintenance work).</li>
+<li>Clone the three repos and the kit side by side: <code>projects/ai-context-kit/</code>, <code>projects/orders-service/</code>,
+  <code>projects/billing-service/</code>, <code>projects/orders-ui/</code>.</li>
+<li>Install Git and Node 18+, and have your agent ready: VS Code with GitHub Copilot, Claude Code, or Codex.</li>
+<li><strong>For the database step:</strong> a <strong>read-only</strong> user on a <strong>development or QA</strong> copy, never production. The
+  agent never connects to a database. You run the export commands it gives you.</li>
+<li><strong>For the CIAM step:</strong> the context file you were given, and its OpenAPI file if you have one.</li>
 </ul>
 <h2 id="2-install">2. Install</h2>
-<p>In your agent, with <code>projects/</code> open, say:</p>
-<blockquote>
-<p>set up the AI context kit</p>
-</blockquote>
-<p>The agent runs the kit's setup, which looks at the folder and proposes a plan. You can also run it
-yourself with <code>node ai-context-kit/kit/setup.mjs</code>. Either way you see this first (real output):</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>Kit 2.6.0 · folder projects
-  Repo             Kind                  Kit       Context
-  billing-service  service (Java)        no kit    no context yet
-  orders-service   service (Java)        no kit    no context yet
-  orders-ui        ui or library (Node)  no kit    no context yet
-
-Plan (product workspace, home repo product-context; agents: copilot, claude; product context: yes; pull request check: none):
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td>"set up the AI context kit" (with <code>projects/</code> open)</td>
+</tr>
+<tr>
+<td><strong>You give</strong></td>
+<td>One set of answers. Setup: one home repo for the product (recommended). Repos: all three. Agents: yours. Product context: yes. Pull request check: not now. Databases: yes. Services you call but don't own: ciam-service, with your file</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Scans the folder, shows the plan, and runs it after your yes. It creates <code>product-context/</code> (the home repo: the kit's skills, agents, hooks and context tool, once for all repos, plus <code>catalog.json</code>). It links each repo: a small stamp, a pull request template, and the commit check run from the home repo</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>The plan, before saying yes. Setup never commits or pushes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The plan it shows (real output):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Plan (product workspace, home repo product-context; agents: copilot, claude; product context: yes; pull request check: none):
   1. product-context: Create the home repo (skills, agents, hooks, context tool, product pages)
   2. billing-service: Add to the workspace (stamp, commit check, pull request template; no kit copy)
   3. orders-service: Add to the workspace (stamp, commit check, pull request template; no kit copy)
   4. orders-ui: Add to the workspace (stamp, commit check, pull request template; no kit copy)
 </code></pre></div>
-<p>It asks which agents you use, whether you want product context (yes, for three repos), and whether to add
-a pull request check. <strong>Pull request check: choose "none" or "existing".</strong> "None" leaves your pipelines
-alone; "existing" shows the step to paste into your own pipeline later. Say yes, and it runs the plan.</p>
-<p><strong>What you get:</strong>
-- <strong>A new <code>product-context/</code> folder</strong> (the home repo). It holds the kit's skills, helper agents, hooks and
-  context tool, once for all repos, plus <code>catalog.json</code> (the list of repos), the commit check, and
-  <code>product.code-workspace</code>.
-- <strong>In each repo, only a small stamp</strong> (<code>.ai-kit/kit.json</code>), a pull request template, and a git setting
-  that runs the commit check from the home repo. No kit copy.</p>
-<p><strong>Check one thing:</strong> setup guesses each repo's type. Here it recorded <code>orders-ui</code> as <code>"library"</code>. Open
-<code>product-context/catalog.json</code> and fix it (<code>"mfe-remote"</code>), and fill in <code>description</code>, <code>owner</code> and
-<code>calls</code> for each repo. <code>calls</code> matters: it is how stories find related repos.</p>
-<p><strong>Open the workspace from now on:</strong>
-- VS Code: <code>product-context/product.code-workspace</code>;
-- Claude Code: <code>node product-context/scripts/hub.mjs claude</code>;
-- Codex: start in <code>product-context</code>.</p>
-<p>Setup never commits. Review the changes and commit them on your branch in each of the four repos.</p>
-<h2 id="3-context-for-each-repo">3. Context for each repo</h2>
-<p>One repo per chat, <strong>services first</strong> (the UI's context refers to them):</p>
-<blockquote>
-<p>/context-create</p>
-</blockquote>
-<p>in <code>orders-service</code>, then <code>billing-service</code>, then <code>orders-ui</code>. For each repo the agent:</p>
-<ol>
-<li><strong>Gathers facts</strong> from the code: build and test commands, layout, integrations, conventions, comments
-   that explain why.</li>
-<li><strong>Asks you five questions in one message</strong>, then waits:
-   - what new joiners get wrong;
-   - which platform rules apply;
-   - what looks wrong but is deliberate;
-   - what an agent must never touch;
-   - what kind of repo this is.</li>
-</ol>
-<p>Your answers are the most valuable part: they're what the code can't say.
-3. <strong>Writes</strong>:
-   - <code>AGENTS.md</code> (about 100 lines at most);
-   - 2–4 rule files per layer (<code>.github/instructions/</code>, <code>.claude/rules/</code>);
-   - <code>docs/context/architecture.md</code> and <code>known-traps.md</code>;
-   - <code>CLAUDE.md</code> (<code>@AGENTS.md</code>).
-4. <strong>Prunes</strong> every line that fails the checklist, and names the code each fact is about in backticks.</p>
-<p><strong>Example result</strong> (<code>orders-service/AGENTS.md</code>, shortened):</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown"># orders-service
-Spring Boot service for orders and payments. Owns the `orders` and `payments` schemas.
-
-## Commands
-- Build and test: `mvn -B verify`
-
-## Rules that are not obvious from the code
-- Order status is an int: 1 PLACED, 2 PACKED, 3 SHIPPED, 7 CANCELLED. Only PLACED and PACKED can be cancelled.
-- `OrderService.remove` hard-deletes and exists only for the old admin tool; never use it for customers.
-- Every status change writes a row to `audit.audit_log` (a shared schema: its pages are in the home repo).
-
-## Where to look
-- Known traps: docs/context/known-traps.md
-- Tables: docs/context/data/orders/index.md, docs/context/data/payments/index.md
-- Product flows and shared data: ../product-context/context/
-- Calling ciam-service: read ../product-context/context/external/ciam-service/README.md first.
-</code></pre></div>
-<p><strong>Review it like code.</strong> Delete anything generic or wrong. Then commit it in the same branch as setup.
-Expect about an hour per repo, most of it your review.</p>
-<h2 id="4-database-context">4. Database context</h2>
-<p>Each schema's export and table pages live <strong>once, with whoever runs its migrations</strong>. Never copy them
-into every service that uses them.</p>
-<h3 id="4a-who-owns-which-schema">4a. Who owns which schema</h3>
-<p>In the home repo, run:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>node .ai-kit/context-tools.cjs schemas
-</code></pre></div>
-<p>It reads every repo's migrations (who creates, alters or fills each table) and its entities and SQL (who
-reads it). Real output for the pilot:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>Schemas, from the migrations (who changes) and the entities and SQL (who reads):
-  audit: changed by billing-service, orders-service: shared, no single owner. Its export and table pages go once in the home repo (context/data/audit/)
-  billing: owned by billing-service: its export and table pages go in that repo
-  orders: owned by orders-service: its export and table pages go in that repo
-      read by: billing-service
-  payments: owned by orders-service: its export and table pages go in that repo
-</code></pre></div>
-<p><strong>Confirm it with the teams.</strong> If <code>audit</code> really belongs to one team, say so: edit <code>"owner"</code> in
-<code>catalog.json</code>. Then record it:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>node .ai-kit/context-tools.cjs schemas --write      # writes &quot;schemas&quot; into catalog.json
-</code></pre></div>
-<p>and set <code>"confirmed": true</code> on each entry you checked.</p>
-<h3 id="4b-export-each-schema">4b. Export each schema</h3>
-<p>Structure only, with the read-only user on dev or QA, <strong>one file per schema, saved where its owner
-keeps it</strong>:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-bash">pg_dump --schema-only --no-owner --no-privileges -n orders   -h &lt;dev-host&gt; -U &lt;readonly-user&gt; shop_db    &gt; orders-service/docs/context/data/orders/schema.sql
-pg_dump --schema-only --no-owner --no-privileges -n payments -h &lt;dev-host&gt; -U &lt;readonly-user&gt; shop_db    &gt; orders-service/docs/context/data/payments/schema.sql
-pg_dump --schema-only --no-owner --no-privileges -n billing  -h &lt;dev-host&gt; -U &lt;readonly-user&gt; billing_db &gt; billing-service/docs/context/data/billing/schema.sql
-pg_dump --schema-only --no-owner --no-privileges -n audit    -h &lt;dev-host&gt; -U &lt;readonly-user&gt; shop_db    &gt; product-context/context/data/audit/schema.sql
-</code></pre></div>
-<h3 id="4c-turn-each-export-into-table-pages">4c. Turn each export into table pages</h3>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>cd orders-service
-node ../product-context/.ai-kit/context-tools.cjs schema-import docs/context/data/orders/schema.sql --out docs/context/data/orders
-</code></pre></div>
-<p>Real output:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>Schema import: 2 table(s) from docs/context/data/orders/schema.sql
-  Read from DDL: 2 table(s)/view(s), 0 reference(s), 0 enum type(s)
-  Code: 1 entity (1 matched to a table), 0 repositories
-  Added:
-    + docs/context/data/orders/tables/orders.orders.md
-    + docs/context/data/orders/tables/orders.order_items.md
-    + docs/context/data/orders/index.md
-</code></pre></div>
-<p>Do the same for <code>payments</code> (orders-service), <code>billing</code> (billing-service) and <code>audit</code> (in the home repo,
-<code>context/data/audit/</code>).</p>
-<p>Each table page has a part the kit writes and keeps current: columns, keys, references with no foreign
-key, and the entity and migrations that use it. It also has parts <strong>people write</strong>. For example, the
-generated part of <code>orders.orders</code>:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">### Columns
-| Column | Type | Null | Default | Comment |
-| id | bigint | no |  |  |
-| customer_id | bigint | no |  |  |
-| status | integer | no |  |  |
-| cancelled_at | timestamp without time zone | yes |  |  |
-
-### Look like references but have no foreign key
-- customer_id
-
-### Code that maps or queries it (found in the code)
-- Entity `Order`
-- Migrations that name it: 1, latest `V1__orders.sql`
-</code></pre></div>
-<h3 id="4d-write-what-the-schema-cannot-say">4d. Write what the schema cannot say</h3>
-<p>Run <code>/context-create deep data</code> in each owner repo, or edit the pages yourself. The agent asks about the
-tables the code uses most, and fills "Meaning" and "Rules and traps":</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">## Rules and traps
-- `status`: 1 PLACED, 2 PACKED, 3 SHIPPED, 7 CANCELLED. 3 is not cancelled.
-- `cancelled_at` is set in the same transaction as status 7.
-</code></pre></div>
-<p>Start with the tables your pilot stories touch. Don't write all of them up front.</p>
-<h3 id="4e-services-that-only-read-anothers-table">4e. Services that only read another's table</h3>
-<p>billing-service reads <code>orders.orders</code> but gets <strong>no copy</strong> of it. Its <code>AGENTS.md</code> says where to look, and
-the product's data page records the dependency (step 5):</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">- Tables: docs/context/data/billing/index.md. Reads `orders.orders` through `OrderView`: see orders-service's table pages.
-</code></pre></div>
-<h2 id="5-product-context">5. Product context</h2>
-<p>In the home repo, with all repos open:</p>
-<blockquote>
-<p>/product-context</p>
-</blockquote>
-<p>The agent writes the pages no single repo owns, naming the code of each repo in backticks:</p>
-<ul>
-<li><code>context/system-map.md</code>: generated from <code>catalog.json</code> (<code>node scripts/hub.mjs map</code>). It covers who calls
-  whom and the external services.</li>
-<li><code>context/flows/order-cancellation.md</code>: a short flow across repos.
-  <code>markdown
-  1. orders-ui: the customer presses Cancel in `OrderDetailsComponent`.
-  2. orders-service asks ciam-service whether the user may cancel (permission `orders:cancel`).
-  3. orders-service sets `orders.status` to 7, sets `orders.cancelled_at`, writes `audit.audit_log`.
-  4. orders-service publishes `OrderVoided`; billing-service's `BillingListener` voids the invoice.</code></li>
-<li><code>context/data/across-services.md</code>: only what crosses services.
-  ```markdown</li>
-<li><code>billing.invoices.order_id</code> stores <code>orders.id</code> (no foreign key: different databases).</li>
-<li>billing-service reads <code>orders.status</code> through <code>OrderView</code>.</li>
-<li><code>audit.audit_log</code> is written by orders-service and billing-service.
-  ```</li>
-<li><code>context/platform/</code>: rules every repo follows (authentication, errors, logging). It starts from
-  templates; edit them to match your product.</li>
-</ul>
-<p><strong>Why naming the code matters:</strong> step 9 shows these lines warning the orders team when their change
-removes something billing relies on.</p>
-<h2 id="6-the-external-service-ciam">6. The external service (CIAM)</h2>
-<p>You have a context file for ciam-service. You don't need the other team, or an organisation repo, to
-start. Put it in the home repo:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>product-context/context/external/ciam-service/
-├── README.md       ← the file you were given (rename it)
-├── pack.json       { &quot;name&quot;: &quot;ciam-service&quot;, &quot;version&quot;: &quot;1.0&quot;, &quot;owner&quot;: &quot;platform-team&quot;, &quot;source&quot;: &quot;hand-written&quot; }
-└── our-usage.md    how OUR code calls it, naming our classes and settings
-</code></pre></div>
-<p>Then:</p>
-<ol>
-<li><strong>Register it</strong> in <code>product-context/catalog.json</code>, and add <code>"ciam-service"</code> to the <code>"calls"</code> of
-   <code>orders-service</code>:
-   <code>json
-   "external": [ { "name": "ciam-service", "description": "Permission checks", "owner": "platform-team",
-                   "pack": "context/external/ciam-service", "source": "hand-written", "version": "1.0",
-                   "calledBy": ["orders-service"] } ]</code></li>
-<li><strong>Point the agent at it</strong> with one line in <code>orders-service/AGENTS.md</code>: <code>Calling ciam-service: read
-   ../product-context/context/external/ciam-service/README.md first.</code></li>
-<li><strong>Check it:</strong>
-   <code>node .ai-kit/context-tools.cjs external
-   ciam-service: pack 1.0 in context/external/ciam-service, owner platform-team
-     source: hand-written</code></li>
-</ol>
-<p><strong>Shortcut:</strong> attach the file and say <code>/context-external create ciam-service</code>. The agent does the same
-steps and drafts <code>our-usage.md</code> from your code.</p>
-<p><strong>Later:</strong> when the CIAM team publishes its own pack, point <code>"source"</code> at it and run
-<code>context-tools external ciam-service --sync</code>. Full details: <a href="external.html">EXTERNAL-CONTEXT.md</a>.</p>
-<h2 id="7-check-and-commit">7. Check and commit</h2>
-<p>In the home repo:</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>node scripts/hub.mjs status
-  ✓ billing-service   AGENTS.md ✓   no code map   readiness 17 (Context poor)   0 error(s), 0 warning(s)
-  ✓ orders-service    AGENTS.md ✓   no code map   readiness 17 (Context poor)   0 error(s), 0 warning(s)
-  ✓ orders-ui         AGENTS.md ✓   no code map   readiness 11 (Context poor)   0 error(s), 0 warning(s)
-  ◇ ciam-service      external: pack 1.0
-</code></pre></div>
-<p>and</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>node .ai-kit/context-tools.cjs names --repo ../orders-service
-Names on context pages: 26 (15 different), 0 not found in the code
-</code></pre></div>
-<p><code>names</code> checks that every class, event, table and column the pages mention exists in some repo. A name that
-deliberately lives elsewhere gets <code>&lt;!-- names: ignore X --&gt;</code> on its page.</p>
-<p><strong>A low readiness score at this point is normal.</strong> It rises as people review pages (<code>status: stable</code>, a
-<code>verified</code> entry) and add the in-depth pages stories need. It is a guide, not a target.</p>
-<p>Commit everything on your branch in each repo. Teammates then clone <code>product-context</code> next to their repos
-and run <code>node &lt;kit&gt;/setup.mjs</code> once to link the commit check.</p>
-<h2 id="8-a-story-end-to-end">8. A story, end to end</h2>
-<p><strong>Story 5020:</strong> only users allowed to cancel orders may cancel one. Cancelling asks ciam-service first; a
-user who may not gets an error and the order is unchanged.</p>
-<p><img alt="People approve the plan and the code; the agent does the rest" src="images/story-flow.png" /></p>
-<h3 id="8a-start">8a. Start</h3>
-<blockquote>
-<p>/story-start 5020</p>
-</blockquote>
-<p>In the agent, with the workspace open. The agent:</p>
-<ol>
-<li><strong>Reads the work item</strong> (from Azure DevOps if connected, or what you paste) and works out the kind of
-   work from the naming convention:
-   <code>node .ai-kit/context-tools.cjs conventions name --type feature --id 5020 --summary "Cancel an order only with permission"
-   branch:    feature/5020-cancel-order-only-permission
-   title:     feat: 5020 Cancel an order only with permission
-   link:      AB#5020  (put it in the pull request description)</code></li>
-<li><strong>Finds the code</strong> it touches in every repo: <code>OrderService</code>, <code>OrderController</code>, <code>OrderDetailsComponent</code>.</li>
-<li><strong>Collects only the relevant knowledge:</strong>
-   - <code>pages-for</code> on those files: the known trap about <code>remove</code>, the <code>orders.orders</code> table page, the
-     cancellation flow;
-   - the CIAM pack, because <code>catalog.json</code> says orders-service calls ciam-service: its README, its API
-     contract, and <code>our-usage.md</code>.</li>
-<li><strong>Sizes and orders it:</strong> a normal story in two repos. orders-service goes first (it provides the API),
-   orders-ui second.</li>
-<li><strong>Lists open questions</strong> for the product owner. Here: "the code has no cancel flow yet; should this
-   story build it?"</li>
-<li><strong>Writes the plan</strong> (OpenSpec, or <code>docs/stories/5020/plan.md</code>), proposes the branch, and asks before
-   creating it. It never pushes.</li>
-</ol>
-<p><strong>An excerpt of the plan the agent wrote</strong> in our test (real, with the CIAM pack):</p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">orders-service (producer, first):
-- New endpoint `POST /api/orders/{id}/cancel`. Declares permission `orders:cancel`.
-  - 403 `{ &quot;code&quot;: &quot;CIAM-403&quot;, ... }` when ciam-service denies, fails or times out.
-- New `CiamClient`: `POST {ciam.base-url}/api/v1/ciam/permissions/check` with
-  `{ subjectId, permission: &quot;orders:cancel&quot;, resourceId }`, service token (never the user's token),
-  800 ms timeout, deny on 5xx / connection error / timeout.
-
-Acceptance checks
-- AC2b (fail closed, pack rule): same result as a denial when ciam-service returns 5xx, refuses the
-  connection, or does not answer within 800 ms.
-</code></pre></div>
-<p>Every CIAM detail there (the permission name, the endpoint and fields, failing closed, 800 ms, <code>CIAM-403</code>)
-came from the pack. Without it, the same agent marked all of them "unknown" and guessed the permission
-name wrong.</p>
-<h3 id="8b-review-and-approve">8b. Review and approve</h3>
-<p>The fresh-eyes reviewer (a helper agent that hasn't seen the planning chat) checks the plan against the
-code and the rules. <strong>You approve the plan before any code is written.</strong> This is the most important step
-of the whole kit.</p>
-<h3 id="8c-build">8c. Build</h3>
-<p>Tests first: one per acceptance check (allowed, denied, CIAM down), then the code, in the order from the
-plan. With OpenSpec: <code>/opsx-apply</code>.</p>
-<h3 id="8d-finish">8d. Finish</h3>
-<blockquote>
-<p>/story-finish</p>
-</blockquote>
-<p>The agent:
-- runs the tests and checks every scenario has one;
-- runs the context check against the main branch;
-- updates the pages this change made untrue, for example adding <code>CiamClient</code> to <code>our-usage.md</code>;
-- writes the pull request title (<code>feat: 5020 ...</code>) and description with the <code>AB#5020</code> link.</p>
-<p><strong>You commit, push and open the pull request.</strong> The agent never does.</p>
-<h2 id="9-what-the-checks-say-during-the-story">9. What the checks say during the story</h2>
-<p>The commit check runs on every commit (from the home repo), and the pull request check if you added it.
-Real warnings from the pilot:</p>
-<p><strong>Someone drops a column another service relies on:</strong></p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>WARN  product-context:context/data/across-services.md:3  names `orders.status`, which this change removes
-      from the code (a product page: update it in the home repo, and tell the teams that rely on it)
-WARN  product-context:context/flows/order-cancellation.md:11  names `orders.status`, which this change removes ...
-WARN  2 table page(s) out of date with docs/context/data/orders/schema.sql or the code ... Run: ... schema-import ...
-</code></pre></div>
-<p><strong>billing-service adds a migration on a schema orders-service owns:</strong></p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>WARN  src/main/resources/db/migration/V2__flag.sql  changes orders.orders, but catalog.json says schema
-      &quot;orders&quot; belongs to orders-service: agree it with that team
-</code></pre></div>
-<p><strong>A branch that doesn't follow the naming convention:</strong></p>
-<div class="code"><button type="button" class="copy">Copy</button><pre><code>WARN  Naming: branch &quot;quick-fix&quot; does not follow the naming convention (feature/{id}-{slug}, hotfix/{id}-{slug}, ...)
-</code></pre></div>
-<p><strong>Only one thing blocks a commit:</strong> a line anchored to a file that no longer exists. Everything else warns.
-You fix the page in the same pull request, or decide it's still true.</p>
-<h2 id="10-keeping-it-current">10. Keeping it current</h2>
+<p>From now on, open the workspace with <code>product-context/product.code-workspace</code> in VS Code,
+<code>node product-context/scripts/hub.mjs claude</code> for Claude Code, or start Codex in <code>product-context</code>.</p>
+<h2 id="3-the-catalogue">3. The catalogue</h2>
 <div class="tablebox"><table>
 <thead>
 <tr>
-<th>When</th>
-<th>Do</th>
+<th></th>
+<th></th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Each pull request</td>
-<td>Act on the warnings; <code>/story-finish</code> handles most of them</td>
+<td><strong>You say</strong></td>
+<td>"fill in the catalogue from the code" (the agent offers this itself after install)</td>
 </tr>
 <tr>
-<td>The agent got something wrong</td>
-<td><code>/context-learn &lt;what happened&gt;</code> adds the line that would have prevented it</td>
+<td><strong>The agent does</strong></td>
+<td>Proposes each repo's description, owner, type and <code>calls</code> from the code (HTTP clients and their URLs, <code>angular.json</code>, <code>pom.xml</code>), and adds ciam-service under <code>"external"</code>. It writes them after your yes and regenerates the system map</td>
 </tr>
 <tr>
-<td>A migration changed a schema</td>
-<td>Export that schema again and run <code>schema-import</code> (the commit check reminds you)</td>
-</tr>
-<tr>
-<td>The CIAM team changes their API</td>
-<td>Update the pack (from their published copy: <code>context-tools external ciam-service --sync</code>), then fix what <code>names</code> reports</td>
-</tr>
-<tr>
-<td>Monthly</td>
-<td><code>context-tools usage</code>: which pages agents opened, and which nobody did. Delete pages nobody needs</td>
-</tr>
-<tr>
-<td>A new repo joins</td>
-<td>Run setup again; it adds only what's missing. Then <code>/context-create</code> there, and <code>/product-context update</code></td>
+<td><strong>You review</strong></td>
+<td>Each entry, especially <code>calls</code>: it is how a story finds the repos it affects</td>
 </tr>
 </tbody>
 </table></div>
-<h2 id="11-what-to-measure">11. What to measure</h2>
+<h2 id="4-context-for-each-repo">4. Context for each repo</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/context-create</code>, one repo per chat, services first: orders-service, billing-service, then orders-ui</td>
+</tr>
+<tr>
+<td><strong>You give</strong></td>
+<td>Answers to five questions in one message: what new joiners get wrong, which platform rules apply, what looks wrong but is deliberate, what an agent must never touch, and what kind of repo this is. Your answers are what the code can't say</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Reads the code (commands, layout, integrations, conventions, comments that explain why). Writes <code>AGENTS.md</code> (about 100 lines at most), 2–4 rule files per layer, <code>docs/context/architecture.md</code>, <code>known-traps.md</code> and <code>CLAUDE.md</code>. Prunes every line that fails the checklist, and names the code each fact is about in backticks</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>Every line, like code. Delete anything generic or wrong. Expect about an hour per repo</td>
+</tr>
+</tbody>
+</table></div>
+<p>Example (<code>orders-service/AGENTS.md</code>, shortened):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">## Rules that are not obvious from the code
+- Order status is an int: 1 PLACED, 2 PACKED, 3 SHIPPED, 7 CANCELLED. Only PLACED and PACKED can be cancelled.
+- `OrderService.remove` hard-deletes and exists only for the old admin tool; never use it for customers.
+
+## Where to look
+- Known traps: docs/context/known-traps.md
+- Tables: docs/context/data/orders/index.md, docs/context/data/payments/index.md
+- Calling ciam-service: read ../product-context/context/external/ciam-service/README.md first.
+</code></pre></div>
+<h2 id="4b-in-depth-context-what-to-build-now">4b. In-depth context: what to build now</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/context-deep</code> in each repo (or answer the setup question about it once)</td>
+</tr>
+<tr>
+<td><strong>You give</strong></td>
+<td>Your choice from its menu, and who owns (reviews) the pages</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Shows the pages this repo can have and their state, then builds the ones you chose, one at a time, asking each page's questions in one message</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>Each page as it appears; the owner reviews it before it counts</td>
+</tr>
+</tbody>
+</table></div>
+<p>The menu for orders-service (real output of <code>node .ai-kit/context-tools.cjs pages</code>, which the command runs
+first):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>In-depth pages for orders-service (service):
+  ○ architecture           missing    modules, entry points, request flow
+  ○ domain                 missing    business rules and status lifecycles
+  ○ data                   missing    tables: one export per schema, a page per table
+  ○ api                    missing    endpoints it serves and calls, errors
+  ○ dependencies           missing    services, queues, libraries it relies on
+  ○ security               missing    authentication, permissions, secrets
+  ○ testing                missing    test layers, data, how to run them
+  ○ operations             missing    config, environments, logs, pipelines
+</code></pre></div>
+<p>It asks which to build:
+- <strong>Recommended for the next stories</strong> (default): data, the API page if other repos call this one, and the
+  area pages for the features your first stories touch.
+- <strong>All pages.</strong>
+- <strong>Let me pick.</strong>
+- <strong>None for now.</strong></p>
+<p><strong>All pages</strong> is a valid choice, for example if management wants a full readiness score. Each page needs its
+owner's review (about 30–60 minutes), and unreviewed drafts count little. The data page has its own step,
+next.</p>
+<h2 id="5-database-context">5. Database context</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/context-deep data</code> in each repo that owns a schema (or pick "data" in the menu; <code>next</code> names the repos); for shared schemas, in the home repo</td>
+</tr>
+<tr>
+<td><strong>You give</strong></td>
+<td>Confirmation of who owns each schema, then the export files (you run the commands it gives you)</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>The six steps below</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>The owners, the answers it wrote into the table pages, and the "Code and schema disagree" findings</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>Who owns each schema.</strong> It reads every repo's migrations (who changes) and entities and SQL (who reads).
+   Real output:
+   <code>audit: changed by billing-service, orders-service: shared, no single owner → home repo (context/data/audit/)
+   billing: owned by billing-service
+   orders: owned by orders-service        read by: billing-service
+   payments: owned by orders-service      (a second schema of the same service)</code>
+   You confirm it or correct it, and it records the answer in <code>catalog.json</code>.</li>
+<li><strong>The export commands.</strong> One per schema, each writing to its owner's folder, with the database name taken
+   from each service's configuration:
+   <code>pg_dump --schema-only --no-owner --no-privileges -n orders   -h &lt;dev-or-qa-host&gt; -U &lt;read-only-user&gt; shop_db    &gt; ../orders-service/docs/context/data/orders/schema.sql
+   pg_dump --schema-only --no-owner --no-privileges -n payments -h &lt;dev-or-qa-host&gt; -U &lt;read-only-user&gt; shop_db    &gt; ../orders-service/docs/context/data/payments/schema.sql
+   pg_dump --schema-only --no-owner --no-privileges -n billing  -h &lt;dev-or-qa-host&gt; -U &lt;read-only-user&gt; billing_db &gt; ../billing-service/docs/context/data/billing/schema.sql
+   pg_dump --schema-only --no-owner --no-privileges -n audit    -h &lt;dev-or-qa-host&gt; -U &lt;read-only-user&gt; &lt;database&gt; &gt; context/data/audit/schema.sql</code>
+   <code>audit</code> says <code>&lt;database&gt;</code> because the two services that change it use different configurations. The
+   kit doesn't guess. You run these and say "done", or give it a file you already have.</li>
+<li><strong>Table pages.</strong> It runs the import per schema. Each table gets a page whose generated part covers the
+   columns, keys, references without a foreign key, and the entity and migrations that use it. The kit keeps
+   that part current.
+   <code>Schema import: 2 table(s) from docs/context/data/orders/schema.sql
+     Code: 1 entity (1 matched to a table), 0 repositories
+     Added:  tables/orders.orders.md · tables/orders.order_items.md · index.md</code></li>
+<li><strong>What disagrees.</strong> It shows the "Code and schema disagree" findings, for example an entity mapping a
+   column the database doesn't have. Either the code is wrong or the export is old. You decide which.</li>
+<li><strong>Questions for people, in one message.</strong> These cover references without a foreign key, what the status
+   values mean, and which flows write each main table. It writes your answers into each page's "Meaning" and
+   "Rules and traps" (for example "<code>status</code>: 1 PLACED, 2 PACKED, 3 SHIPPED, 7 CANCELLED"). Start with the
+   tables your pilot stories touch.</li>
+<li><strong>The links that make it used.</strong> A data overview page per repo, a data-access rule file (so the agent
+   opens the table page whenever it touches an entity, repository or migration), and an <code>AGENTS.md</code> line.</li>
+</ol>
+<p><strong>Services that only read another's table</strong> get no copy. billing-service's <code>AGENTS.md</code> says "reads
+<code>orders.orders</code> through <code>OrderView</code>: see orders-service's table pages". The product data page (step 6)
+records it too.</p>
+<h2 id="6-product-context">6. Product context</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/product-context</code> in the home repo, once every repo has context</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Writes the system map (from the catalogue), the <strong>flows</strong> for the features the pilot stories touch, <code>context/data/across-services.md</code> and the platform rules</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>That each flow page holds only hand-offs. The check warns over 60 lines</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A product flow is the contract between repos, not feature documentation.</strong> For one feature there are
+three pages, each answering a different question:</p>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th>orders-ui page</th>
+<th>orders-service page</th>
+<th>Product flow</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Answers</strong></td>
+<td>How the screen works</td>
+<td>How the service does it</td>
+<td>What passes between them</td>
+</tr>
+<tr>
+<td><strong>Contains</strong></td>
+<td><code>OrderDetailsComponent</code>, its states, when Cancel shows, how it shows <code>CIAM-403</code></td>
+<td>Endpoint → <code>OrderService.cancel</code> → status rules → transaction → <code>OrderVoided</code></td>
+<td>The endpoint, its fields and responses, the event and its fields, who listens, rules across the boundaries</td>
+</tr>
+<tr>
+<td><strong>Updated when</strong></td>
+<td>The screen changes, in the UI's PR</td>
+<td>The logic changes, in the service's PR</td>
+<td>The <strong>contract</strong> changes: a home-repo PR linked to the code PR</td>
+</tr>
+</tbody>
+</table></div>
+<p>The product flow for cancelling:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">1. orders-ui: Cancel in `OrderDetailsComponent` calls `POST /api/orders/{id}/cancel`. → orders-ui docs/context/order-details.md
+2. orders-service asks ciam-service (`orders:cancel`); denied → 403 `CIAM-403`. → orders-service docs/context/order-cancellation.md
+3. orders-service publishes `OrderVoided` (`orderId`, `cancelledAt`).
+4. billing-service `BillingListener` voids the invoice. → billing-service docs/context/invoicing.md
+
+## Across the boundaries
+- `OrderVoided` is published only after the transaction commits; consumers must be idempotent.
+- If billing fails, the order stays cancelled and billing retries from the topic. No rollback across services.
+</code></pre></div>
+<p>When the agent finds detail about one repo's internals, it writes it as a <strong>draft area page in that repo</strong>
+for its team to review, not in the product flow. And <code>context/data/across-services.md</code> holds only what
+crosses services:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-markdown">- `billing.invoices.order_id` stores `orders.id` (no foreign key: different databases).
+- billing-service reads `orders.status` through `OrderView`.
+</code></pre></div>
+<h2 id="7-the-external-service-ciam">7. The external service (CIAM)</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/context-external create ciam-service</code></td>
+</tr>
+<tr>
+<td><strong>You give</strong></td>
+<td>The CIAM context file you have, and its OpenAPI file if you have one</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Puts it in <code>product-context/context/external/ciam-service/</code> (<code>README.md</code>, <code>api/</code>, <code>pack.json</code> with version and owner) and writes <code>our-usage.md</code> from your code (which classes call CIAM, settings, caching, what happens on failure). It adds the catalogue entry (if step 3 didn't) and a line in orders-service's <code>AGENTS.md</code>: "Calling ciam-service: read its README first"</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>That nothing secret was copied, and what <code>our-usage.md</code> says. Later, ask the CIAM team to review the pack</td>
+</tr>
+</tbody>
+</table></div>
+<p>You don't need an organisation repo for this. When the CIAM team publishes its own pack, point <code>"source"</code> at
+it and say <code>/context-external update ciam-service</code>. Details: <a href="external.html">EXTERNAL-CONTEXT.md</a>.</p>
+<h2 id="8-review-and-commit">8. Review and commit</h2>
+<p><code>next</code> now says the context is ready once the pages are reviewed:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Next: ask each page's owner to review it: node .ai-kit/context-tools.cjs review &lt;page&gt;  (in their own terminal)
+      9 page(s) still draft
+</code></pre></div>
+<p>Each owner reviews their pages and runs <code>review</code> themselves; a draft is never marked reviewed by the agent.
+Then commit everything on a branch in each of the four repos. Teammates clone <code>product-context</code> next to
+their repos and say "set up the AI context kit" once, to link the commit check.</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>Next: say &quot;/story-start &lt;work item id&gt;&quot;
+      the context is ready: start a story.
+</code></pre></div>
+<p>A low readiness score at this point is normal. It rises as pages get reviewed and stories add the pages
+they needed.</p>
+<h2 id="9-what-is-written-once-and-what-each-story-adds">9. What is written once, and what each story adds</h2>
+<p><strong>Once, before the pilot</strong> (steps 2–8):
+- context for every repo;
+- table pages for every table, with meanings for the main ones;
+- product flows for the pilot's features;
+- the CIAM pack.</p>
+<p>Also write, before the first story, the <strong>area page for the pilot's area</strong>
+(<code>/context-deep area order-cancellation</code> in orders-service) and the <strong>API page</strong> of a service other repos
+depend on (<code>/context-deep api</code>).</p>
+<p><strong>Not up front:</strong> in-depth pages for every area. The research behind the kit found the risk is pages nobody
+reviews and pages nobody reads, which then go stale. Deep pages read on demand work well.</p>
+<p><strong>Each story then adds what it needed.</strong> Using story 5020 below as the example:</p>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th>When</th>
+<th>What happens to the context</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/story-start</code></td>
+<td>Reads the pages for the files it touches. If no page covers an area, it says so and plans from the code</td>
+</tr>
+<tr>
+<td>Building</td>
+<td>The agent learns things the pages don't have yet</td>
+</tr>
+<tr>
+<td><code>/story-finish</code>, update</td>
+<td>Every page naming a changed file is updated in this PR or confirmed true: the area page gets the CIAM step, <code>our-usage.md</code> gets <code>CiamClient</code>, a table page is re-imported if a migration changed</td>
+</tr>
+<tr>
+<td><code>/story-finish</code>, new page</td>
+<td>If understanding an area took a lot of tracing and there's no page, it writes one from what this story verified, as a draft for the owner to review in this PR</td>
+</tr>
+<tr>
+<td>A contract changed</td>
+<td>It drafts the product flow change as a home-repo PR, linked to this one</td>
+</tr>
+<tr>
+<td>The agent got something wrong</td>
+<td><code>/context-learn</code> adds the one line that would have prevented it</td>
+</tr>
+</tbody>
+</table></div>
+<p>After ten stories, the areas you actually work in have deep, reviewed, current pages.</p>
+<h2 id="10-a-story-end-to-end">10. A story, end to end</h2>
+<p><strong>Story 5020:</strong> only users allowed to cancel orders may cancel one. Cancelling asks ciam-service first, and a
+user who may not gets an error with the order unchanged.</p>
+<p><img alt="People approve the plan and the code; the agent does the rest" src="images/story-flow.png" /></p>
+<ol>
+<li><strong>You say</strong> <code>/story-start 5020</code>. The agent:
+   - <strong>reads the work item</strong>, from Azure DevOps if connected or what you paste, and names the branch and
+     title from your convention (real output):
+     <code>branch:    feature/5020-cancel-order-only-permission
+     title:     feat: 5020 Cancel an order only with permission
+     link:      AB#5020</code>
+   - <strong>finds the code</strong> in every repo (<code>OrderService</code>, <code>OrderController</code>, <code>OrderDetailsComponent</code>);
+   - <strong>reads only the relevant knowledge:</strong> the pages for those files, the cancellation flow, and the CIAM
+     pack (the catalogue says orders-service calls it);
+   - <strong>sizes and orders it:</strong> orders-service first, then orders-ui;
+   - <strong>lists open questions</strong> for the product owner;
+   - <strong>writes the plan</strong> and proposes the branch, asking before creating it. It never pushes.</li>
+</ol>
+<p>An excerpt of the plan the agent wrote in our test, with the CIAM pack:
+   <code>markdown
+   - New `CiamClient`: `POST {ciam.base-url}/api/v1/ciam/permissions/check` with
+     `{ subjectId, permission: "orders:cancel", resourceId }`, service token, 800 ms timeout,
+     deny on 5xx / connection error / timeout.
+   - AC2b (fail closed, pack rule): same result as a denial when ciam-service fails or times out.</code>
+   Without the pack, the same agent marked every CIAM detail "unknown" and guessed the permission name wrong.
+2. <strong>The plan review.</strong> A fresh-eyes reviewer agent checks the plan. <strong>You approve it before any code.</strong>
+3. <strong>Build:</strong> tests first, one per acceptance check, then the code, service first.
+4. <strong>You say</strong> <code>/story-finish</code>. It runs the tests, checks every scenario has one, updates the context as in
+   section 9, and writes the pull request title and description with the <code>AB#5020</code> link.
+5. <strong>You</strong> commit, push and open the pull request. The agent never does.</p>
+<h2 id="11-what-the-checks-say-during-a-story">11. What the checks say during a story</h2>
+<p>The commit check runs on every commit, and the pull request check if you added it. Real warnings from the
+pilot:</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code># orders-service drops a column billing relies on:
+WARN  product-context:context/data/across-services.md:3  names `orders.status`, which this change removes
+      from the code (a product page: update it in the home repo, and tell the teams that rely on it)
+
+# orders-service changes an endpoint a page names:
+WARN  docs/context/cancelling.md:2  names `POST /api/orders/{orderId}/cancel`, which this change removes from the code
+
+# billing-service adds a migration on a schema orders-service owns:
+WARN  V2__flag.sql  changes orders.orders, but catalog.json says schema &quot;orders&quot; belongs to orders-service: agree it with that team
+
+# a branch outside the convention:
+WARN  Naming: branch &quot;quick-fix&quot; does not follow the naming convention (feature/{id}-{slug}, hotfix/{id}-{slug}, ...)
+</code></pre></div>
+<p>Only a line anchored to a file that no longer exists blocks a commit; everything else warns.</p>
+<h2 id="12-what-to-measure">12. What to measure</h2>
 <p>Over six to ten pilot stories, compared with similar recent stories done without the kit (template:
 <code>templates/story-log.md</code>):</p>
 <ul>
 <li>files the agent searched before its first edit, and premium requests used;</li>
 <li>review comments and rework rounds;</li>
-<li>mistakes the agent repeated from an earlier story. Tag each mistake <em>knowledge</em> (context could have
-  prevented it) or <em>skill</em> (it could not);</li>
-<li>warnings from the checks, real or noise. Count these: they decide whether the checks stay as warnings,
-  get stricter, or get trimmed;</li>
-<li><code>usage</code> at the end: which pages were actually read.</li>
+<li>mistakes the agent repeated from an earlier story. Tag each one <em>knowledge</em> (context could have prevented
+  it) or <em>skill</em> (it could not);</li>
+<li>warnings from the checks, real or noise. They decide whether the checks stay as warnings, get stricter,
+  or get trimmed;</li>
+<li><code>context-tools usage</code> at the end: which pages agents actually opened.</li>
 </ul>
-<h2 id="12-where-does-it-go-quick-answers">12. Where does it go? Quick answers</h2>
+<h2 id="13-where-does-it-go-quick-answers">13. Where does it go? Quick answers</h2>
 <div class="tablebox"><table>
 <thead>
 <tr>
@@ -549,12 +631,12 @@ You fix the page in the same pull request, or decide it's still true.</p>
 <td>That repo: <code>AGENTS.md</code>, rule files, <code>docs/context/</code></td>
 </tr>
 <tr>
-<td>A schema one service migrates</td>
-<td>That service: <code>docs/context/data/&lt;schema&gt;/</code></td>
+<td>How one repo implements a feature</td>
+<td>That repo's area page: <code>docs/context/&lt;area&gt;.md</code></td>
 </tr>
 <tr>
-<td>A second schema of the same service</td>
-<td>Same service, its own folder: <code>docs/context/data/&lt;schema2&gt;/</code></td>
+<td>A schema one service migrates (one or several per service)</td>
+<td>That service: <code>docs/context/data/&lt;schema&gt;/</code></td>
 </tr>
 <tr>
 <td>A schema several services migrate</td>
@@ -562,15 +644,19 @@ You fix the page in the same pull request, or decide it's still true.</p>
 </tr>
 <tr>
 <td>A table another service only reads</td>
-<td>Nowhere new: the reader's <code>AGENTS.md</code> points to the owner's pages; <code>across-services.md</code> records it</td>
+<td>No copy: the reader's <code>AGENTS.md</code> points to the owner's pages; <code>across-services.md</code> records it</td>
 </tr>
 <tr>
-<td>A flow across repos, data crossing services</td>
-<td>Home repo: <code>context/flows/</code>, <code>context/data/across-services.md</code></td>
+<td>What passes between repos for a feature</td>
+<td>Home repo: <code>context/flows/&lt;feature&gt;.md</code> (the contract)</td>
+</tr>
+<tr>
+<td>Data crossing services</td>
+<td>Home repo: <code>context/data/across-services.md</code></td>
 </tr>
 <tr>
 <td>Another team's service (CIAM)</td>
-<td>Home repo: <code>context/external/&lt;service&gt;/</code> (organisation context repo once many products use it)</td>
+<td>Home repo: <code>context/external/&lt;service&gt;/</code> (the organisation context repo once many products use it)</td>
 </tr>
 <tr>
 <td>How our code calls that service</td>
@@ -578,7 +664,50 @@ You fix the page in the same pull request, or decide it's still true.</p>
 </tr>
 <tr>
 <td>Branch and pull request naming</td>
-<td><code>.ai-kit/conventions.json</code> in the home repo (or synced from the organisation)</td>
+<td><code>.ai-kit/conventions.json</code> in the home repo</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="14-appendix-the-same-steps-without-the-agent">14. Appendix: the same steps without the agent</h2>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where you are</td>
+<td><code>node .ai-kit/context-tools.cjs next</code> (in the home repo)</td>
+</tr>
+<tr>
+<td>Install</td>
+<td><code>node ai-context-kit/kit/setup.mjs</code> (asks), or <code>setup.mjs plan</code> then <code>setup.mjs apply --yes</code></td>
+</tr>
+<tr>
+<td>Schema owners and export commands</td>
+<td><code>node .ai-kit/context-tools.cjs schemas</code>, then <code>schemas --write</code></td>
+</tr>
+<tr>
+<td>Table pages</td>
+<td><code>node &lt;home&gt;/.ai-kit/context-tools.cjs schema-import docs/context/data/&lt;schema&gt;/schema.sql --out docs/context/data/&lt;schema&gt;</code> (in the owner repo)</td>
+</tr>
+<tr>
+<td>System map</td>
+<td><code>node scripts/hub.mjs map</code></td>
+</tr>
+<tr>
+<td>External packs</td>
+<td><code>node .ai-kit/context-tools.cjs external [&lt;service&gt;] [--sync]</code></td>
+</tr>
+<tr>
+<td>Health</td>
+<td><code>node scripts/hub.mjs status</code> · <code>node .ai-kit/context-tools.cjs names</code> · <code>check</code></td>
+</tr>
+<tr>
+<td>Branch and title</td>
+<td><code>node .ai-kit/context-tools.cjs conventions name --type feature --id &lt;id&gt; --summary "&lt;what&gt;"</code></td>
 </tr>
 </tbody>
 </table></div>

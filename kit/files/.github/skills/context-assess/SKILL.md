@@ -50,6 +50,6 @@ run `node <home>/.ai-kit/context-tools.cjs <command> --repo <this repo>` instead
 End your reply with this block, filled in:
 - **What changed:** `docs/context/readiness.md` (link) and the History line added.
 - **Checks:** the score table, total and band, and the always-loaded size.
-- **Next:** the top three gaps by points lost, each with the step that fixes it (`/context-create deep
+- **Next:** the top three gaps by points lost, each with the step that fixes it (`/context-deep
   <page>` for a missing page, the owner's review for a draft, `/context-update` for stale anchors, a
   second reviewer for 5s).

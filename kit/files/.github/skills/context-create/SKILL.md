@@ -1,14 +1,13 @@
 ---
 name: context-create
-description: Create this repository's AI-agent context. Quick (default) - a lean AGENTS.md, scoped rule files and two short pages. Deep ("deep", "deep <page>") - one reviewed, anchored page per readiness dimension (architecture, domain, screens, data and table pages, API, dependencies, security, testing, operations, decisions). Use when asked to "create context", "bootstrap context", "set up AGENTS.md", "in-depth context", "document this service for the agent" or to raise the readiness score.
+description: Create this repository's AI-agent context - a lean AGENTS.md, scoped rule files, an architecture page and known traps: what every chat reads. Use when asked to "create context", "bootstrap context", "set up AGENTS.md" or "document this service for the agent". In-depth pages (data, API, security, areas and the rest) are /context-deep.
 ---
 
 # Context create
 
-Two depths. Ask which if the user did not say; recommend **quick** first for a repo with no context.
-- **quick** (default, about an hour with review): what an agent cannot work out from the code in a minute.
-- **deep** (one page at a time, over days): the in-depth reference people review. Read
-  `references/deep.md` now and follow it instead of the steps below. `deep <page>` does one page.
+What an agent cannot work out from the code in a minute, in about an hour with review. The in-depth pages
+come after, with `/context-deep` (its menu lets the user pick which). If the user asked for in-depth pages
+("deep", "in-depth", "all dimensions"), follow the `context-deep` skill instead.
 
 Studies of coding agents found long generated context files make agents slower and often less accurate,
 so most of the quick job is deciding what to leave out. Show the user the result of each step.
@@ -74,5 +73,5 @@ run `node <home>/.ai-kit/context-tools.cjs <command> --repo <this repo>` instead
 End your reply with this block, filled in:
 - **What changed:** each file created or edited, as a link, with its line count.
 - **Checks:** the commands you ran and their result (errors, warnings, readiness score and band).
-- **Next:** 1) review and commit on a branch; 2) `/context-create deep` for the in-depth pages, starting
-  with the dimension the readiness output names as the biggest gap.
+- **Next:** 1) review and commit on a branch; 2) `/context-deep` for the in-depth pages (it shows the menu);
+  3) what `node .ai-kit/context-tools.cjs next` names.

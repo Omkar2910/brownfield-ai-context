@@ -41,6 +41,15 @@ defaults from the scan's "Suggested" line.
 8. **OpenSpec** (only if the scan found the CLI): set it up where missing · skip.
 9. **Graphify code map** (only if the scan found it): yes · no.
 10. **Context now:** which repos to write context for after the install (default: those without `AGENTS.md`).
+10b. **In-depth context:** after the basic context, build in-depth pages too? Recommended for the first stories
+    (data, the API of services others call, the areas the first stories touch) · all pages for each repo (say
+    roughly how many, and that each needs its owner's review) · let me pick per repo · none for now (written when
+    a story needs one). The answer becomes `/context-deep` with that choice in each repo, after `/context-create`.
+11. **Databases** (if the scan or the repos show migrations): do the services use databases? Then after the
+    context the kit works out which service owns each schema and gives the export commands (structure only,
+    a read-only user on a development or QA copy, never production).
+12. **Services you call but do not own** (another team's service, a vendor product): which ones, and do you
+    have a context file or an API contract for any of them? Attach or give the paths.
 
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.
@@ -62,12 +71,24 @@ Run the same command with `apply` instead of `plan`, plus `--yes`. Read the outp
 - Report the "Checks" lines (each repo's `doctor` result) in plain words.
 
 ## 5. After the install
-Offer each of these, one at a time, in this order:
-1. **Context, one repo at a time, services first.** Skills installed a minute ago may not be loaded in this
+The order below is what `node .ai-kit/context-tools.cjs next` (in the home repo, or the repo) works out from the
+files: run it after each step and offer the step it names, with the exact words to say. Offer each of these,
+one at a time, in this order:
+0. **The catalogue** (workspace): fill in `description`, `owner`, `type` and `calls` for each repo in the home
+   repo's `catalog.json` from the code (HTTP clients and their base URLs, `angular.json` and module federation
+   for UIs, `pom.xml` artifact names, what each repo's README says). Show the proposed entries; write them
+   after a yes; run `node scripts/hub.mjs map`.
+1. **Context, one repo at a time, services first,** then the in-depth pages chosen in 10b (`/context-deep`). Skills installed a minute ago may not be loaded in this
    chat. Read the skill and follow it yourself: `<home or repo>/.github/skills/context-create/SKILL.md` (or the
    `.claude/skills` / `.agents/skills` copy). In a workspace, work inside that repo's folder. For more than one
    repo, suggest a new chat per repo: it keeps each one fast (in VS Code, "Developer: Reload Window" first).
-2. **Database pages** for repos with a schema export (`docs/context/data/schema.sql`): `/context-create deep data`.
+2. **Database pages** (if the repos have migrations): run `node .ai-kit/context-tools.cjs schemas` in the home
+   repo (or the repo). Show who owns each schema, ask the person to confirm or correct it, record it
+   (`schemas --write`; `"confirmed": true` for each one they confirmed). Show the export commands it prints,
+   one per schema, each writing to its owner's folder; the person runs them (the agent never connects to a
+   database). Then `/context-deep data` in each owner repo (shared schemas: in the home repo).
+2b. **External services** (if named in question 12): `/context-external create <service>` for each, with the
+   file or contract the person gave.
 3. **Product pages** (if chosen), after the repos have context: follow the `product-context` skill in the home
    repo.
 4. **Pull request check in an existing pipeline** (if chosen): open the snippet the plan names in `<kit>/kit/snippets/`, find
@@ -86,7 +107,10 @@ plan and run with `--upgrade yes`. The plan adds the follow-up steps itself (pag
 | "add repo X" / "we have a new repo" | Plan with that repo in `--repos`, run it, then context for it, then `/product-context update` |
 | "remove repo X" | Explain the three manual steps in `kit/GUIDE.md` section 11; do them only with a yes |
 | "add Claude Code" / "we also use Codex" | Plan with the extra tool in `--tools` |
+| "what's next?" / "where are we?" | `node .ai-kit/context-tools.cjs next` in the home repo (or the repo): say what is done, offer the next step with the words to say |
 | "is it working?" / "check everything" | `scan`, then `doctor` in the home repo (or each repo), explained in plain words |
+| "we call another team's service" / gives a context file | `/context-external create <service>` with the file |
+| "here is the schema export" / gives a .sql path | Move it to the folder `schemas` names for that schema, then `/context-deep data` there |
 | "upgrade the kit" | The upgrade steps above |
 | "add the pull request check" | Ask which of the three ways, then plan with `--ci` |
 | "a teammate cloned the repos" | `scan` and `apply` on their computer: it links the commit check |

@@ -534,15 +534,17 @@ root folder. Keep the root <code>AGENTS.md</code> short (shared rules and the ma
 <p>When your team or management wants a full reference of the service (architecture, business rules, data,
 API, dependencies, security, testing, operations, decisions) and a readiness score:</p>
 <ol>
-<li><strong>Type <code>/context-create deep &lt;page&gt;</code>, one page at a time, starting where agents get things wrong.</strong> It
-   writes in <code>docs/context/</code>, every fact naming its code, unproven claims under "Unverified". Check each page as it
-   appears. Write a page when a story needed the knowledge or the agent made a mistake, not all of them up
+<li><strong>Type <code>/context-deep</code>.</strong> It shows the pages this repo can have (missing, draft or reviewed) and asks which
+   to build: recommended for the next stories, all of them, or the ones you pick. Then it builds them one at a
+   time in <code>docs/context/</code>, every fact naming its code, unproven claims under "Unverified". Check each page as
+   it appears. Write a page when a story needed the knowledge or the agent made a mistake, not all of them up
    front: a page nothing points to is never read (<code>node .ai-kit/context-tools.cjs usage</code> shows which pages
    agents actually open).</li>
 <li><strong>Data pages.</strong> If you can get a schema file (a DDL dump such as <code>pg_dump --schema-only</code> or a DB viewer's
    "Generate DDL", exported once by a person with a read-only user from a development or QA database),
-   save it as <code>docs/context/data/schema.sql</code> and run
-   <code>node .ai-kit/context-tools.cjs schema-import docs/context/data/schema.sql</code>. It writes one page per table,
+   one file per schema, save it as <code>docs/context/data/&lt;schema&gt;/schema.sql</code> (<code>node .ai-kit/context-tools.cjs schemas</code>
+   prints the command for each schema, and which repo keeps it) and run <code>/context-deep data</code>, which runs
+   <code>schema-import docs/context/data/&lt;schema&gt;/schema.sql --out docs/context/data/&lt;schema&gt;</code>. It writes one page per table,
    linked to the entity, repository, SQL and migrations that use it; the skill then asks you only what the
    code cannot answer (what status values mean, where <code>_id</code> columns without a foreign key point).
    Without one, it writes table pages from migrations, entities and query constants. See

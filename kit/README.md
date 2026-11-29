@@ -132,6 +132,7 @@ node .ai-kit/context-tools.cjs migrate [--dry-run]        # upgrade page format 
 node .ai-kit/context-tools.cjs schema-import <schema.sql|schema.json> [--out docs/context/data] [--no-code]   # table pages from a DDL dump or tbls, linked to the code
 node .ai-kit/context-tools.cjs review <page|folder> --by <name>   # a person marks pages reviewed (own terminal only)
 node .ai-kit/context-tools.cjs usage [--days 90]                   # which context pages agents opened, and which nobody did
+node .ai-kit/context-tools.cjs next                                # where the setup stands, and the next step (what to say to the agent)
 node .ai-kit/context-tools.cjs names [--all]                       # code names the pages mention, and the ones the code does not have
 node .ai-kit/context-tools.cjs schemas [--write]                   # which repo changes and which reads each database schema
 node .ai-kit/context-tools.cjs external [<name>] [--sync]          # context packs of services we call but do not own; update them
@@ -143,7 +144,8 @@ node .ai-kit/context-tools.cjs mcp                        # MCP server on stdio 
 
 **Names.** A context line that depends on code names it in backticks: `OrderService.remove` (class and
 member), `OrderVoided` (a class, event or field), `deleted_at`, `orders.status` or `billing.invoices.order_id`
-(table and column, looked up in the imported schema exports first), `src/main/.../Order.java` or
+(table and column, looked up in the imported schema exports first), `POST /api/orders/{id}/cancel` (an
+endpoint: looked up in OpenAPI files and controller mappings), `src/main/.../Order.java` or
 `Order.java` (a file). Commands, text with spaces and ALL-CAPS values are not names. `names` lists those the
 code does not have (in a workspace: in any cloned repo); at commit (`--staged`) and with `--base`, the check
 warns about names the change removes, on this repo's pages and the home repo's. Mark a name that lives

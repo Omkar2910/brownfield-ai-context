@@ -106,7 +106,7 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
       <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="pilot.html">Pilot walkthrough →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
     </header>
     
-<p>Kit 2.6.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+<p>Kit 2.7.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in <a href="index.html">GUIDE.md</a>; how to roll it out across an organisation is in <a href="org-level.html">ORG-LEVEL.md</a>.</p>
 <h2 id="summary">Summary</h2>
 <p>The AI Context Kit (MIT licence) is a set of plain files installed into each repo that gives AI coding
@@ -245,7 +245,7 @@ script.</p>
 <td>Drafts <code>AGENTS.md</code>, rule files, architecture and traps from five questions and the code</td>
 </tr>
 <tr>
-<td><code>/context-create deep</code></td>
+<td><code>/context-deep</code></td>
 <td>One page at a time, when a story or a mistake shows the knowledge is needed</td>
 <td>Writes in-depth pages and table pages that name their code, with Unverified lists</td>
 </tr>
@@ -329,7 +329,7 @@ the result whether or not the agent hooks run.</p>
 <td>Context tool</td>
 <td><code>.ai-kit/context-tools.cjs</code> (one file, no dependencies)</td>
 <td>Called by every check below</td>
-<td>Reads page names, anchors and page metadata; <code>check</code>, <code>names</code>, <code>schemas</code>, <code>external</code>, <code>pack</code>, <code>status</code>, <code>doctor</code>, <code>readiness</code>, <code>pages-for</code> (pages that anchor or name a file; in a workspace also the product pages), <code>migrate</code>, <code>schema-import</code>, <code>review</code>, <code>usage</code>, <code>conventions</code>, <code>ci</code>, <code>mcp</code> and four hook commands; logs each hook run and each context page an agent opens in <code>.git/ai-kit/</code></td>
+<td>Reads page names, anchors and page metadata; <code>next</code> (where the setup stands and the next step), <code>check</code>, <code>names</code>, <code>schemas</code> (owners and export commands), <code>external</code>, <code>pack</code>, <code>status</code>, <code>doctor</code>, <code>readiness</code>, <code>pages-for</code> (pages that anchor or name a file; in a workspace also the product pages), <code>migrate</code>, <code>schema-import</code>, <code>review</code>, <code>usage</code>, <code>conventions</code>, <code>ci</code>, <code>mcp</code> and four hook commands; logs each hook run and each context page an agent opens in <code>.git/ai-kit/</code></td>
 </tr>
 <tr>
 <td>Agent hooks</td>
@@ -495,6 +495,12 @@ no name to point at (a folder convention, a config file). In the home repo they 
 commit; a changed anchored file warns. In a test on a 31-page product (14 runs, Claude Code), pages with and
 without anchors gave the same results: the agent found the pages by searching for the names it was about to
 change before it edited, so the kit no longer asks for anchors on every line.</p>
+<p><strong>Product flows are contracts.</strong> A flow page in the home repo holds what passes between repos for a
+feature: the endpoint with its fields and responses (<code>POST /api/orders/{id}/cancel</code>), the events and their
+fields, who listens, and the rules across the boundaries (publish after commit, what happens when one side
+fails). How each repo implements its side is in that repo's area page, linked from the step, so an internal
+change updates only that repo's page in its own pull request. Endpoint paths are checked against the OpenAPI
+files and the controllers' mappings, like other names; a flow page over 60 lines warns.</p>
 <p><strong>Services you do not own.</strong> A service another team owns (an authorization service, a vendor's identity
 provider) is known through its <strong>context pack</strong>: <code>README.md</code>, its API contract, pages for callers and
 <code>pack.json</code> with a version, published by the owner or written by your team until they do. One read-only copy
@@ -934,7 +940,7 @@ agent itself, under the organisation's existing Copilot (or Claude) licence and 
 <tr>
 <td>Schema export (run by a person: <code>pg_dump --schema-only</code>, a DB viewer's "Generate DDL", or tbls)</td>
 <td>The database it is pointed at</td>
-<td><code>docs/context/data/schema.sql</code></td>
+<td><code>docs/context/data/&lt;schema&gt;/schema.sql</code> in the repo that migrates it (shared: the home repo)</td>
 <td>Structure only, read-only user, never production. The kit itself never connects to a database</td>
 </tr>
 <tr>

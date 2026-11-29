@@ -11,6 +11,9 @@
  *   doctor                         Is the kit wired up? Hook files, git hook, harness settings, last hook runs.
  *   readiness [--json]             Context readiness score (0-100) over 12 dimensions.
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
+ *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
+ *                                  missing, draft or reviewed. The menu of /context-deep.
+ *   next [--json]                  Where the setup stands and the one thing to do next (what to say to the agent).
  *   names [--json] [--all]         Code names the pages mention in backticks, and the ones the code does not have.
  *   external [<name>] [--sync]     Services we call but do not own: their context packs, versions, and updates
  *                                  from the source in catalog.json "external" (a folder with a pack.json).
@@ -102,6 +105,7 @@ function globToRegex(glob) {
 const CONTEXT_RES = CONTEXT_GLOBS.map(globToRegex);
 const STEWARD_RES = STEWARD_GLOBS.map(globToRegex);
 const isContextFile = rel => CONTEXT_RES.some(r => r.test(rel));
+const FLOW_MAX_LINES = Number(process.env.CONTEXT_FLOW_MAX_LINES) || 60;
 // A copy of another team's context pack (context/external/<service>/ or docs/context/external/<service>/).
 // Read like any page, but its anchors and names point into the provider's code, not ours: not checked here.
 // our-usage.md next to it is ours (how our code calls the service) and is checked as usual.
@@ -296,7 +300,11 @@ function unregistered(home) {
 // `orders.id`, `src/main/.../Order.java`. The check looks each name up in the code (git grep) and in the
 // schema exports, and warns when a page names something the code no longer has. It needs no anchors.
 const NAME_EXT = /\.(md|mdc|json|ya?ml|java|kt|kts|ts|tsx|js|jsx|mjs|cjs|sql|ddl|xml|html|scss|css|properties|txt|sh|ps1|py|gradle|toml)$/i;
+// An endpoint: "POST /api/orders/{id}/cancel" or "/api/orders/{id}/cancel" (two segments or more).
+const ENDPOINT_RE = /^(?:(GET|POST|PUT|PATCH|DELETE)\s+)?(\/[A-Za-z0-9_\-{}.:]+(?:\/[A-Za-z0-9_\-{}.:]+)+)\/?$/;
+const normPath = p => p.replace(/\{[^}]*\}/g, '{}').replace(/:[A-Za-z_]\w*/g, '{}').replace(/\/+/g, '/').replace(/\/$/, '');
 function nameKind(raw) {
+  if (ENDPOINT_RE.test(raw.trim())) return 'endpoint';
   const t = raw.replace(/\(\)$/, '');
   if (t.length < 4 || t.length > 160 || /[\s<>{}"'=,;|*$@\\]/.test(t) || /^[a-z]+:\/\//i.test(t) || /^[-.]/.test(t)) return null;
   if (t.includes('/')) return NAME_EXT.test(t) && !t.includes('...') && !t.startsWith('/') && !/^[A-Za-z0-9_.-]+:/.test(t) ? 'path' : null;
@@ -363,6 +371,28 @@ function filesAt(repo, rev) {
   return (out || '').split('\0').filter(Boolean);
 }
 const showAt = (repo, rev, rel) => rev === null ? (() => { try { return fs.readFileSync(path.join(repo, rel), 'utf8'); } catch { return null; } })() : git(repo, ['show', (rev === ':' ? ':' : rev + ':') + rel]);
+// Endpoints a repo serves: the paths in its OpenAPI files, and its controllers' mappings (class prefix + method).
+function endpointsAt(repo, rev, files) {
+  const out = new Set();
+  let sources = 0;
+  for (const f of files) {
+    const isApi = /(^|\/)[^/]*(openapi|swagger)[^/]*\.(ya?ml|json)$/i.test(f), isCtl = /(Controller|Resource|Endpoint|Api)\.(java|kt)$/.test(f);
+    if ((!isApi && !isCtl) || TEST_RE.test(f) || isPackFile(f)) continue;
+    const t = showAt(repo, rev, f); if (!t) continue;
+    sources++;
+    if (isApi) { for (const m of t.matchAll(/^\s{0,4}["']?(\/[^\s"':]*)["']?\s*:/gm)) out.add(normPath(m[1])); continue; }
+    const head = t.split(/\bclass\b/)[0];
+    const lit = a => [...(a || '').matchAll(/"([^"]*)"/g)].map(x => x[1]);
+    const cm = /@RequestMapping\s*\(([^)]*)\)/.exec(head);
+    const prefixes = cm ? (lit(cm[1]).length ? lit(cm[1]) : ['']) : [''];
+    const body = t.slice(head.length);
+    for (const m of body.matchAll(/@(Get|Post|Put|Delete|Patch|Request)Mapping\s*(?:\(([^)]*)\))?/g)) {
+      const paths = lit(m[2]).length ? lit(m[2]) : [''];
+      for (const pre of prefixes) for (const pp of paths) out.add(normPath(('/' + pre + '/' + pp).replace(/\/+/g, '/')));
+    }
+  }
+  return { set: out, sources };
+}
 // Columns from every schema export a repo has imported: "table.column" and "schema.table.column".
 function schemaColumns(repo, rev, files) {
   const cols = new Set(), tables = new Set();
@@ -388,15 +418,19 @@ function schemaColumns(repo, rev, files) {
 // Which of these names the code (in any of the repos) has, at a revision. Returns a Set of names.
 function namesPresent(scopes, names) {
   const present = new Set();
+  let endpointSources = false;
   const uniq = [...new Map(names.map(n => [n.name, n])).values()];
   for (const { repo, rev } of scopes) {
     const todo = uniq.filter(n => !present.has(n.name));
     if (!todo.length) break;
     const files = filesAt(repo, rev);
     const sc = todo.some(n => n.kind === 'dotted') ? schemaColumns(repo, rev, files) : null;
+    const ep = todo.some(n => n.kind === 'endpoint') ? endpointsAt(repo, rev, files) : null;
+    if (ep && ep.sources) endpointSources = true;
     const words = new Set();
     for (const n of todo) {
-      if (n.kind === 'path') { if (files.some(f => f === n.name || f.endsWith('/' + n.name))) present.add(n.name); }
+      if (n.kind === 'endpoint') { if (ep.set.has(normPath(ENDPOINT_RE.exec(n.name.trim())[2]))) present.add(n.name); }
+      else if (n.kind === 'path') { if (files.some(f => f === n.name || f.endsWith('/' + n.name))) present.add(n.name); }
       else if (n.kind === 'file') { if (files.some(f => path.posix.basename(f) === n.name)) present.add(n.name); }
       else if (n.kind === 'dotted') {
         const k = n.name.toLowerCase(), tbl = k.split('.').slice(0, -1).join('.');
@@ -418,6 +452,8 @@ function namesPresent(scopes, names) {
       else if (n.kind === 'member') { const [c, m] = n.name.split('.'); if (shareFile(found, c, m)) present.add(n.name); }
     }
   }
+  // No repo in scope has controllers or an OpenAPI file: endpoints cannot be judged, so none is reported.
+  if (!endpointSources) for (const n of uniq) if (n.kind === 'endpoint') present.add(n.name);
   return present;
 }
 // Lines removed by this change (commit: staged; pull request: since the merge base); null when no change.
@@ -490,6 +526,12 @@ function runCheck(repo, { base, strict } = {}) {
     for (const p of productAnchors(repo)) if (!a.files.some(f => p.re.test(f))) warnings.push(`${p.file}:${p.line}  a product page anchors a file this repo no longer has: update the page in the home repo`);
   }
   for (const w of ownershipFindings(repo, home, a.changed)) warnings.push(w);
+  // Product flows are contracts between repos: hand-offs, not one repo's internals (those go in its area page).
+  for (const f of a.ctx.contextFiles.filter(x => /^context\/flows\/[^/]+\.md$/.test(x))) {
+    let t = ''; try { t = readText(repo, f); } catch { continue; }
+    const body = t.replace(/^---[\s\S]*?\n---/, '').split(/\r?\n/).filter(l => l.trim()).length;
+    if (body > FLOW_MAX_LINES) warnings.push(`${f}  is ${body} lines: a product flow holds the hand-offs between repos (about 10 steps and the rules across the boundaries). Move what happens inside one repo to that repo's area page and link it`);
+  }
   if (!flag('--no-names')) {
     const nf = nameFindings(repo, namePages(repo, a.ctx.contextFiles, home), { base, changed: a.changed, home });
     const shown = nf.slice(0, base || STAGED ? 30 : 12);
@@ -723,6 +765,8 @@ function hookSessionStart(input) {
     user = `AI context kit (product workspace): ${ms.length} repo(s)${noContext.length ? `, no context yet: ${noContext.join(', ')}` : ''}${extra.length ? `, not registered: ${extra.map(d => path.basename(d)).join(', ')}` : ''}.`;
   }
   lines.push('Context files describe this code; when an edit changes what a context line says, the line is updated in the same change.');
+  // The one next step for the setup, when there is one (cheap: no database scan at chat start).
+  try { const n = nextSteps(repo, { quick: true }).todo[0]; if (n && !/story-start/.test(n.say)) lines.push(`Setup, next: ${n.say} (${n.why}). Full list: node .ai-kit/context-tools.cjs next`); } catch { /* best effort */ }
   addContext('SessionStart', lines.join('\n'), user);
   return { notes: lines.length, broken: a.broken.length };
 }
@@ -1147,7 +1191,7 @@ function computeReadiness(repo) {
   const gaps = [...rows].sort((x, y) => y.lost - x.lost).filter(r => r.lost > 0).slice(0, 3).map(r => {
     const how = r.id === 'provenance' ? 'name the code each statement is about in backticks (`OrderService.cancel`, `orders.status`), or anchor it'
       : r.id === 'freshness' ? 'fix broken anchors, run /context-update, re-review old pages'
-      : r.cap === 0 ? (r.id === 'code-understanding' ? 'run /context-create and build the code map' : 'no page yet: run /context-create deep')
+      : r.cap === 0 ? (r.id === 'code-understanding' ? 'run /context-create and build the code map' : 'no page yet: run /context-deep')
       : r.cap <= 2 ? 'page is a draft or has broken anchors: owner reviews it, sets status: stable and adds a verified entry'
       : r.cap === 3 ? 'statements without code names, stale or old review: name the code, /context-update, re-review'
       : r.cap === 4 ? 'independent review by a second person (needed for 5)'
@@ -1323,6 +1367,22 @@ function defaultSchema(repo, files) {
   }
   return null;
 }
+// The database a repo connects to, from its JDBC URL: { engine, db }.
+function dbOf(repo, files) {
+  for (const f of (files || listFilesPlain(repo)).filter(x => /(^|\/)application[^/]*\.(ya?ml|properties)$/i.test(x) && !TEST_RE.test(x)).slice(0, 20)) {
+    let t; try { t = fs.readFileSync(path.join(repo, f), 'utf8'); } catch { continue; }
+    const m = /jdbc:(postgresql|mysql|mariadb|oracle|sqlserver)[^\s"']*?\/\/[^/\s"']+\/([A-Za-z0-9_\-]+)/i.exec(t);
+    if (m) return { engine: m[1].toLowerCase(), db: m[2] };
+  }
+  return null;
+}
+// The command that exports one schema's structure (no data) to where its owner keeps it.
+function exportCommand(schema, db, out) {
+  const name = (db && db.db) || '<database>';
+  if (!db || db.engine === 'postgresql') return `pg_dump --schema-only --no-owner --no-privileges -n ${schema} -h <dev-or-qa-host> -U <read-only-user> ${name} > ${out}`;
+  if (db.engine === 'mysql' || db.engine === 'mariadb') return `mysqldump --no-data --skip-comments -h <dev-or-qa-host> -u <read-only-user> -p ${schema} > ${out}`;
+  return `export the structure of schema ${schema} (no data) with your ${db.engine} tool, as DDL, to ${out}`;
+}
 function schemaUse(repo, name) {
   const files = listFilesPlain(repo);
   const scan = scanCode(repo, files, null);
@@ -1371,12 +1431,36 @@ function cmdSchemas() {
     console.log(`      tables: ${e.tables.slice(0, 8).join(', ')}${e.tables.length > 8 ? ` and ${e.tables.length - 8} more` : ''}`);
     if (r && r.confirmed && (r.owner || null) !== e.owner) console.log(`      recorded owner: ${r.owner || 'shared'} (confirmed). The code now says otherwise: check with the teams.`);
   }
+  // Where each schema's export goes, and the command: read-only user, development or QA copy, never production.
+  const where = schemaHomes(home, found, recorded);
+  if (where.length) {
+    console.log('\nExport each schema once, structure only, with a read-only user on a development or QA copy (never production):');
+    for (const w of where) console.log(w.exported ? `  ✓ ${w.schema}: exported (${w.rel})` : `  ${w.schema}: ${exportCommand(w.schema, w.db, w.rel)}`);
+    if (where.some(w => !w.exported)) console.log('Then, in the repo that keeps it: /context-deep data (or: node .ai-kit/context-tools.cjs schema-import <file> --out <its folder>).');
+  }
   if (!flag('--write')) { console.log(cat ? '\nConfirm or correct it, then record it: node .ai-kit/context-tools.cjs schemas --write (sets "schemas" in catalog.json; edit "owner" there, and set "confirmed": true).' : '\n(One repo: nothing to record. In a product workspace, run this in the home repo.)'); return; }
   if (!cat) { console.log('No catalog.json: run this in the home repo of a product workspace.'); process.exitCode = 2; return; }
   cat.schemas = found.map(e => { const r = recorded.get(e.schema); return r && r.confirmed ? { ...r, changedBy: e.changedBy, readBy: e.readBy } : { schema: e.schema, owner: e.owner, changedBy: e.changedBy, readBy: e.readBy, confirmed: false }; });
   for (const [k, r] of recorded) if (!found.some(e => e.schema === k)) cat.schemas.push(r);
   fs.writeFileSync(catPath, JSON.stringify(cat, null, 2) + '\n');
   console.log(`\nRecorded ${cat.schemas.length} schema(s) in catalog.json. A person confirms each owner there ("confirmed": true).`);
+}
+// Per schema: the folder its export belongs in (relative to the home repo), whether it is there, and the database.
+function schemaHomes(home, found, recorded) {
+  const repoDir = name => (members(home).find(m => m.name === name) || {}).dir;
+  return found.filter(e => e.layout !== 'no-migrations').map(e => {
+    const r = recorded && recorded.get(e.schema);
+    const owner = (r && r.confirmed ? r.owner : e.owner) || null;
+    const dir = owner ? repoDir(owner) : home;
+    const sub = owner ? `docs/context/data/${e.schema}` : `context/data/${e.schema}`;
+    const abs = dir && path.join(dir, sub, 'schema.sql');
+    const rel = abs ? toPosix(path.relative(home, abs)) || abs : `${sub}/schema.sql`;
+    const anyOf = (owner ? [owner] : e.changedBy).map(repoDir).filter(Boolean);
+    const dbs = anyOf.map(d => dbOf(d)).filter(Boolean);
+    const db = dbs.length && dbs.every(d => d.db === dbs[0].db) ? dbs[0] : (dbs[0] ? { engine: dbs[0].engine, db: null } : null);   // repos disagree: do not guess
+    const exported = !!abs && exists(abs);
+    return { schema: e.schema, owner, rel, db, exported, dir, sub };
+  }).sort((x, y) => (x.owner ? 0 : 1) - (y.owner ? 0 : 1));
 }
 // A migration in this repo that changes a schema the catalogue says another repo owns.
 function ownershipFindings(repo, home, changed) {
@@ -1489,6 +1573,142 @@ function cmdPack() {
   console.log(`${flag('--dry-run') ? 'Would write' : 'Wrote'} ${name} ${version} to ${path.relative(process.cwd(), out) || '.'}: ${items.length} file(s)`);
   for (const i of items) console.log(`  ${i.to.padEnd(34)} ← ${i.from}`);
   console.log('Publish it where callers get it (the org context repo: external/<name>/), then each caller runs: context-tools external <name> --sync');
+}
+// ---------------------------------------------------------------- in-depth pages
+// The in-depth pages a repo of this kind can have, one per reading dimension, and whether each exists and is
+// reviewed. /context-deep shows this as its menu; next recommends from it.
+const DEEP_PAGES = {
+  service: ['architecture', 'domain', 'data', 'api', 'dependencies', 'security', 'testing', 'operations'],
+  ui: ['architecture', 'domain', 'screens', 'api', 'dependencies', 'security', 'testing', 'operations'],
+  library: ['architecture', 'domain', 'dependencies', 'testing'],
+};
+const DEEP_WHAT = { architecture: 'modules, entry points, request flow', domain: 'business rules and status lifecycles', data: 'tables: one export per schema, a page per table',
+  api: 'endpoints it serves and calls, errors', dependencies: 'services, queues, libraries it relies on', security: 'authentication, permissions, secrets',
+  testing: 'test layers, data, how to run them', operations: 'config, environments, logs, pipelines', screens: 'screens, routes, states' };
+function repoKind(repo, files) {
+  const home = workspaceHome(repo), cat = home && readJson(path.join(home, 'catalog.json'));
+  const entry = cat && (cat.repos || []).find(r => path.resolve(home, '..', r.name) === path.resolve(repo) || r.name === path.basename(repo));
+  if (entry && entry.type) return /mfe|ui/.test(entry.type) ? 'ui' : entry.type === 'library' ? 'library' : 'service';
+  if (files.some(f => /(^|\/)angular\.json$/.test(f) || /\.component\.ts$/.test(f))) return 'ui';
+  if (files.some(f => /(^|\/)(pom\.xml|build\.gradle(\.kts)?)$/.test(f)) && files.some(f => /Controller\.(java|kt)$|Application\.(java|kt)$/.test(f))) return 'service';
+  return files.some(f => /(^|\/)pom\.xml$/.test(f)) ? 'service' : 'library';
+}
+function deepPages(repo) {
+  const files = listFilesPlain(repo);
+  const kind = repoKind(repo, files);
+  const statusOf = rel => { let t; try { t = fs.readFileSync(path.join(repo, rel), 'utf8'); } catch { return 'missing'; } const st = (fmGet(frontmatter(t), 'status') || 'draft').toLowerCase(); return st === 'draft' ? 'draft' : 'reviewed'; };
+  const pages = DEEP_PAGES[kind].map(d => {
+    if (d === 'data') {
+      const idx = files.filter(f => /^docs\/context\/data\/(?:[^/]+\/)?index\.md$/.test(f));
+      const hasMig = files.some(f => MIGRATION_RE.test(f) && !TEST_RE.test(f));
+      return { page: 'data', what: DEEP_WHAT.data, file: idx[0] || 'docs/context/data/', status: idx.length ? 'draft' : hasMig ? 'missing' : 'not needed' };
+    }
+    const rel = `docs/context/${d}.md`;
+    return { page: d, what: DEEP_WHAT[d], file: rel, status: statusOf(rel) };
+  });
+  const areas = files.filter(f => /^docs\/context\/[^/]+\.md$/.test(f) && !['index', 'known-traps', ...Object.keys(DEEP_WHAT)].includes(path.posix.basename(f, '.md')) && !isPackFile(f))
+    .map(f => ({ page: `area ${path.posix.basename(f, '.md')}`, what: 'how this repo implements a feature', file: f, status: statusOf(f) }));
+  return { kind, pages, areas };
+}
+function cmdPages() {
+  const repo = resolveRepo({});
+  const { kind, pages, areas } = deepPages(repo);
+  if (flag('--json')) { console.log(JSON.stringify({ repo: path.basename(repo), kind, pages, areas }, null, 2)); return; }
+  console.log(`In-depth pages for ${path.basename(repo)} (${kind}):`);
+  for (const p of pages.concat(areas)) console.log(`  ${({ missing: '○', draft: '◐', reviewed: '●', 'not needed': '·' })[p.status] || ' '} ${p.page.padEnd(22)} ${p.status.padEnd(10)} ${p.what}`);
+  const todo = pages.filter(p => p.status === 'missing').length;
+  console.log(`\n○ missing  ◐ draft (needs review)  ● reviewed. ${todo} missing; each takes someone who knows the code about 30-60 minutes to review.`);
+  console.log('Build them: /context-deep (it asks which: recommended for the next stories, all, or the ones you pick).');
+}
+// ---------------------------------------------------------------- next
+// Where the setup stands, worked out from the files, and the one thing to do next (what to say to the agent).
+function nextSteps(repo, { quick = false } = {}) {
+  const home = workspaceHome(repo);
+  const ws = !!home;
+  const root = home || repo;
+  const done = [], todo = [];
+  const step = (say, why, give) => todo.push({ say, why, give });
+  if (!exists(path.join(repo, '.ai-kit', 'kit.json')) && !ws) { step('set up the AI context kit', 'the kit is not installed here'); return { done, todo }; }
+  done.push(ws ? `kit installed (workspace, home repo ${path.basename(home)})` : 'kit installed');
+  const cat = ws && readJson(path.join(home, 'catalog.json'));
+  const mem = ws ? members(home).filter(m => exists(path.join(m.dir, '.git'))) : [{ name: path.basename(repo), dir: repo }];
+  if (ws) {
+    const extra = unregistered(home);
+    if (extra.length) step(`set up the AI context kit (add ${extra.map(d => path.basename(d)).join(', ')})`, 'repos are open in the workspace but not registered');
+    const thin = ((cat && cat.repos) || []).filter(r => !r.description || !r.owner);
+    if (thin.length) step('fill in the catalogue from the code', `${thin.map(r => r.name).join(', ')}: no description or owner in catalog.json (the agent proposes them and what each repo calls; you confirm)`);
+  }
+  // Repo context, services before UIs.
+  const kind = m => { const r = ((cat && cat.repos) || []).find(x => x.name === m.name); return r && /mfe|ui/.test(r.type || '') ? 1 : 0; };
+  const noCtx = mem.filter(m => !exists(path.join(m.dir, 'AGENTS.md'))).sort((a, b) => kind(a) - kind(b));
+  if (noCtx.length) for (const m of noCtx) step(`/context-create  (in ${m.name})`, 'no AGENTS.md yet: commands, rules, traps, where to look');
+  else done.push(`context in ${mem.length} repo(s)`);
+  // Databases.
+  if (!quick) {
+    const hasMig = mem.some(m => listFilesPlain(m.dir).some(f => MIGRATION_RE.test(f) && !TEST_RE.test(f)));
+    if (hasMig) {
+      const found = schemaOwnership(root);
+      const rec = new Map(((cat && cat.schemas) || []).map(x => [x.schema, x]));
+      if (ws && !rec.size) step('/context-deep data  (it starts with: node .ai-kit/context-tools.cjs schemas)', `${found.length} schema(s) in the migrations, owners not recorded yet: confirm who owns each`);
+      else {
+        const unconf = [...rec.values()].filter(x => !x.confirmed);
+        if (ws && unconf.length) step('confirm the schema owners in catalog.json ("confirmed": true)', `${unconf.map(x => x.schema).join(', ')}: owner proposed from the migrations, not confirmed by a person`);
+        const homes = ws ? schemaHomes(home, found, rec) : found.filter(e => e.changedBy.length).map(e => ({ schema: e.schema, exported: exists(path.join(repo, 'docs/context/data', e.schema, 'schema.sql')) || exists(path.join(repo, 'docs/context/data/schema.sql')), rel: `docs/context/data/${e.schema}/schema.sql`, db: dbOf(repo), owner: path.basename(repo) }));
+        const missing = homes.filter(h => !h.exported);
+        for (const h of missing) step(`/context-deep data  (in ${h.owner || (ws ? path.basename(home) : path.basename(repo))})`, `schema ${h.schema} has no export yet`, exportCommand(h.schema, h.db, h.rel));
+        if (homes.length && !missing.length) done.push(`${homes.length} schema export(s) with table pages`);
+      }
+    }
+  }
+  // Product pages and external services.
+  if (ws) {
+    const flows = listFilesPlain(home).filter(f => /^context\/flows\/[^/]+\.md$/.test(f));
+    if (!noCtx.length && !flows.length) step('/product-context  (in the home repo)', 'no flow pages yet: the hand-offs between repos (events, calls, data other services rely on)');
+    else if (flows.length) done.push(`${flows.length} product flow page(s)`);
+    for (const e of (cat && cat.external) || []) {
+      const dir = path.join(home, e.pack || `context/external/${e.name}`);
+      if (!exists(path.join(dir, 'README.md'))) step(`/context-external create ${e.name}  (attach the context file or contract you have)`, `${e.name} is in catalog.json "external" but has no pack`);
+      else done.push(`context pack for ${e.name}`);
+    }
+  }
+  // In-depth pages the first stories need: the API page of a service other repos call, and the area page each
+  // product flow links to in a repo. Everything else: /context-deep all, or when a story needs it.
+  if (!noCtx.length) {
+    const called = new Set(((cat && cat.repos) || []).flatMap(r => r.calls || []));
+    for (const m of mem) {
+      const dp = deepPages(m.dir);
+      if (dp.kind === 'service' && (ws ? called.has(m.name) : true) && dp.pages.find(p => p.page === 'api').status === 'missing') step(`/context-deep api  (in ${m.name})`, ws ? 'other repos call it: their stories need its endpoints, fields and errors' : 'its endpoints, fields and errors');
+    }
+    if (ws) for (const f of listFilesPlain(home).filter(x => /^context\/flows\/[^/]+\.md$/.test(x))) {
+      let t = ''; try { t = fs.readFileSync(path.join(home, f), 'utf8'); } catch { continue; }
+      for (const m of t.matchAll(/([A-Za-z0-9_.-]+)\/docs\/context\/([A-Za-z0-9_.-]+)\.md/g)) {
+        const mm = mem.find(x => x.name === m[1]);
+        if (mm && !exists(path.join(mm.dir, 'docs/context', m[2] + '.md'))) step(`/context-deep area ${m[2]}  (in ${m[1]})`, `the flow ${path.posix.basename(f)} links to it: how ${m[1]} does its side`);
+      }
+    }
+  }
+  // Reviews.
+  let drafts = 0;
+  for (const m of mem.concat(ws ? [{ name: path.basename(home), dir: home }] : [])) {
+    for (const f of listFilesPlain(m.dir).filter(isContextFile).filter(x => x.endsWith('.md') && !isPackFile(x))) {
+      let t = ''; try { t = fs.readFileSync(path.join(m.dir, f), 'utf8'); } catch { continue; }
+      if (/^status:\s*draft/m.test(frontmatter(t))) drafts++;
+    }
+  }
+  if (drafts && !todo.length) step('ask each page\'s owner to review it: node .ai-kit/context-tools.cjs review <page>  (in their own terminal)', `${drafts} page(s) still draft`);
+  if (!todo.length) step('/story-start <work item id>', 'the context is ready: start a story. More in-depth pages: /context-deep all now, or when a story needs one (/story-finish offers it)');
+  return { done, todo };
+}
+function cmdNext() {
+  const repo = resolveRepo({});
+  const { done, todo } = nextSteps(repo);
+  if (flag('--json')) { console.log(JSON.stringify({ done, todo }, null, 2)); return; }
+  if (done.length) console.log(`Done: ${done.join(' · ')}`);
+  const [first, ...rest] = todo;
+  const act = t => /^(\/|set up|fill in)/.test(t.say) ? `say "${t.say}"` : t.say;   // to the agent, or yourself
+  console.log(`Next: ${act(first)}\n      ${first.why}`);
+  if (first.give) console.log(`      First run this (it needs your database access, so the agent does not):\n        ${first.give}`);
+  if (rest.length) console.log('Then:\n' + rest.slice(0, 6).map(t => `  - ${act(t)}: ${t.why}${t.give ? `\n      ${t.give}` : ''}`).join('\n') + (rest.length > 6 ? `\n  … and ${rest.length - 6} more` : ''));
 }
 function cmdNames() {
   const repo = resolveRepo({});
@@ -2064,7 +2284,7 @@ function cmdSchemaImport() {
   if (p.mismatches.length) { console.log('  Code and schema disagree (fix the code, or export the schema again):'); p.mismatches.slice(0, 20).forEach(x => console.log('    ! ' + x.text)); }
   if (p.questions.length) { console.log(`  Questions for people (${p.questions.length} table(s)):`); p.questions.slice(0, 20).forEach(x => console.log('    ? ' + x)); }
   if (!p.relFile) console.log('  The schema file is outside the repo: pages cannot be checked against it. Copy it to docs/context/data/schema.sql and import again.');
-  console.log('  Next: people write "Meaning" and "Rules and traps" for the tables the main flows use (/context-create deep data asks the questions above), then the owner runs `review`.');
+  console.log('  Next: people write "Meaning" and "Rules and traps" for the tables the main flows use (/context-deep data asks the questions above), then the owner runs `review`.');
 }
 
 // Every schema import recorded in the repo: an index page whose generated block names its schema file.
@@ -2357,9 +2577,9 @@ function cmdDoctor() {
       const reviewed = pages.filter(f => { try { const m = pageMeta(fs.readFileSync(path.join(repo, f), 'utf8')); return m && m.reviewed; } catch { return false; } });
       (d.stale.length || d.mismatches.length ? warn : ok)('data', `${d.src.file}: ${pages.length} table page(s), ${withCode.length} linked to code, ${reviewed.length} reviewed${d.stale.length ? `; ${d.stale.length} out of date (run schema-import ${d.src.file})` : ''}${d.mismatches.length ? `; ${d.mismatches.length} place(s) where code and schema disagree (schema-import lists them)` : ''}`);
       for (const w of d.warns.filter(x => /^A migration was committed/.test(x))) warn('data', w);
-      rules ? ok('data', 'A rule file sends agents to docs/context/data when they touch data code') : warn('data', 'No rule file points agents at docs/context/data: add the "Data access" rule (/context-create deep data does this)');
+      rules ? ok('data', 'A rule file sends agents to docs/context/data when they touch data code') : warn('data', 'No rule file points agents at docs/context/data: add the "Data access" rule (/context-deep data does this)');
     }
-    if (!srcs.length && files.some(f => MIGRATION_RE.test(f) && !SKIP_CODE_RE.test(f))) info('data', 'Migrations found but no table pages. Export the schema to docs/context/data/schema.sql, then /context-create deep data');
+    if (!srcs.length && files.some(f => MIGRATION_RE.test(f) && !SKIP_CODE_RE.test(f))) info('data', 'Migrations found but no table pages. Export the schema to docs/context/data/schema.sql, then /context-deep data');
   }
   const g = graphState(repo);
   if (g) g.stale ? warn('code map', `Graphify map is older than HEAD: graphify update .`) : ok('code map', 'Graphify map current');
@@ -2448,7 +2668,7 @@ function cmdMcp() {
 // ---------------------------------------------------------------- main
 const hooks = { 'session-start': hookSessionStart, 'post-edit': hookPostEdit, stop: hookStop, guard: hookGuard };
 const commands = { check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
-  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
+  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;

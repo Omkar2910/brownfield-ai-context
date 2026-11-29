@@ -61,6 +61,9 @@ normal-size story without an approved plan.
      story uses, and `our-usage.md`. Its rules (permissions, failure handling, limits) bind the plan; the
      plan names the pack version it relied on. No pack for a service the story calls: say so, and offer
      `/context-external create <name>` before planning.
+   - **No page covers an area the story changes** (nothing from `pages-for`, nothing in the index): say so in
+     the pack ("No page covers <area>: planned from the code. /story-finish will offer to write one from
+     what this story verifies."), and read the code more carefully there.
    - If `pages-for` names nothing for a part of the story, look in the index in AGENTS.md (and the home
      repo's AGENTS.md) for that topic and read only the page it points to.
    - Do not list or read whole context folders (`docs/context/`, the home repo's `context/`): a large product

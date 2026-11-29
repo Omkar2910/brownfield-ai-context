@@ -1,6 +1,6 @@
 # AI Context Kit: Architecture
 
-Kit 2.6.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+Kit 2.7.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
 
 ## Summary
@@ -69,7 +69,7 @@ script.
 | Component | When used | What it does |
 | --- | --- | --- |
 | `/context-create` | Once per repo | Drafts `AGENTS.md`, rule files, architecture and traps from five questions and the code |
-| `/context-create deep` | One page at a time, when a story or a mistake shows the knowledge is needed | Writes in-depth pages and table pages that name their code, with Unverified lists |
+| `/context-deep` | One page at a time, when a story or a mistake shows the knowledge is needed | Writes in-depth pages and table pages that name their code, with Unverified lists |
 | `/context-assess` | After review, then each sprint or quarter | Rates each dimension 0–5 within evidence caps; the tool computes the score |
 | `/story-start` | Start of each story | Reads the story, searches every repo in the window, groups repos, sizes the story, creates one change per repo |
 | `/story-finish` | End of each story | Tests per scenario, impact, context check, area page offer, PR description |
@@ -91,7 +91,7 @@ the result whether or not the agent hooks run.
 
 | Component | Installed at | When it runs | What it does |
 | --- | --- | --- | --- |
-| Context tool | `.ai-kit/context-tools.cjs` (one file, no dependencies) | Called by every check below | Reads page names, anchors and page metadata; `check`, `names`, `schemas`, `external`, `pack`, `status`, `doctor`, `readiness`, `pages-for` (pages that anchor or name a file; in a workspace also the product pages), `migrate`, `schema-import`, `review`, `usage`, `conventions`, `ci`, `mcp` and four hook commands; logs each hook run and each context page an agent opens in `.git/ai-kit/` |
+| Context tool | `.ai-kit/context-tools.cjs` (one file, no dependencies) | Called by every check below | Reads page names, anchors and page metadata; `next` (where the setup stands and the next step), `check`, `names`, `schemas` (owners and export commands), `external`, `pack`, `status`, `doctor`, `readiness`, `pages-for` (pages that anchor or name a file; in a workspace also the product pages), `migrate`, `schema-import`, `review`, `usage`, `conventions`, `ci`, `mcp` and four hook commands; logs each hook run and each context page an agent opens in `.git/ai-kit/` |
 | Agent hooks | `.github/hooks/ai-context.json` (Copilot), `.claude/settings.json` (Claude Code) | Chat start, after each edit or read, before the agent finishes | Health note; "this file is described by line 12"; one request to re-check lines the agent's own edits touched; a record of each context page the agent opens, for `usage`. Duplicate calls ignored |
 | Git hooks | `.githooks/pre-commit`, `post-commit`, `post-merge`, `post-checkout` | Commit, merge, branch switch | Refuse commits with broken anchors; warn when the commit removes a name a page mentions (this repo's pages and, in a workspace, the home repo's), when a migration changes a schema another repo owns or several share, and about table pages out of date with the schema file or the code; rebuild the code map in the background |
 | PR template | `.azuredevops/pull_request_template.md` | Every pull request | Checklist: plan reviewed, every scenario tested, knowledge updated |
@@ -145,6 +145,13 @@ no name to point at (a folder convention, a config file). In the home repo they 
 commit; a changed anchored file warns. In a test on a 31-page product (14 runs, Claude Code), pages with and
 without anchors gave the same results: the agent found the pages by searching for the names it was about to
 change before it edited, so the kit no longer asks for anchors on every line.
+
+**Product flows are contracts.** A flow page in the home repo holds what passes between repos for a
+feature: the endpoint with its fields and responses (`POST /api/orders/{id}/cancel`), the events and their
+fields, who listens, and the rules across the boundaries (publish after commit, what happens when one side
+fails). How each repo implements its side is in that repo's area page, linked from the step, so an internal
+change updates only that repo's page in its own pull request. Endpoint paths are checked against the OpenAPI
+files and the controllers' mappings, like other names; a flow page over 60 lines warns.
 
 **Services you do not own.** A service another team owns (an authorization service, a vendor's identity
 provider) is known through its **context pack**: `README.md`, its API contract, pages for callers and
@@ -335,7 +342,7 @@ agent itself, under the organisation's existing Copilot (or Claude) licence and 
 | --- | --- | --- | --- |
 | Context tool, hooks, git hooks | None | Nothing in the working tree; a list of edited files in the system temp folder and a hook log in `.git/ai-kit/` | Exits quietly on any internal error so it cannot break a session |
 | MCP server (optional) | None (stdio only) | Nothing | Read-only answers about the repo's context |
-| Schema export (run by a person: `pg_dump --schema-only`, a DB viewer's "Generate DDL", or tbls) | The database it is pointed at | `docs/context/data/schema.sql` | Structure only, read-only user, never production. The kit itself never connects to a database |
+| Schema export (run by a person: `pg_dump --schema-only`, a DB viewer's "Generate DDL", or tbls) | The database it is pointed at | `docs/context/data/<schema>/schema.sql` in the repo that migrates it (shared: the home repo) | Structure only, read-only user, never production. The kit itself never connects to a database |
 | Installer, setup planner | None | Only the target repos, only new files (plus kit- and org-owned files on upgrade or sync) | `--dry-run` / `plan` preview everything; repos with uncommitted changes are skipped; never commits or pushes |
 | Graphify (optional) | None for `--code-only` | `graphify-out/` locally, not committed | Builds the map from code structure without an AI model |
 | OpenSpec (optional) | None for its commands | `openspec/` in the repo | The agent writes the documents; OpenSpec structures and validates them |

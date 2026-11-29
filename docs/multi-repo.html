@@ -144,7 +144,13 @@ with the home repo.</p>
 </table></div>
 <p><strong>The rule for what goes where:</strong> if one team can change it in one pull request, it lives in that repo. If
 changing it needs two repos to agree, it lives in the home repo. Product pages link down to repo pages and
-never copy them.</p>
+never copy them. A product flow is the <strong>contract</strong> between repos for a feature (the endpoint and its fields
+and responses, the events and their fields, who listens, the rules across the boundaries), about ten steps;
+how each repo implements its side is in that repo's area page, linked from the step. The check warns when a
+flow page passes 60 lines.</p>
+<p><strong>Where you are, and what next:</strong> <code>node .ai-kit/context-tools.cjs next</code> in the home repo (or ask the agent
+"what's next?") works out from the files which step of the setup is next (catalogue, context per repo,
+schema owners and exports, product pages, external services, reviews) and the words to say for it.</p>
 <div class="tablebox"><table>
 <thead>
 <tr>
@@ -250,7 +256,7 @@ node ai-context-kit/kit/install.mjs reports-mfe    --workspace product-context
 </code></pre></div>
 <h3 id="then-in-this-order">Then, in this order</h3>
 <ol>
-<li><strong>Context for each repo, services first:</strong> <code>/context-create</code> in each repo (and <code>/context-create deep data</code>
+<li><strong>Context for each repo, services first:</strong> <code>/context-create</code> in each repo (and <code>/context-deep data</code>
    where a repo owns tables). Each team reviews its own.</li>
 <li><strong>The product picture, last:</strong> <code>/product-context</code> in the home repo. It fills <code>catalog.json</code> (who calls
    whom), writes <code>context/architecture.md</code>, <code>context/glossary.md</code>, one <code>context/flows/&lt;flow&gt;.md</code> per important
@@ -332,7 +338,7 @@ must change in the same pull request as its migrations:</p>
 <p><code>node .ai-kit/context-tools.cjs schemas</code> (in the home repo) proposes this from the code: migrations show who
 creates, alters or fills each table; entities and SQL show who reads. A person confirms or corrects it, and
 <code>schemas --write</code> records it in <code>catalog.json</code> (<code>"schemas"</code>, with <code>"confirmed": true</code> once confirmed).
-<code>/context-create deep data</code> and <code>/product-context</code> both start from it. The home repo keeps
+<code>/context-deep data</code> and <code>/product-context</code> both start from it. The home repo keeps
 <code>context/data/across-services.md</code> for what crosses services only: IDs that point into another service's data,
 and which columns another service reads. Nothing is copied up from the services.</p>
 <h3 id="keeping-the-kit-the-same-everywhere">Keeping the kit the same everywhere</h3>
