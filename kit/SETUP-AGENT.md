@@ -48,8 +48,12 @@ defaults from the scan's "Suggested" line.
 11. **Databases** (if the scan or the repos show migrations): do the services use databases? Then after the
     context the kit works out which service owns each schema and gives the export commands (structure only,
     a read-only user on a development or QA copy, never production).
-12. **Services you call but do not own** (another team's service, a vendor product): which ones, and do you
-    have a context file or an API contract for any of them? Attach or give the paths.
+12. **Context from outside your repos:** services you call but do not own (another team's service, a vendor
+    product), and documents your code must follow (a partner's file format, a regulation, a vendor guide).
+    Which ones, and do you have a file for any of them, in any format or size (a note, a Markdown page, a
+    PDF or Word document, an API contract)? Say you will create a folder for each and show where to put the
+    files (the home repo's `context/external/<name>/sources/`, or `docs/context/external/<name>/sources/` in
+    a single repo); they can also attach them in the chat.
 
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.
@@ -87,8 +91,10 @@ one at a time, in this order:
    (`schemas --write`; `"confirmed": true` for each one they confirmed). Show the export commands it prints,
    one per schema, each writing to its owner's folder; the person runs them (the agent never connects to a
    database). Then `/ctx-deep data` in each owner repo (shared schemas: in the home repo).
-2b. **External services** (if named in question 12): `/ctx-external create <service>` for each, with the
-   file or contract the person gave.
+2b. **Context from outside** (if named in question 12): for each, `node .ai-kit/context-tools.cjs external
+   <name> --new` (in the home repo, or the repo), then tell the person the folder it printed: "Put your files
+   for <name> in <folder>, then say done." Save files they attached in the chat there yourself, unchanged.
+   Then `/ctx-external create <name>`. Nothing given yet: say `next` will remind them.
 3. **Product pages** (if chosen), after the repos have context: follow the `ctx-product` skill in the home
    repo.
 4. **Pull request check in an existing pipeline** (if chosen): open the snippet the plan names in `<kit>/kit/snippets/`, find
@@ -109,7 +115,8 @@ plan and run with `--upgrade yes`. The plan adds the follow-up steps itself (pag
 | "add Claude Code" / "we also use Codex" | Plan with the extra tool in `--tools` |
 | "what's next?" / "where are we?" | `node .ai-kit/context-tools.cjs next` in the home repo (or the repo): say what is done, offer the next step with the words to say |
 | "is it working?" / "check everything" | `scan`, then `doctor` in the home repo (or each repo), explained in plain words |
-| "we call another team's service" / gives a context file | `/ctx-external create <service>` with the file |
+| "we call another team's service" / "I have a context file" / gives a document | `external <name> --new`, show where to put the file (or save the attached one there, unchanged), then `/ctx-external create <name>` |
+| "share this pack with team X" | `/ctx-external share <name>` |
 | "here is the schema export" / gives a .sql path | Move it to the folder `schemas` names for that schema, then `/ctx-deep data` there |
 | "upgrade the kit" | The upgrade steps above |
 | "add the pull request check" | Ask which of the three ways, then plan with `--ci` |

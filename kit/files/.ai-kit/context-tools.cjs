@@ -1495,7 +1495,8 @@ function readPack(dir) {
   const meta = readJson(path.join(dir, 'pack.json'));
   const files = []; const walkDir = (d, rel) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const r = rel ? `${rel}/${e.name}` : e.name; if (e.isDirectory()) walkDir(path.join(d, e.name), r); else files.push(r); } };
   try { walkDir(dir, ''); } catch { /* none */ }
-  return { meta, files: files.filter(f => f !== 'our-usage.md') };
+  // our-usage.md and sources/ (the files the team was given, kept as they came) are ours: never synced or removed.
+  return { meta, files: files.filter(f => f !== 'our-usage.md' && !f.startsWith('sources/')), sources: files.filter(f => f.startsWith('sources/')) };
 }
 const hashFile = f => { try { return crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 12); } catch { return null; } };
 function cmdExternal() {
@@ -1506,8 +1507,18 @@ function cmdExternal() {
   const dirs = packDirs(home);
   if (home !== repo) for (const [k, v] of packDirs(repo)) if (!dirs.has(k)) dirs.set(k, path.relative(home, path.join(repo, v)).split(path.sep).join('/'));
   const names = [...new Set([...listed.keys(), ...dirs.keys()])].sort();
-  if (!names.length) { console.log('No external services: none in catalog.json "external", no context/external/<name>/ folder.'); return; }
   const sync = flag('--sync'), only = positional()[0];
+  if (flag('--new')) {
+    if (!only || !/^[a-z0-9][a-z0-9._-]*$/.test(only)) { console.log('Usage: external <name> --new   (name: lowercase, e.g. ciam-service or partner-file-format)'); process.exitCode = 2; return; }
+    const base = workspaceHome(repo) ? 'context/external' : (exists(path.join(repo, 'catalog.json')) ? 'context/external' : 'docs/context/external');
+    const rel = dirs.get(only) || `${base}/${only}`;
+    fs.mkdirSync(path.join(home, rel, 'sources'), { recursive: true });
+    console.log(`Created ${path.join(home, rel, 'sources')}/`);
+    console.log(`Put the files you have for ${only} there, in any format: a Markdown or text note, a PDF or Word document, an OpenAPI or AsyncAPI file, a wiki export. They are kept as they are, as the reference.`);
+    console.log(`Then say to the agent: /ctx-external create ${only}`);
+    return;
+  }
+  if (!names.length) { console.log(`No external context yet: none in catalog.json "external", no context/external/<name>/ folder. Start one: ${toolCmd} external <name> --new`); return; }
   let problems = 0;
   for (const name of names) {
     if (only && name !== only) continue;
@@ -1516,16 +1527,18 @@ function cmdExternal() {
     const dir = path.resolve(home, rel);
     const p = readPack(dir);
     const v = p.meta && p.meta.version;
-    console.log(`${name}: ${exists(dir) ? `pack ${v || '(no version)'} in ${rel}` : `no pack yet (expected in ${rel})`}${e.owner || (p.meta && p.meta.owner) ? `, owner ${e.owner || p.meta.owner}` : ''}`);
+    const kind = (p.meta && p.meta.kind) || e.kind || 'service';
+    console.log(`${name}${kind === 'reference' ? ' (reference)' : ''}: ${exists(dir) ? (p.meta || p.files.length ? `pack ${v || '(no version)'} in ${rel}` : `files given, no pack written yet, in ${rel}`) : `no pack yet (expected in ${rel})`}${p.sources.length ? ` · ${p.sources.length} source file(s)` : ''}${e.owner || (p.meta && p.meta.owner) ? `, owner ${e.owner || p.meta.owner}` : ''}`);
     const issues = [];
-    if (!listed.has(name) && cat) issues.push('not in catalog.json "external": add it, with who calls it ("calledBy")');
-    if (exists(dir)) {
+    if (!listed.has(name) && cat && (p.meta || p.files.length)) issues.push('not in catalog.json "external": add it, with who calls it ("calledBy")');
+    if (exists(dir) && !p.meta && !p.files.length && p.sources.length) issues.push(`files are in ${rel}/sources/ but no pack is written yet: say /ctx-external create ${name}`);
+    else if (exists(dir)) {
       if (!p.meta) issues.push('no pack.json (name, version, owner, source)');
       if (!p.files.includes('README.md')) issues.push('no README.md (what it does, how to call it, what never to do)');
-      if (!exists(path.join(dir, 'our-usage.md'))) issues.push('no our-usage.md: how our code calls it, naming our classes');
+      if (!exists(path.join(dir, 'our-usage.md'))) issues.push(`no our-usage.md: how our code ${kind === 'reference' ? 'follows' : 'calls'} it, naming our classes`);
       if (e.version && v && e.version !== v) issues.push(`catalog.json says version ${e.version}, the pack is ${v}`);
-      for (const f of p.files) { let t = ''; try { t = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; } if (SECRET_RE.test(t)) issues.push(`${f} looks like it holds a secret: remove it`); }
     }
+    if (exists(dir)) for (const f of [...p.files, ...p.sources]) { if (!/\.(md|txt|ya?ml|json|xml|csv|sql|properties|adoc|html?)$/i.test(f)) continue; let t = ''; try { t = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; } if (SECRET_RE.test(t)) issues.push(`${f} looks like it holds a secret: remove it before committing`); }
     // The source: a folder with a pack.json (a provider repo's published pack, the org context repo).
     const src = e.source && !/^[a-z]+:\/\//i.test(e.source) && !/hand-written/i.test(e.source) ? path.resolve(home, e.source) : null;
     if (src && exists(path.join(src, 'pack.json'))) {
@@ -1667,8 +1680,13 @@ function nextSteps(repo, { quick = false } = {}) {
     else if (flows.length) done.push(`${flows.length} product flow page(s)`);
     for (const e of (cat && cat.external) || []) {
       const dir = path.join(home, e.pack || `context/external/${e.name}`);
-      if (!exists(path.join(dir, 'README.md'))) step(`/ctx-external create ${e.name}  (attach the context file or contract you have)`, `${e.name} is in catalog.json "external" but has no pack`);
+      if (!exists(path.join(dir, 'README.md'))) step(`/ctx-external create ${e.name}`, `${e.name} is in catalog.json "external" but has no pack`, `put the files you have for it in ${path.relative(home, dir).split(path.sep).join('/')}/sources/ first (any format), or attach them in the chat`);
       else done.push(`context pack for ${e.name}`);
+    }
+    const listedNames = new Set(((cat && cat.external) || []).map(e => e.name));
+    for (const [name, rel] of packDirs(home)) {
+      if (listedNames.has(name) || exists(path.join(home, rel, 'README.md'))) continue;
+      step(`/ctx-external create ${name}  (uses the files in ${rel}/sources/)`, `${rel}/ has files but no pack yet`);
     }
   }
   // In-depth pages the first stories need: the API page of a service other repos call, and the area page each

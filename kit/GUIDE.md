@@ -212,6 +212,7 @@ instead of `/opsx-propose`.
 | --- | --- | --- |
 | `/ctx-create` | Once per repo | A lean `AGENTS.md`, two to four rule files, an architecture page and a traps page, after five questions to you |
 | `/ctx-deep` | After that, one page at a time | In-depth pages per area: architecture, business rules, screens, data and table pages, API, dependencies, security, testing, operations, decisions |
+| `/ctx-external <name>` | You have a file about another team's service, a vendor product or a partner document; or a story calls a service you do not own | It tells you where to put the file (`context/external/<name>/sources/`), keeps it as the reference, and writes a short pack from it (see [EXTERNAL-CONTEXT.md](../EXTERNAL-CONTEXT.md)) |
 | `/ctx-assess` | After pages are reviewed | A readiness score from 0 to 100, with the three biggest gaps |
 | `/ctx-update` | When a check says context is out of date, after a database migration, after a kit upgrade | Only the out-of-date lines fixed |
 | `/ctx-learn` | When the agent got something wrong | The correction turned into a one-line rule in the right file |

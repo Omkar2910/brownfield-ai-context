@@ -1,8 +1,10 @@
 {
-  "name": "<service-name>",
-  "version": "<the API version we use, e.g. 1.4.0>",
-  "owner": "<team that owns the service>",
-  "source": "hand-written | <path of the published pack, e.g. ../org-context/external/<service-name>>",
+  "name": "<name, e.g. ciam-service or partner-file-format>",
+  "kind": "service | reference",
+  "version": "<the API or document version we use, e.g. 1.4.0>",
+  "owner": "<team or company that owns it>",
+  "source": "hand-written | <path of the published pack, e.g. ../org-context/external/<name>>",
+  "sources": ["sources/<each file it was written from>"],
   "reviewedBy": "",
   "reviewedAt": ""
 }

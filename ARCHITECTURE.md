@@ -78,7 +78,7 @@ script.
 | `/ctx-update` | When checks flag stale lines, after a migration or a kit upgrade | Fixes only the flagged lines; converts page format; refreshes table pages |
 | `/ctx-learn` | When the agent was corrected | Turns the correction into a permanent rule |
 | `/ctx-onboard` | A new joiner's first day | 30-minute guided tour from the same knowledge |
-| `/ctx-external` | A story calls a service you do not own, or others call yours | Creates, publishes or updates a service's context pack (see [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)) |
+| `/ctx-external` | You have a file about something outside your repos, a story calls a service you do not own, or others call yours | Keeps your files in the pack's `sources/` as the reference; creates, shares, publishes or updates the context pack of a service or a reference document (see [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)) |
 | `/ctx-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | Follows `kit/SETUP-AGENT.md`: asks once, shows the setup plan, runs it after a yes |
 | Context-steward agent | Monthly or on request | A restricted agent that may only edit knowledge files; a guard hook blocks code and org-rule edits |
 | Design-reviewer agent | After the change's documents exist | Read-only review with no memory of the chat that wrote the plan: traceability, truth to the code, rules, contracts, tests, context impact |

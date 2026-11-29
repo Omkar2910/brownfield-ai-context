@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.9.0 (November 2026)
+
+**Added**
+- **A place for the files you have:** `context-tools external <name> --new` creates
+  `context/external/<name>/sources/` (or `docs/context/external/<name>/sources/` in a single repo). Any format
+  or size goes there and is kept as it came, as the reference; `/ctx-external create` reads it first and uses
+  a short, clear file nearly as it is. Setup (question 12) and `/ctx-external` ask whether you have a file and
+  say where to put it; `next` reminds you when a folder has files but no pack. Text files in `sources/` are
+  checked for passwords and keys.
+- **Reference documents**, not only services: `"kind": "reference"` for a partner's file format, a regulation,
+  a vendor guide or another team's library rules.
+- **`/ctx-external share`**: gives a pack you wrote to another team or product (without your `our-usage.md`),
+  with one shared source everyone updates from.
+- [EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md): a quick start for "I have a file", reference documents, sharing.
+
 ## 2.8.0 (November 2026)
 
 **Added**

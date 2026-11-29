@@ -439,4 +439,14 @@ echo "21. Related stories"
 grep -q "just this story" "$S/ctx-story-start/SKILL.md" && grep -q "## Several stories" "$S/ctx-story-start/SKILL.md" && ok "/ctx-story-start offers related stories" || bad "related stories"
 grep -q "## Story set" "$S/ctx-story-start/references/story-pack.template.md" && grep -q "Story set" "$S/ctx-story-finish/SKILL.md" && ok "story set tracked in the pack and finished in order" || bad "story set"
 
+echo "22. External context: the files you have"
+X="$T/xt"; mkrepo "$X"; $I "$X" --tool copilot >/dev/null
+out=$(cd "$X" && node $CT external partner-format --new); has "$out" "docs/context/external/partner-format/sources/" "external --new: creates the folder and says where to put files"
+printf 'Rows: id;status\npassword: hunter2hunter2\n' > "$X/docs/context/external/partner-format/sources/spec.txt"
+out=$(cd "$X" && node $CT external); has "$out" "files given, no pack written yet" "external: files given, pack not written"
+has "$out" "spec.txt looks like it holds a secret" "external: checks the files you were given for secrets"
+printf '{"name":"partner-format","version":"1","kind":"reference"}' > "$X/docs/context/external/partner-format/pack.json"; echo '# Partner format' > "$X/docs/context/external/partner-format/README.md"
+out=$(cd "$X" && node $CT external); has "$out" "partner-format (reference): pack 1" "external: a reference pack, sources counted"
+grep -q "## share <name>" "$KIT/kit/files/.github/skills/ctx-external/SKILL.md" && grep -q "sources/" "$KIT/kit/SETUP-AGENT.md" && ok "/ctx-external share; setup says where to put files" || bad "share/setup"
+
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

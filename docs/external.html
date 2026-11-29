@@ -83,9 +83,11 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
     <div class="toc">
 <ul>
 <li><a href="#contents">Contents</a></li>
+<li><a href="#0-quick-start-you-have-a-file">0. Quick start: you have a file</a></li>
 <li><a href="#1-what-a-context-pack-is">1. What a context pack is</a></li>
 <li><a href="#2-where-it-lives">2. Where it lives</a></li>
-<li><a href="#3-creating-a-pack-for-a-service-you-call">3. Creating a pack for a service you call</a></li>
+<li><a href="#3-creating-a-pack-from-what-you-have">3. Creating a pack from what you have</a></li>
+<li><a href="#3b-sharing-a-pack-you-wrote">3b. Sharing a pack you wrote</a></li>
 <li><a href="#4-publishing-a-pack-for-a-service-you-own">4. Publishing a pack for a service you own</a></li>
 <li><a href="#5-how-a-story-uses-it">5. How a story uses it</a></li>
 <li><a href="#6-updating-it-and-what-the-checks-do">6. Updating it, and what the checks do</a></li>
@@ -99,21 +101,26 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
   <main>
     <header class="top">
       <p class="eyebrow">VS Code + GitHub Copilot · OpenSpec · brownfield services</p>
-      <h1>External services: context packs</h1>
+      <h1>External context: context packs</h1>
       <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="pilot.html">Pilot walkthrough →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
     </header>
     
-<p>Kit 2.6 · for developers and tech leads whose code calls services they do not own.</p>
+<p>Kit 2.9 · for developers and tech leads whose code calls services they do not own, or must follow documents
+that come from outside the team.</p>
 <p>Your code calls services another team owns, such as an authorization service, a customer-identity service
 or a notification service, and vendor products like an identity provider. Their code is not in your
 workspace, so neither the agent nor the kit's checks can read it. This page explains how the kit handles
 them. The owner publishes a short <strong>context pack</strong>, you keep one read-only copy, and your own notes on how
 you call the service sit next to it.</p>
+<p>The same works for <strong>reference documents</strong> your code must follow but does not call: a partner's file format,
+a regulation, a vendor's integration guide, another team's rules for its library. And it works from whatever
+you have: a ten-line note, a Markdown page, a PDF, a Word document or an API contract.</p>
 <h2 id="contents">Contents</h2>
-<ol>
+<ol start="0">
+<li><a href="#0-quick-start-you-have-a-file">Quick start: you have a file</a></li>
 <li><a href="#1-what-a-context-pack-is">What a context pack is</a></li>
 <li><a href="#2-where-it-lives">Where it lives</a></li>
-<li><a href="#3-creating-a-pack-for-a-service-you-call">Creating a pack for a service you call</a></li>
+<li><a href="#3-creating-a-pack-from-what-you-have">Creating a pack from what you have</a>, and <a href="#3b-sharing-a-pack-you-wrote">sharing it</a></li>
 <li><a href="#4-publishing-a-pack-for-a-service-you-own">Publishing a pack for a service you own</a></li>
 <li><a href="#5-how-a-story-uses-it">How a story uses it</a></li>
 <li><a href="#6-updating-it-and-what-the-checks-do">Updating it, and what the checks do</a></li>
@@ -121,6 +128,42 @@ you call the service sit next to it.</p>
 <li><a href="#8-commands">Commands</a></li>
 <li><a href="#9-limits">Limits</a></li>
 </ol>
+<h2 id="0-quick-start-you-have-a-file">0. Quick start: you have a file</h2>
+<p>You have something about a service or a document from outside: a note someone sent, a PDF, an OpenAPI file,
+a page you wrote yourself. Any format, any size.</p>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/ctx-external create ciam-service</code> (or "I have a context file for ciam-service")</td>
+</tr>
+<tr>
+<td><strong>The agent asks</strong></td>
+<td>Is it a service you call or a document you follow? Who uses it: one repo, several repos of the product, several products?</td>
+</tr>
+<tr>
+<td><strong>It creates the folder and tells you where to put the file</strong></td>
+<td><code>context/external/ciam-service/sources/</code> in the home repo (<code>docs/context/external/ciam-service/sources/</code> in a single repo). Put the file there, or attach it in the chat and it saves it there for you</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Reads the file as the reference, checks it for passwords or keys, and writes a short <code>README.md</code> from it. A short, clear file is used nearly as it is. It also writes <code>our-usage.md</code> (how your code calls it), registers it in the catalogue, and adds one line to <code>AGENTS.md</code></td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>The README and the "Unverified" list; then the owner team confirms it</td>
+</tr>
+</tbody>
+</table></div>
+<p>Your original file stays in <code>sources/</code> exactly as it came, as the reference the README cites. If you just
+want the folder first: <code>node .ai-kit/context-tools.cjs external &lt;name&gt; --new</code>. Setup asks this too
+(question 12), and <code>context-tools next</code> reminds you when a folder has files but no pack yet.</p>
 <h2 id="1-what-a-context-pack-is">1. What a context pack is</h2>
 <p>A pack is to knowledge what an API contract is to code: what a service promises the teams that call it.</p>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code>ciam-service/
@@ -128,12 +171,17 @@ you call the service sit next to it.</p>
 ├── README.md      what it does, how to call it, rules for callers, errors   ← the agent reads this first
 ├── api/           its OpenAPI / AsyncAPI contract
 ├── pages/         more for callers when the README would get long: permissions, limits, events
+├── sources/       YOURS: the files you were given, kept exactly as they came
 └── our-usage.md   YOURS: how your code calls it, naming your classes and settings
 </code></pre></div>
+<p><code>pack.json</code> says which kind it is: <code>"kind": "service"</code> (the default: something your code calls) or
+<code>"reference"</code> (a document your code follows: a file format, a regulation, a vendor guide). A reference has no
+<code>api/</code>; its README says what your code must follow and when to read it, and each rule names the source file
+it comes from.</p>
 <p>A pack covers what callers need: endpoints, fields, events, permission names, what to do when the service
 fails, limits, and error codes. It leaves out the provider's internals: its classes, its tables, how it
 works inside.</p>
-<p>Everything except <code>our-usage.md</code> belongs to the provider. You keep it as a read-only copy and change it only
+<p>Everything except <code>our-usage.md</code> and <code>sources/</code> belongs to the provider. You keep it as a read-only copy and change it only
 by updating from its source. <code>our-usage.md</code> is yours. It records which of your classes call the service, the
 settings, what you cache, and what you do when the service fails. It names your code in backticks, so the
 names check keeps it true.</p>
@@ -174,16 +222,17 @@ repos:</p>
 context repo, or a provider repo's build output), or <code>hand-written</code> when your team wrote the pack.
 <code>node scripts/hub.mjs map</code> adds an "External services" section to the system map, and <code>hub.mjs status</code>
 shows each pack's version.</p>
-<h2 id="3-creating-a-pack-for-a-service-you-call">3. Creating a pack for a service you call</h2>
+<h2 id="3-creating-a-pack-from-what-you-have">3. Creating a pack from what you have</h2>
 <p><img alt="Creating, publishing and updating a context pack" src="images/external-context-flow.png" /></p>
 <p>Ask the agent: <code>/ctx-external create ciam-service</code>. It works through these steps:</p>
 <ol>
-<li><strong>Where to put it.</strong> It proposes the level from the table above and asks you to confirm.</li>
+<li><strong>What and where.</strong> It asks whether it is a service or a document, proposes the level from the table
+   above, creates the folder, and tells you to put your files in its <code>sources/</code> (or attach them).</li>
 <li><strong>A published pack first.</strong> If the provider has published one (in the organisation context repo, or as
    their repo's build output), it copies that and records the source.</li>
 <li><strong>Otherwise, from the best sources it can get:</strong>
    - the provider's API contract (attach the OpenAPI file);
-   - the provider's documentation you give it (attached or pasted);
+   - the files in <code>sources/</code> (read first), and anything you paste;
    - the provider's repo, if it is open in the workspace (only its caller-facing pages);
    - your own code that calls the service today, which becomes <code>our-usage.md</code>;
    - you, for anything none of these say.</li>
@@ -198,6 +247,20 @@ shows each pack's version.</p>
 </ol>
 <p>A hand-written pack is a good start. The aim is for the provider to publish it, so the knowledge comes from
 the people who own the service.</p>
+<h2 id="3b-sharing-a-pack-you-wrote">3b. Sharing a pack you wrote</h2>
+<p>Another team or product calls the same service: give them your pack instead of each team writing one.
+<code>/ctx-external share ciam-service</code>:</p>
+<ol>
+<li>Checks it is ready: no warnings, a short Unverified list, nothing in <code>sources/</code> confidential to your team.</li>
+<li>Copies the folder <strong>without</strong> <code>our-usage.md</code> (it names your code, not theirs) to where they read it: the
+   organisation context repo (<code>external/ciam-service/</code>, by a pull request you raise), or straight into the
+   other product's home repo.</li>
+<li>Tells you what they do: add it to their <code>catalog.json</code> with <code>"source"</code> pointing at the shared copy, write
+   their own <code>our-usage.md</code>, and run <code>external ciam-service --sync</code> when it changes. Point your own
+   <code>"source"</code> at the shared copy too, so everyone updates from one place.</li>
+</ol>
+<p>When the team that owns the service takes it over, they publish it (section 4) and the shared copy follows
+theirs.</p>
 <h2 id="4-publishing-a-pack-for-a-service-you-own">4. Publishing a pack for a service you own</h2>
 <p>If other teams call your service, publish its pack so they don't each write their own:</p>
 <ol>
@@ -285,8 +348,16 @@ and tests both cases.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>/ctx-external create &lt;service&gt;</code></td>
-<td>Writes the pack and <code>our-usage.md</code> for a service you call, and registers it</td>
+<td><code>node .ai-kit/context-tools.cjs external &lt;name&gt; --new</code></td>
+<td>Creates the folder and says where to put the files you have</td>
+</tr>
+<tr>
+<td><code>/ctx-external create &lt;name&gt;</code></td>
+<td>Writes the pack and <code>our-usage.md</code> from your files (a service you call, or a document you follow), and registers it</td>
+</tr>
+<tr>
+<td><code>/ctx-external share &lt;name&gt;</code></td>
+<td>Gives a pack you wrote to another team or product</td>
 </tr>
 <tr>
 <td><code>/ctx-external publish</code></td>
