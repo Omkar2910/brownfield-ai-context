@@ -90,6 +90,9 @@ Plan (product workspace, home repo product-context; agents: copilot, claude; pro
 
 From now on, open the workspace with `product-context/product.code-workspace` in VS Code,
 `node product-context/scripts/hub.mjs claude` for Claude Code, or start Codex in `product-context`.
+**Open the workspace file, not the `work/` folder:** opened as a plain folder, no tool loads the kit's
+skills, agents or hooks. Setup puts `work/product-context.code-workspace` there for that reason (VS Code
+offers to open it).
 
 ## 3. The catalogue
 

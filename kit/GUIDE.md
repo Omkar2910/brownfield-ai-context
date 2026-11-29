@@ -201,8 +201,14 @@ The repo gets its own copy of the skills, agents, hooks, context tool and checks
 | **Claude Code** | From the home repo: `node scripts/hub.mjs claude`. It starts Claude Code in the home repo with every repo added, and loads each repo's `CLAUDE.md` and rules | `claude` in the repo |
 | **Codex** | Start Codex in the home repo. Skills come from there; the skills tell Codex to read each repo's `AGENTS.md` before working in it | `codex` in the repo |
 
-Type `/` in the chat to see the skills. In Claude Code, OpenSpec's commands are written `/opsx:propose`
-instead of `/opsx-propose`.
+**Open the workspace file, not the folder.** The folder that holds your repos is not the workspace. Opened as
+a plain folder (File → Open Folder, or `claude` started in it), no tool loads the kit: skills, agents and hooks
+are read only from the folder you open or start in, and they live in `product-context/`. Setup puts
+`product-context.code-workspace` in that folder, which VS Code offers to open, and a short `AGENTS.md` there
+so an agent started in the wrong place tells you.
+
+Type `/` in the chat to see the skills (`/ctx` lists only the kit's). In Claude Code, OpenSpec's commands are
+written `/opsx:propose` instead of `/opsx-propose`.
 
 ---
 
@@ -359,7 +365,7 @@ or your pull request template. Add `--dry-run` first to see what it would do.
 
 | Problem | What to do |
 | --- | --- |
-| Skills don't appear | VS Code: run "Chat: Open Customizations". In a workspace, open `product.code-workspace`, not a single repo. Claude Code: start it with `node scripts/hub.mjs claude` |
+| Skills, agents or hooks don't appear | Almost always: the folder holding the repos was opened as a plain folder, or one repo was opened alone. VS Code: File → Open Workspace from File → `product-context.code-workspace` (next to the repos) or `product-context/product.code-workspace`. Claude Code: `node product-context/scripts/hub.mjs claude`. Then run "Chat: Open Customizations" (VS Code) or `/hooks` (Claude Code) to confirm. Copilot reads `.github/skills`, not `.claude/skills`: if setup was for Claude only, rerun it with `--tool all` |
 | The same skill shows twice | A repo still has its own copy: `node <kit>/install.mjs <repo> --workspace product-context --upgrade` |
 | Hooks never run | Run `doctor`. In VS Code check the chat's session target, the `chat.useHooks` setting, your organisation's policy, and "Developer: Open Agent Debug Logs". The commit check and the pull request check still work without hooks |
 | The commit is stopped | Read the ERROR line: a context line points at a file that is gone. Fix the line. In an emergency: `git commit --no-verify` |

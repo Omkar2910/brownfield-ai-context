@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.9.1 (November 2026)
+
+**Fixed**
+- **A product workspace opened as a plain folder loaded none of the kit,** with no warning. Skills, agents and
+  hooks are read only from the folder you open or start in, and they live in the home repo. Setup now puts
+  `<home>.code-workspace` in the folder that holds the repos (VS Code offers to open it), a short `AGENTS.md`
+  and `CLAUDE.md` there when that folder holds only this product's repos, and a `CLAUDE.md` in each repo. An
+  agent started in the wrong place now says so and how to reopen (tested with Claude Code). The setup's last
+  message and the guides say "open the workspace file, not the folder".
+
 ## 2.9.0 (November 2026)
 
 **Added**

@@ -229,7 +229,10 @@ Then:
   4. orders-ui: Add to the workspace (stamp, commit check, pull request template; no kit copy)
 </code></pre></div>
 <p>From now on, open the workspace with <code>product-context/product.code-workspace</code> in VS Code,
-<code>node product-context/scripts/hub.mjs claude</code> for Claude Code, or start Codex in <code>product-context</code>.</p>
+<code>node product-context/scripts/hub.mjs claude</code> for Claude Code, or start Codex in <code>product-context</code>.
+<strong>Open the workspace file, not the <code>work/</code> folder:</strong> opened as a plain folder, no tool loads the kit's
+skills, agents or hooks. Setup puts <code>work/product-context.code-workspace</code> there for that reason (VS Code
+offers to open it).</p>
 <h2 id="3-the-catalogue">3. The catalogue</h2>
 <div class="tablebox"><table>
 <thead>

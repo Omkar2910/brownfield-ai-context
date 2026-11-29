@@ -338,8 +338,13 @@ node &lt;repo&gt;/.ai-kit/context-tools.cjs doctor
 </tr>
 </tbody>
 </table></div>
-<p>Type <code>/</code> in the chat to see the skills. In Claude Code, OpenSpec's commands are written <code>/opsx:propose</code>
-instead of <code>/opsx-propose</code>.</p>
+<p><strong>Open the workspace file, not the folder.</strong> The folder that holds your repos is not the workspace. Opened as
+a plain folder (File → Open Folder, or <code>claude</code> started in it), no tool loads the kit: skills, agents and hooks
+are read only from the folder you open or start in, and they live in <code>product-context/</code>. Setup puts
+<code>product-context.code-workspace</code> in that folder, which VS Code offers to open, and a short <code>AGENTS.md</code> there
+so an agent started in the wrong place tells you.</p>
+<p>Type <code>/</code> in the chat to see the skills (<code>/ctx</code> lists only the kit's). In Claude Code, OpenSpec's commands are
+written <code>/opsx:propose</code> instead of <code>/opsx-propose</code>.</p>
 <hr />
 <h2 id="8-the-skills">8. The skills</h2>
 <div class="tablebox"><table>
@@ -670,8 +675,8 @@ or your pull request template. Add <code>--dry-run</code> first to see what it w
 </thead>
 <tbody>
 <tr>
-<td>Skills don't appear</td>
-<td>VS Code: run "Chat: Open Customizations". In a workspace, open <code>product.code-workspace</code>, not a single repo. Claude Code: start it with <code>node scripts/hub.mjs claude</code></td>
+<td>Skills, agents or hooks don't appear</td>
+<td>Almost always: the folder holding the repos was opened as a plain folder, or one repo was opened alone. VS Code: File → Open Workspace from File → <code>product-context.code-workspace</code> (next to the repos) or <code>product-context/product.code-workspace</code>. Claude Code: <code>node product-context/scripts/hub.mjs claude</code>. Then run "Chat: Open Customizations" (VS Code) or <code>/hooks</code> (Claude Code) to confirm. Copilot reads <code>.github/skills</code>, not <code>.claude/skills</code>: if setup was for Claude only, rerun it with <code>--tool all</code></td>
 </tr>
 <tr>
 <td>The same skill shows twice</td>

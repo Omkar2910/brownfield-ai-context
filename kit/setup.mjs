@@ -253,7 +253,7 @@ function plan(s, c) {
   if (changed.length) after.push(`Review and commit on a branch in: ${changed.join(', ')}. Setup never commits or pushes.`);
   if (c.setup === 'workspace') after.push(`Teammates: after cloning ${c.home} next to the repos, run \`node <kit>/setup.mjs\` (or \`install.mjs <repo> --workspace ${c.home}\`) once to link the commit check.`);
   after.push(c.setup === 'workspace'
-    ? `Open it: VS Code → ${c.home}/product.code-workspace · Claude Code → node ${c.home}/scripts/hub.mjs claude · Codex → start in ${c.home}.`
+    ? `Open the workspace FILE, not the folder: VS Code → File → Open Workspace from File → ${c.home}.code-workspace (next to the repos) · Claude Code → node ${c.home}/scripts/hub.mjs claude · Codex → start in ${c.home}. Opening the folder that holds the repos loads none of the kit.`
     : 'Open each repo in your agent; type / to see the skills.');
   const checks = c.setup === 'workspace' ? [{ repo: c.home, dir: homeDir }] : c.repos.filter(n => !skipped.some(k => k.repo === n)).map(n => ({ repo: n, dir: path.join(s.root, n) }));
   return { choices: c, steps, skipped, notes, after, checks };

@@ -173,6 +173,14 @@ their own copy of the kit; it holds the same product pages and works with the sa
 
 ## 4. Opening the right repos for a story
 
+**Open the workspace file, not the folder.** The folder that holds your repos is not a workspace: opened with
+File → Open Folder (or with `claude` started in it), no tool loads the kit, because skills, agents and hooks are
+read only from the folder you open or start in, and they live in `product-context/`. Open
+`product-context.code-workspace` (setup puts it next to the repos, and VS Code offers to open it) or
+`product-context/product.code-workspace`; in Claude Code run `node product-context/scripts/hub.mjs claude`.
+Setup also leaves a short `AGENTS.md` in that folder (when it holds only this product's repos) and a
+`CLAUDE.md` in each repo, so an agent started in the wrong place says so.
+
 `product.code-workspace` opens every repo. For a large product, open only the **working set** for the story:
 more folders mean more code for the agent to wade through.
 

@@ -348,6 +348,13 @@ Repos record only a small stamp. A product hub (<code>--create-hub</code>) is th
 their own copy of the kit; it holds the same product pages and works with the same scripts.</p>
 <hr />
 <h2 id="4-opening-the-right-repos-for-a-story">4. Opening the right repos for a story</h2>
+<p><strong>Open the workspace file, not the folder.</strong> The folder that holds your repos is not a workspace: opened with
+File → Open Folder (or with <code>claude</code> started in it), no tool loads the kit, because skills, agents and hooks are
+read only from the folder you open or start in, and they live in <code>product-context/</code>. Open
+<code>product-context.code-workspace</code> (setup puts it next to the repos, and VS Code offers to open it) or
+<code>product-context/product.code-workspace</code>; in Claude Code run <code>node product-context/scripts/hub.mjs claude</code>.
+Setup also leaves a short <code>AGENTS.md</code> in that folder (when it holds only this product's repos) and a
+<code>CLAUDE.md</code> in each repo, so an agent started in the wrong place says so.</p>
 <p><code>product.code-workspace</code> opens every repo. For a large product, open only the <strong>working set</strong> for the story:
 more folders mean more code for the agent to wade through.</p>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code class="language-bash">cd product-context
