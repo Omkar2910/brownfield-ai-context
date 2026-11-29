@@ -382,6 +382,13 @@ The model finds the bugs; the skill makes the review traceable and adds the kit'
 It never approves: a person reviews and approves the pull request. The same works on a colleague's pull
 request (switch to its branch locally).
 
+**Several small stories at once.** Say `/ctx-story-start 5021`. If 5021 has Related stories (say 5022, "show the
+cancel reason on the order screen"), the agent lists them with their state and asks: just 5021, all of them,
+or pick. Choosing all, it searches once for both, puts the one the other builds on first (the endpoint before
+the screen), and says which files both change. Each story still gets its own plan, branch and pull request;
+the story pack's "Story set" table shows the order, and `/ctx-story-finish` on the first names the second and
+the branch to start it from. Without Azure DevOps connected, name the ids or paste the stories yourself.
+
 **Work that comes up mid-story.** Building story 5020, you notice the order list sorts wrongly and ask the
 agent to fix it. It says this is not part of story 5020 and asks: add it to the plan, park the story (it notes
 where it stopped in the story pack) and fix it on its own branch with `/ctx-bug-start`, or note it for later. One

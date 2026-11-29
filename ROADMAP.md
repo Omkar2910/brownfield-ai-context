@@ -1,7 +1,7 @@
 # Roadmap: from AI-assisted to AI-native delivery
 
 How the kit fits each stage of AI adoption in software delivery, what it already does for the next stage,
-and what is planned. Kit 2.7.0 · November 2026.
+and what is planned. Kit 2.8.0 · November 2026.
 
 ## The stages
 

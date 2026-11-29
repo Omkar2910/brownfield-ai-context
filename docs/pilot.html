@@ -664,6 +664,12 @@ page that still described the old code, and listed what it had not checked (test
 The model finds the bugs; the skill makes the review traceable and adds the kit's own checks.</p>
 <p>It never approves: a person reviews and approves the pull request. The same works on a colleague's pull
 request (switch to its branch locally).</p>
+<p><strong>Several small stories at once.</strong> Say <code>/ctx-story-start 5021</code>. If 5021 has Related stories (say 5022, "show the
+cancel reason on the order screen"), the agent lists them with their state and asks: just 5021, all of them,
+or pick. Choosing all, it searches once for both, puts the one the other builds on first (the endpoint before
+the screen), and says which files both change. Each story still gets its own plan, branch and pull request;
+the story pack's "Story set" table shows the order, and <code>/ctx-story-finish</code> on the first names the second and
+the branch to start it from. Without Azure DevOps connected, name the ids or paste the stories yourself.</p>
 <p><strong>Work that comes up mid-story.</strong> Building story 5020, you notice the order list sorts wrongly and ask the
 agent to fix it. It says this is not part of story 5020 and asks: add it to the plan, park the story (it notes
 where it stopped in the story pack) and fix it on its own branch with <code>/ctx-bug-start</code>, or note it for later. One

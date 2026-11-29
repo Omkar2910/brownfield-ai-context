@@ -63,7 +63,9 @@ links the other PRs and says which must merge first.
    - Impact (dependents checked) and how it was tested
    - Link to `openspec/changes/<change-id>/` if there is one
 8. **Hand over.** Show the description and the list of changed files. Suggest a review before the pull
-   request: `/ctx-pr-review` in a new chat, so the reviewer has no memory of this one. The user decides how to commit,
+   request: `/ctx-pr-review` in a new chat, so the reviewer has no memory of this one. If the story pack
+   has a "Story set", mark this story done there and name the next one: its branch (from this branch if it
+   needs this code before it is merged, otherwise from the usual base branch) and its plan. The user decides how to commit,
    push and open the PR. If the user asks you to do it, use the terminal for git and the Azure DevOps
    tool (if connected) for the pull request, and show each command before running it.
 9. **Archive.** With OpenSpec, once reviewers have approved the PR, run `/opsx-archive <change-id>` and

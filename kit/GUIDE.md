@@ -215,7 +215,7 @@ instead of `/opsx-propose`.
 | `/ctx-assess` | After pages are reviewed | A readiness score from 0 to 100, with the three biggest gaps |
 | `/ctx-update` | When a check says context is out of date, after a database migration, after a kit upgrade | Only the out-of-date lines fixed |
 | `/ctx-learn` | When the agent got something wrong | The correction turned into a one-line rule in the right file |
-| `/ctx-story-start <id>` | Start of every story | The story read, the repos and files it touches, what to know, one change folder per repo, a fresh-eyes plan review |
+| `/ctx-story-start <id>` | Start of every story | The story read, the repos and files it touches, what to know, one change folder per repo, a fresh-eyes plan review. It lists the related stories and asks whether to take them too: each then gets its own plan, branch and pull request, in an order that respects which builds on which |
 | `/ctx-story-finish` | End of every story | Tests and scenarios checked, impact checked, context fixed, the pull request description drafted |
 | `/ctx-bug-start <id>` | A bug, from QA, UAT or production | A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then `/ctx-story-finish` |
 | `/ctx-pr-review` | Before you raise a pull request (in a new chat), or on a colleague's | Findings with severity, file and line, and the rule or page each comes from; it never approves |

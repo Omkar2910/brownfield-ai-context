@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.8.0 (November 2026)
+
+**Added**
+- **Related stories in `/ctx-story-start`:** it lists the stories linked to the named one as Related (id, title,
+  state, assigned to, what each changes) and asks: just this story, all of them, or pick. Several stories are
+  searched once, so files more than one changes show up, then ordered (a story another builds on goes first).
+  Each keeps its own plan, branch and pull request; the story pack's "Story set" table tracks the order, and
+  `/ctx-story-finish` names the next story and the branch to start it from.
+
 ## 2.7.0 (November 2026)
 
 The agent guides each step; flows are contracts between repos.

@@ -435,4 +435,8 @@ for f in "$KIT"/kit/files/.github/agents/*.md; do case "$(basename "$f")" in ctx
 mkdir -p "$T/b/.claude/skills/team-own" && echo x > "$T/b/.claude/skills/team-own/SKILL.md"
 $I "$T/b" --tool all --upgrade >/dev/null; [ -f "$T/b/.claude/skills/team-own/SKILL.md" ] && ok "upgrade leaves the team's own skills alone" || bad "upgrade removed a team skill"
 
+echo "21. Related stories"
+grep -q "just this story" "$S/ctx-story-start/SKILL.md" && grep -q "## Several stories" "$S/ctx-story-start/SKILL.md" && ok "/ctx-story-start offers related stories" || bad "related stories"
+grep -q "## Story set" "$S/ctx-story-start/references/story-pack.template.md" && grep -q "Story set" "$S/ctx-story-finish/SKILL.md" && ok "story set tracked in the pack and finished in order" || bad "story set"
+
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

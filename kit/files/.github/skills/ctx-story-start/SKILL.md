@@ -1,6 +1,6 @@
 ---
 name: ctx-story-start
-description: Start a user story the spec-driven way - read the story, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, prepare one OpenSpec change per repo that changes, and get a fresh-eyes review of the plan before any code. Use when asked to "start story <ID>", "plan this story", "pick up <work item>" or before running /opsx-propose.
+description: Start a user story the spec-driven way - read the story, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, prepare one OpenSpec change per repo that changes, and get a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "plan this story", "do these stories together", "pick up <work item>" or before running /opsx-propose.
 ---
 
 # Story start
@@ -24,6 +24,15 @@ normal-size story without an approved plan.
 2. **Get the story.** If an Azure DevOps or Jira tool is connected, read the work item (title,
    description, acceptance criteria, linked items). Otherwise ask the user to paste it.
    Restate it in 3–5 lines and list acceptance criteria as numbered checks (AC1, AC2…).
+   **Related stories.** If the work item has **Related** links to other stories (user stories or backlog
+   items; leave out ones that are closed, done or removed), show them in one short table: id, title, state,
+   assigned to, and in one line what each changes. Then ask: **just this story** (the default, and the usual
+   case), **all of them**, or **pick**. Never take a related story on your own, and do not search, plan or
+   create anything for one until the user has chosen it.
+   A related story already in progress or assigned to someone else is shown but not offered unless the user
+   says so. With no person in the chat, take just the named story and list the others in the pack. Without a
+   work item tool you cannot see links: if the user names several ids or pastes several stories, treat them
+   the same way. More than one story chosen: follow "Several stories" below.
 3. **Find what it touches, in every repo.** Search each repo the story could involve, not just the
    first one that answers.
    - **Repos with a code map:** run the map's command line against that repo's own map, so the answer
@@ -133,6 +142,21 @@ normal-size story without an approved plan.
    the person who wrote it gets caught. Run it as a subagent if your tool supports that (for example
    "run the ctx-design-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
    with that agent and gives it the change id. Show its findings; the user decides what to change.
+
+## Several stories
+Each story keeps its own change id, plan, branch and pull request; only the search and the ordering are
+shared.
+- Run steps 3–5 once for all the chosen stories, so files that more than one story changes show up.
+- **Order them:** a story another one builds on goes first (an endpoint before the screen that calls it, a
+  column before the code that reads it); otherwise keep the order the user gave. Say which files more than
+  one story changes: those merge in that order.
+- Then steps 6–10 for each story, in that order: one pack, one change folder (or `plan.md`) and one plan
+  review per story. Small stories can all be planned now; each is built, finished with `/ctx-story-finish`
+  and raised as its own pull request before the next one starts.
+- Create only the first story's branch now. Each later branch is created when its turn comes: from the
+  earlier story's branch if it needs that code before it is merged, otherwise from the usual base branch.
+- Every pack in the set gets the "Story set" section from the template: the stories, the order, the shared
+  files, and which ones are done.
 
 ## Staying on track
 Later in the same chat, a request that is not part of this story (a bug found on the way, an unrelated fix

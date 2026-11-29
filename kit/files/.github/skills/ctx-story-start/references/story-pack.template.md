@@ -40,6 +40,16 @@
 - <repo>: <how it connects, e.g. "calls GET /reports/{id}" or "loaded by the shell"> — <affected or not, and why>
   (Source: <config or client file, linked> or `hub.mjs impact`)
 
+## Story set (only when several stories are done together)
+| Order | Story | Branch | Builds on | Status |
+| --- | --- | --- | --- | --- |
+| 1 | <id> <title> | `<branch>` | — | planning |
+| 2 | <id> <title> | (created when its turn comes) | 1: uses its endpoint | planned |
+Files more than one story changes: <file, linked> (stories 1 and 2; merge in this order)
+
+## Related stories (not in this run)
+- <id> <title> — <state, assigned to; why it was left out>
+
 ## Open questions
 1. <question> — <who can answer>
 
