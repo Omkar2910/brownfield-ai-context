@@ -22,6 +22,8 @@ Give a 15-minute guided tour. Ask the person's role first (developer, QA, BA) an
 5. **How we build a story.** /story-start (sizes the story) → /opsx-propose (proposal, specs,
    technical design, test plan, test-first tasks) → fresh-eyes design review → review → /opsx-apply → /story-finish → pull request
    → /opsx-archive once the PR is approved. Tiny fixes skip the change folder: failing test, fix, finish.
+   A bug: /bug-start (reproduce with a failing test, root cause, fix, finish). Before a pull request:
+   /pr-review in a new chat.
 6. **Worked examples.** List the most recent folders in openspec/changes/archive/ and walk through one:
    proposal, delta spec, technical design (`design.md`), test plan, tasks, and the code that changed.
 7. **First task.** Suggest a small open story and offer to run /story-start together.

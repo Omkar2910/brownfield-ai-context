@@ -1,7 +1,7 @@
 # Roadmap: from AI-assisted to AI-native delivery
 
 How the kit fits each stage of AI adoption in software delivery, what it already does for the next stage,
-and what is planned. Kit 2.0.0 · November 2026.
+and what is planned. Kit 2.7.0 · November 2026.
 
 ## The stages
 
@@ -58,22 +58,23 @@ team, and every change passes the same check. That is what keeps an organisation
 
 In rough order. Each item ships only after it has been tried on real stories.
 
-**Next: the rest of the daily workflow.** The kit guides a story from start to pull request
-(`/story-start`, `/story-finish`) and names branches and titles from the team's convention. These cover the
-work that does not start as a story:
+**Done in 2.7: the rest of the daily workflow.** Besides stories (`/story-start`, `/story-finish`):
 
-- **Bugs.** A `/bug-start` path for a Bug work item. The convention already tells production (`hotfix/`)
-  from QA/UAT (`bugfix/`). The path: reproduce with a failing test first, find the root cause, make the
-  smallest fix, then `/story-finish`. When the cause was missing knowledge, `/context-learn` adds the line
-  that would have prevented it.
-- **Staying on track.** When a request in the middle of a story is a different piece of work (a bug found
-  on the way, an unrelated fix), the agent says so and offers three choices: park the story (noted in its
-  story pack), start the other work on its own branch from the convention, or treat it as part of the story
-  and add it to the plan. A prompt hook can compare each request with the active story and the current step.
-- **Code review.** A `/code-review` skill for a branch or a colleague's pull request. It checks against
-  `AGENTS.md` and the rule files, the pages for the changed files (`pages-for`), the names check, a test for
-  every scenario, the branch and title convention, and the security and data rules. It reports findings and
-  never approves. It complements the design reviewer, which checks plans.
+- **Bugs:** `/bug-start` takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
+  convention, reproduces it with a failing test, finds the root cause, proposes the smallest fix and waits
+  for a yes, then `/story-finish`. When the cause was missing knowledge, it adds the line that would have
+  prevented it.
+- **Code review:** `/pr-review`, in a new chat, checks a branch or a colleague's pull request against the
+  rules, the pages for the changed files, the names and data checks, a test per change in behaviour, the
+  contracts with other repos and the packs of services you do not own. It reports findings with their
+  source and never approves.
+- **Staying on track:** a request in the middle of a story that is different work: the agent says so and
+  asks whether to add it to the plan, park the story and do it on its own branch, or note it for later.
+  (A prompt hook that compares each request with the active story is not built; the rule is in `AGENTS.md`
+  and the story skills.)
+
+**Next:**
+
 - **Azure DevOps.** Read the work item through the Azure DevOps MCP server (type, Found In, tags, acceptance
   criteria, linked items) instead of asking the developer to paste it. Read-only first: the team decides
   later whether agents may comment on work items or open pull requests.

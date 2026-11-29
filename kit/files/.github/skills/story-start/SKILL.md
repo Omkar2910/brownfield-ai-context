@@ -134,6 +134,13 @@ normal-size story without an approved plan.
    "run the design-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
    with that agent and gives it the change id. Show its findings; the user decides what to change.
 
+## Staying on track
+Later in the same chat, a request that is not part of this story (a bug found on the way, an unrelated fix
+or refactor): say so in one line, and ask which the user wants: add it to the plan (it belongs to this
+story), park the story (write in its `context.md` or `plan.md` where it stopped and what is next) and do the
+other work on its own branch (`/bug-start` for a bug), or note it for later. Never mix two pieces of work
+in one pull request.
+
 ## Finish
 End your reply with this block, filled in:
 - **What changed:** the change folders and `context.md` files created, as links, per repo.

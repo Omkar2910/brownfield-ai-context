@@ -27,7 +27,7 @@ out=$(cd "$T/a" && node $CT doctor); has "$out" "session-start: last run" "docto
 
 echo "2. All tools, MCP, Graphify"
 mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
-for p in .github/skills/story-start .claude/skills/story-start .agents/skills/story-start .agents/skills/design-review .claude/agents/design-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
+for p in .github/skills/story-start .claude/skills/story-start .agents/skills/story-start .github/skills/bug-start .claude/skills/bug-start .agents/skills/bug-start .github/skills/pr-review .claude/skills/pr-review .agents/skills/pr-review .agents/skills/design-review .claude/agents/design-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
 grep -q "/opsx:propose" "$T/b/.claude/skills/story-start/SKILL.md" && ok "Claude command names" || bad "Claude command names"
 grep -q "/opsx-propose" "$T/b/.github/skills/story-start/SKILL.md" && ok "Copilot command names" || bad "Copilot command names"
@@ -420,5 +420,15 @@ has "$out" "/context-deep area placing-orders  (in orders)" "next: the area page
 rm "$N/product-context/context/flows/placing2.md"
 [ -f "$KIT/kit/files/.github/skills/context-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/files/.github/skills/context-deep/SKILL.md" && ok "/context-deep starts with the menu" || bad "/context-deep starts with the menu"
 grep -q "'context-deep'" "$KIT/kit/install.mjs" && ok "installer ships /context-deep" || bad "installer ships /context-deep"
+
+echo "20. Bugs, code review, staying on track"
+S="$KIT/kit/files/.github/skills"
+grep -q "failing test first" "$S/bug-start/SKILL.md" && grep -q "Propose, then wait" "$S/bug-start/SKILL.md" && ok "/bug-start: reproduce first, approval before code" || bad "/bug-start steps"
+grep -q "conventions type --work-item-type Bug" "$S/bug-start/SKILL.md" && ok "/bug-start: hotfix or bugfix from the convention" || bad "/bug-start convention"
+grep -q "check --base" "$S/pr-review/SKILL.md" && grep -q "Never write \"approved\"" "$S/pr-review/SKILL.md" && ok "/pr-review: runs the checks, never approves" || bad "/pr-review"
+grep -q "## Staying on track" "$S/context-create/references/AGENTS.template.md" && grep -q "## Staying on track" "$S/story-start/SKILL.md" && ok "staying on track in AGENTS.md and /story-start" || bad "staying on track"
+out=$(node "$HT" conventions type --work-item-type Bug --found-in QA --repo "$P/orders"); has "$out" "bugfix" "convention: a QA bug is a bugfix"
+for f in "$S"/*/SKILL.md; do n=$(basename "$(dirname "$f")"); case "$n" in openspec-*) continue;; esac
+  grep -q "'$n'" "$KIT/kit/install.mjs" || grep -q "$n" "$KIT/kit/install.mjs" || bad "installer ships $n"; done; ok "installer ships every kit skill"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

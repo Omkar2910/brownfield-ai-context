@@ -22,6 +22,18 @@ The agent guides each step; flows are contracts between repos.
   menu of the pages this repo can have and their state (`context-tools pages`), and asks which to build:
   recommended for the next stories, all of them, the ones you pick, or none for now. Replaces
   `/context-create deep`; `/context-create` writes only what every chat reads. Setup asks the same question once.
+- **`/bug-start`**: a bug from a work item to a pull request. Hotfix (production) or bugfix (QA, UAT) from
+  the naming convention, the base branch asked, a failing test that reproduces it, the root cause (missing
+  knowledge or a code mistake), the smallest fix after a yes, then `/story-finish`. Missing knowledge gets
+  the line that would have prevented it.
+- **`/pr-review`**: reviews a branch or a colleague's pull request in a new chat, against `AGENTS.md`, the
+  rule files, the pages for the changed files (`pages-for`), `check --base`, a test per change in
+  behaviour, the title convention, data and contract changes, and the packs of services you do not own.
+  Findings with severity, file and line, and the rule each comes from; it never approves or posts. Named
+  `pr-review` because Claude Code has a built-in `code-review` skill, and a repo skill with the same name hides it.
+- **Staying on track**: a request in the middle of a story that is different work is named as such; the
+  agent asks whether to add it to the plan, park the story and do it on its own branch, or note it for
+  later (in `AGENTS.md` and `/story-start`).
 - `next` also recommends the in-depth pages the first stories need: the API page of a service other repos call,
   and the area page each product flow links to.
 

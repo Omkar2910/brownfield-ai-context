@@ -301,8 +301,12 @@ The tech lead reviews the context files; that review is the quality gate.</p>
 </thead>
 <tbody>
 <tr>
-<td><strong>Small change or bug fix</strong></td>
+<td><strong>Small change</strong></td>
 <td>Just describe it. Add "check docs/context/known-traps.md first" if it touches a risky area, and "run graphify affected on what you change" if it touches shared code.</td>
+</tr>
+<tr>
+<td><strong>Bug fix</strong></td>
+<td><code>/bug-start &lt;id&gt;</code>: a hotfix or bugfix branch from your convention, a failing test that reproduces the bug, the root cause, the smallest fix after your yes, then <code>/story-finish</code>.</td>
 </tr>
 <tr>
 <td><strong>Bigger change or story</strong></td>
@@ -314,7 +318,11 @@ The tech lead reviews the context files; that review is the quality gate.</p>
 </tr>
 <tr>
 <td><strong>Code review</strong></td>
-<td>"Review this diff against AGENTS.md and the instructions that apply. List violations with file and line."</td>
+<td><code>/pr-review</code> in a new chat, on the branch: it checks the diff against <code>AGENTS.md</code>, the rule files, the pages for the changed files, the names and data checks, tests and contracts, and lists findings with where each rule comes from. A person still approves.</td>
+</tr>
+<tr>
+<td><strong>Something else comes up mid-story</strong></td>
+<td>The agent says it is different work and asks: add it to the plan, park the story and do it on its own branch, or note it for later.</td>
 </tr>
 <tr>
 <td><strong>Agent got something wrong</strong></td>
@@ -763,6 +771,14 @@ score with a bloated <code>AGENTS.md</code> is a warning sign) and next to the s
 <tr>
 <td>Gather task context</td>
 <td><code>/story-start</code> skill (OpenSpec optional)</td>
+</tr>
+<tr>
+<td>Fix a bug</td>
+<td><code>/bug-start</code> skill</td>
+</tr>
+<tr>
+<td>Review a change before the pull request</td>
+<td><code>/pr-review</code> skill</td>
 </tr>
 <tr>
 <td>Create the in-depth pages</td>

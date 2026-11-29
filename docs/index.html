@@ -259,7 +259,11 @@ one line to add). Use <code>--dry-run</code> first if you want to see the list w
 <tbody>
 <tr>
 <td><code>.github/skills/context-create/</code></td>
-<td>Creates your context files: quick (Step 6) or deep, one page per dimension (Step 6b)</td>
+<td>Creates the context every chat reads: <code>AGENTS.md</code>, rule files, architecture and traps (Step 6)</td>
+</tr>
+<tr>
+<td><code>.github/skills/context-deep/</code></td>
+<td>Builds the in-depth pages, from a menu: the ones the next stories need, all, the ones you pick, or none</td>
 </tr>
 <tr>
 <td><code>.github/skills/context-update/</code></td>
@@ -280,6 +284,14 @@ one line to add). Use <code>--dry-run</code> first if you want to see the list w
 <tr>
 <td><code>.github/skills/story-finish/</code></td>
 <td>Ends a story: tests, verify, context check, PR description</td>
+</tr>
+<tr>
+<td><code>.github/skills/bug-start/</code></td>
+<td>Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix</td>
+</tr>
+<tr>
+<td><code>.github/skills/pr-review/</code></td>
+<td>Reviews a branch or pull request against the repo's rules, pages and checks; never approves</td>
 </tr>
 <tr>
 <td><code>.github/skills/onboard-me/</code></td>
@@ -379,7 +391,7 @@ acceptance checks, approach if needed, test-first tasks) and waits for your appr
 <li>Open the service repo in VS Code. Restart VS Code if it was already open (new commands load on start).</li>
 <li>Open the Chat view, switch to <strong>Agent</strong> mode, and pick your model (for example Claude Sonnet 5.5).</li>
 <li>Run <strong>Chat: Open Customizations</strong> from the Command Palette. You should see:
-   - <strong>Skills:</strong> <code>context-create</code>, <code>context-update</code>, <code>context-assess</code>, <code>context-learn</code>, <code>story-start</code>, <code>story-finish</code>, <code>onboard-me</code>, plus the <code>openspec-*</code> skills
+   - <strong>Skills:</strong> <code>context-create</code>, <code>context-deep</code>, <code>context-update</code>, <code>context-assess</code>, <code>context-learn</code>, <code>context-external</code>, <code>story-start</code>, <code>story-finish</code>, <code>bug-start</code>, <code>pr-review</code>, <code>onboard-me</code>, <code>kit-setup</code>, plus the <code>openspec-*</code> skills
    - <strong>Agents:</strong> <code>context-steward</code>, <code>design-reviewer</code>
    - <strong>MCP servers:</strong> <code>graphify</code> (open the MCP view or run <strong>MCP: List Servers</strong>, start it, and trust it the first time)
    - <strong>Hooks:</strong> <code>ai-context.json</code> (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)</li>

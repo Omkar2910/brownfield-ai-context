@@ -132,10 +132,12 @@ The point of good context is that you **stop re-typing the same instructions**. 
 
 | Task | What to do |
 | --- | --- |
-| **Small change or bug fix** | Just describe it. Add "check docs/context/known-traps.md first" if it touches a risky area, and "run graphify affected on what you change" if it touches shared code. |
+| **Small change** | Just describe it. Add "check docs/context/known-traps.md first" if it touches a risky area, and "run graphify affected on what you change" if it touches shared code. |
+| **Bug fix** | `/bug-start <id>`: a hotfix or bugfix branch from your convention, a failing test that reproduces the bug, the root cause, the smallest fix after your yes, then `/story-finish`. |
 | **Bigger change or story** | `/story-start` gathers only the context the task needs (works with or without OpenSpec), then you agree a plan before coding. |
 | **Unfamiliar area** | Ask the agent to explain the area first and list which rules apply, before any edits. |
-| **Code review** | "Review this diff against AGENTS.md and the instructions that apply. List violations with file and line." |
+| **Code review** | `/pr-review` in a new chat, on the branch: it checks the diff against `AGENTS.md`, the rule files, the pages for the changed files, the names and data checks, tests and contracts, and lists findings with where each rule comes from. A person still approves. |
+| **Something else comes up mid-story** | The agent says it is different work and asks: add it to the plan, park the story and do it on its own branch, or note it for later. |
 | **Agent got something wrong** | Correct it, then `/context-learn <what went wrong>` so it is fixed for everyone (see Section 6). |
 | **New team member** | `/onboard-me` for a guided tour. |
 
@@ -374,6 +376,8 @@ score with a bloated `AGENTS.md` is a warning sign) and next to the story log's 
 | --- | --- |
 | Create context | `/context-create` skill, templates, prune checklist |
 | Gather task context | `/story-start` skill (OpenSpec optional) |
+| Fix a bug | `/bug-start` skill |
+| Review a change before the pull request | `/pr-review` skill |
 | Create the in-depth pages | `/context-deep`, page templates, `schema-import` for tables |
 | Fix context after changes, or after a kit upgrade | `/context-update` skill, `context-tools.cjs migrate` |
 | Score it | `/context-assess` skill, `context-tools.cjs readiness` |

@@ -25,6 +25,7 @@ keeps the parts that matter in plain files any agent can read:
 | Set it up across many repos: micro-frontends, backend services, shared libraries | **[MULTI-REPO.md](MULTI-REPO.md)** (web page: [docs/multi-repo.html](docs/multi-repo.html)) |
 | Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
 | Work with services you do not own (another team's, a vendor's): context packs | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
+| Fix a bug or review a change before the pull request | `/bug-start <id>`, `/pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
 | Build an in-depth reference per repo and score context readiness | `/context-deep`, `/context-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
 | Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
 | Track my first story and present the results | [templates/story-log.md](templates/story-log.md), [templates/presentation-outline.md](templates/presentation-outline.md) |

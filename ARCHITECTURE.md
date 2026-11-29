@@ -73,6 +73,8 @@ script.
 | `/context-assess` | After review, then each sprint or quarter | Rates each dimension 0–5 within evidence caps; the tool computes the score |
 | `/story-start` | Start of each story | Reads the story, searches every repo in the window, groups repos, sizes the story, creates one change per repo |
 | `/story-finish` | End of each story | Tests per scenario, impact, context check, area page offer, PR description |
+| `/bug-start` | A Bug work item, a defect, a production incident | Hotfix or bugfix branch from the convention, a failing test that reproduces it, root cause (missing knowledge or code mistake), smallest fix after approval, then `/story-finish` |
+| `/pr-review` | Before raising a pull request, or on a colleague's | Reviews the diff against the rules, pages, names and data checks, tests, contracts and packs; findings with severity and source; never approves |
 | `/context-update` | When checks flag stale lines, after a migration or a kit upgrade | Fixes only the flagged lines; converts page format; refreshes table pages |
 | `/context-learn` | When the agent was corrected | Turns the correction into a permanent rule |
 | `/onboard-me` | A new joiner's first day | 30-minute guided tour from the same knowledge |

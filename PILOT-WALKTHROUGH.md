@@ -37,7 +37,7 @@ The same "next" line shows in the note at the start of each agent chat until the
 7. [The external service (CIAM)](#7-the-external-service-ciam)
 8. [Review and commit](#8-review-and-commit)
 9. [What is written once, and what each story adds](#9-what-is-written-once-and-what-each-story-adds)
-10. [A story, end to end](#10-a-story-end-to-end)
+10. [A story, end to end](#10-a-story-end-to-end), then [a bug, a review, and work that comes up mid-story](#10b-a-bug-a-review-and-work-that-comes-up-mid-story)
 11. [What the checks say during a story](#11-what-the-checks-say-during-a-story)
 12. [What to measure](#12-what-to-measure)
 13. [Where does it go? Quick answers](#13-where-does-it-go-quick-answers)
@@ -340,6 +340,52 @@ user who may not gets an error with the order unchanged.
 4. **You say** `/story-finish`. It runs the tests, checks every scenario has one, updates the context as in
    section 9, and writes the pull request title and description with the `AB#5020` link.
 5. **You** commit, push and open the pull request. The agent never does.
+
+## 10b. A bug, a review, and work that comes up mid-story
+
+**Bug 5107, found in production:** a cancel goes through when ciam-service times out.
+
+| | |
+| --- | --- |
+| **You say** | `/bug-start 5107` |
+| **You give** | Nothing if Azure DevOps is connected; otherwise paste the bug (steps, expected, actual, Found In) |
+| **The agent does** | Works out hotfix from "Found In: Production" and asks which branch to start from; finds `CiamClient` and `OrderService`, reads their pages and the CIAM pack; writes a failing test that reproduces it; explains the root cause; proposes the smallest fix |
+| **You review** | The root cause and the proposed fix, before any code. A hotfix always waits for your yes |
+
+The branch and title come from your convention (real output):
+```
+type:      hotfix (Fixes (production))
+branch:    hotfix/5107-deny-cancel-when-ciam-service-times
+title:     hotfix: 5107 Deny the cancel when ciam-service times out
+link:      AB#5107  (put it in the pull request description)
+```
+The root cause names whether it was **missing knowledge** (the pack's "on a timeout, deny" rule was not read,
+or not written) or a **code mistake**. Missing knowledge gets one line added, so the next story does not
+repeat it. Then `/story-finish` as for a story, with the root cause and the reproduction test in the pull
+request description.
+
+**Review before the pull request.** Open a **new chat** on the branch (the chat that wrote the code is a poor
+reviewer of it) and say `/pr-review`, naming the target branch. It runs the checks and reads the rules, the
+pages for the changed files, the product flow and the packs, then reports, for example:
+
+| Severity | Where | Finding | Why (rule, page or test) | Suggested change |
+| --- | --- | --- | --- | --- |
+| Must fix | `CiamClient.java:58` | A 5xx still allows the cancel | ciam-service pack: "deny on 5xx, connection error or timeout" | Treat every failure as a denial |
+| Should fix | `OrderServiceTest.java` | No test for the 5xx case | Each change in behaviour has a test | Add one next to the timeout test |
+
+What the skill adds, measured in our test on a seeded change (six planted mistakes): the same model without
+the skill, in the same repo, also found all six, because `AGENTS.md` points at the CIAM pack. With the skill
+it also gave the source of every finding, caught the pull request title outside the convention and the pack
+page that still described the old code, and listed what it had not checked (tests not run, repos not open).
+The model finds the bugs; the skill makes the review traceable and adds the kit's own checks.
+
+It never approves: a person reviews and approves the pull request. The same works on a colleague's pull
+request (switch to its branch locally).
+
+**Work that comes up mid-story.** Building story 5020, you notice the order list sorts wrongly and ask the
+agent to fix it. It says this is not part of story 5020 and asks: add it to the plan, park the story (it notes
+where it stopped in the story pack) and fix it on its own branch with `/bug-start`, or note it for later. One
+pull request stays one piece of work.
 
 ## 11. What the checks say during a story
 

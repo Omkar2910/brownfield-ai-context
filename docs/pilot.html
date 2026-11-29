@@ -95,6 +95,7 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
 <li><a href="#8-review-and-commit">8. Review and commit</a></li>
 <li><a href="#9-what-is-written-once-and-what-each-story-adds">9. What is written once, and what each story adds</a></li>
 <li><a href="#10-a-story-end-to-end">10. A story, end to end</a></li>
+<li><a href="#10b-a-bug-a-review-and-work-that-comes-up-mid-story">10b. A bug, a review, and work that comes up mid-story</a></li>
 <li><a href="#11-what-the-checks-say-during-a-story">11. What the checks say during a story</a></li>
 <li><a href="#12-what-to-measure">12. What to measure</a></li>
 <li><a href="#13-where-does-it-go-quick-answers">13. Where does it go? Quick answers</a></li>
@@ -140,7 +141,7 @@ Then:
 <li><a href="#7-the-external-service-ciam">The external service (CIAM)</a></li>
 <li><a href="#8-review-and-commit">Review and commit</a></li>
 <li><a href="#9-what-is-written-once-and-what-each-story-adds">What is written once, and what each story adds</a></li>
-<li><a href="#10-a-story-end-to-end">A story, end to end</a></li>
+<li><a href="#10-a-story-end-to-end">A story, end to end</a>, then <a href="#10b-a-bug-a-review-and-work-that-comes-up-mid-story">a bug, a review, and work that comes up mid-story</a></li>
 <li><a href="#11-what-the-checks-say-during-a-story">What the checks say during a story</a></li>
 <li><a href="#12-what-to-measure">What to measure</a></li>
 <li><a href="#13-where-does-it-go-quick-answers">Where does it go? Quick answers</a></li>
@@ -588,6 +589,85 @@ user who may not gets an error with the order unchanged.</p>
 4. <strong>You say</strong> <code>/story-finish</code>. It runs the tests, checks every scenario has one, updates the context as in
    section 9, and writes the pull request title and description with the <code>AB#5020</code> link.
 5. <strong>You</strong> commit, push and open the pull request. The agent never does.</p>
+<h2 id="10b-a-bug-a-review-and-work-that-comes-up-mid-story">10b. A bug, a review, and work that comes up mid-story</h2>
+<p><strong>Bug 5107, found in production:</strong> a cancel goes through when ciam-service times out.</p>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>You say</strong></td>
+<td><code>/bug-start 5107</code></td>
+</tr>
+<tr>
+<td><strong>You give</strong></td>
+<td>Nothing if Azure DevOps is connected; otherwise paste the bug (steps, expected, actual, Found In)</td>
+</tr>
+<tr>
+<td><strong>The agent does</strong></td>
+<td>Works out hotfix from "Found In: Production" and asks which branch to start from; finds <code>CiamClient</code> and <code>OrderService</code>, reads their pages and the CIAM pack; writes a failing test that reproduces it; explains the root cause; proposes the smallest fix</td>
+</tr>
+<tr>
+<td><strong>You review</strong></td>
+<td>The root cause and the proposed fix, before any code. A hotfix always waits for your yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The branch and title come from your convention (real output):</p>
+<div class="code"><button type="button" class="copy">Copy</button><pre><code>type:      hotfix (Fixes (production))
+branch:    hotfix/5107-deny-cancel-when-ciam-service-times
+title:     hotfix: 5107 Deny the cancel when ciam-service times out
+link:      AB#5107  (put it in the pull request description)
+</code></pre></div>
+<p>The root cause names whether it was <strong>missing knowledge</strong> (the pack's "on a timeout, deny" rule was not read,
+or not written) or a <strong>code mistake</strong>. Missing knowledge gets one line added, so the next story does not
+repeat it. Then <code>/story-finish</code> as for a story, with the root cause and the reproduction test in the pull
+request description.</p>
+<p><strong>Review before the pull request.</strong> Open a <strong>new chat</strong> on the branch (the chat that wrote the code is a poor
+reviewer of it) and say <code>/pr-review</code>, naming the target branch. It runs the checks and reads the rules, the
+pages for the changed files, the product flow and the packs, then reports, for example:</p>
+<div class="tablebox"><table>
+<thead>
+<tr>
+<th>Severity</th>
+<th>Where</th>
+<th>Finding</th>
+<th>Why (rule, page or test)</th>
+<th>Suggested change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Must fix</td>
+<td><code>CiamClient.java:58</code></td>
+<td>A 5xx still allows the cancel</td>
+<td>ciam-service pack: "deny on 5xx, connection error or timeout"</td>
+<td>Treat every failure as a denial</td>
+</tr>
+<tr>
+<td>Should fix</td>
+<td><code>OrderServiceTest.java</code></td>
+<td>No test for the 5xx case</td>
+<td>Each change in behaviour has a test</td>
+<td>Add one next to the timeout test</td>
+</tr>
+</tbody>
+</table></div>
+<p>What the skill adds, measured in our test on a seeded change (six planted mistakes): the same model without
+the skill, in the same repo, also found all six, because <code>AGENTS.md</code> points at the CIAM pack. With the skill
+it also gave the source of every finding, caught the pull request title outside the convention and the pack
+page that still described the old code, and listed what it had not checked (tests not run, repos not open).
+The model finds the bugs; the skill makes the review traceable and adds the kit's own checks.</p>
+<p>It never approves: a person reviews and approves the pull request. The same works on a colleague's pull
+request (switch to its branch locally).</p>
+<p><strong>Work that comes up mid-story.</strong> Building story 5020, you notice the order list sorts wrongly and ask the
+agent to fix it. It says this is not part of story 5020 and asks: add it to the plan, park the story (it notes
+where it stopped in the story pack) and fix it on its own branch with <code>/bug-start</code>, or note it for later. One
+pull request stays one piece of work.</p>
 <h2 id="11-what-the-checks-say-during-a-story">11. What the checks say during a story</h2>
 <p>The commit check runs on every commit, and the pull request check if you added it. Real warnings from the
 pilot:</p>

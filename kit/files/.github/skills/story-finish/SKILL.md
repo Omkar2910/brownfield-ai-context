@@ -62,7 +62,8 @@ links the other PRs and says which must merge first.
    - Context files updated, and why
    - Impact (dependents checked) and how it was tested
    - Link to `openspec/changes/<change-id>/` if there is one
-8. **Hand over.** Show the description and the list of changed files. The user decides how to commit,
+8. **Hand over.** Show the description and the list of changed files. Suggest a review before the pull
+   request: `/pr-review` in a new chat, so the reviewer has no memory of this one. The user decides how to commit,
    push and open the PR. If the user asks you to do it, use the terminal for git and the Azure DevOps
    tool (if connected) for the pull request, and show each command before running it.
 9. **Archive.** With OpenSpec, once reviewers have approved the PR, run `/opsx-archive <change-id>` and

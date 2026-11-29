@@ -217,6 +217,8 @@ instead of `/opsx-propose`.
 | `/context-learn` | When the agent got something wrong | The correction turned into a one-line rule in the right file |
 | `/story-start <id>` | Start of every story | The story read, the repos and files it touches, what to know, one change folder per repo, a fresh-eyes plan review |
 | `/story-finish` | End of every story | Tests and scenarios checked, impact checked, context fixed, the pull request description drafted |
+| `/bug-start <id>` | A bug, from QA, UAT or production | A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then `/story-finish` |
+| `/pr-review` | Before you raise a pull request (in a new chat), or on a colleague's | Findings with severity, file and line, and the rule or page each comes from; it never approves |
 | `/onboard-me` | A new joiner's first day | A guided tour built from the same knowledge |
 | `/product-context` (workspace) | Once, then after repos are added (`/product-context update`) | System map, flows across repos, glossary, platform rules |
 | `/cross-repo-story` (workspace) | A story across several repos | One plan that links each repo's change |
