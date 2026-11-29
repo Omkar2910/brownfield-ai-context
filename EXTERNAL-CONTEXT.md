@@ -39,6 +39,11 @@ a page you wrote yourself. Any format, any size.
 | **The agent does** | Reads the file as the reference, checks it for passwords or keys, and writes a short `README.md` from it. A short, clear file is used nearly as it is. It also writes `our-usage.md` (how your code calls it), registers it in the catalogue, and adds one line to `AGENTS.md` |
 | **You review** | The README and the "Unverified" list; then the owner team confirms it |
 
+**Even simpler: just drop the file** into `context/external/` in the home repo (`docs/context/external/` in a
+single repo) and open a chat. The chat-start note says a file is waiting, and the agent offers to turn it into
+a pack: it reads the file, says what it thinks it is, confirms the name with you, makes the folder and moves
+the file into `sources/`. Attaching the file in a chat with "here is the context for <name>" works too.
+
 Your original file stays in `sources/` exactly as it came, as the reference the README cites. If you just
 want the folder first: `node .ai-kit/context-tools.cjs external <name> --new`. Setup asks this too
 (question 12), and `context-tools next` reminds you when a folder has files but no pack yet.

@@ -161,6 +161,10 @@ a page you wrote yourself. Any format, any size.</p>
 </tr>
 </tbody>
 </table></div>
+<p><strong>Even simpler: just drop the file</strong> into <code>context/external/</code> in the home repo (<code>docs/context/external/</code> in a
+single repo) and open a chat. The chat-start note says a file is waiting, and the agent offers to turn it into
+a pack: it reads the file, says what it thinks it is, confirms the name with you, makes the folder and moves
+the file into <code>sources/</code>. Attaching the file in a chat with "here is the context for <name>" works too.</p>
 <p>Your original file stays in <code>sources/</code> exactly as it came, as the reference the README cites. If you just
 want the folder first: <code>node .ai-kit/context-tools.cjs external &lt;name&gt; --new</code>. Setup asks this too
 (question 12), and <code>context-tools next</code> reminds you when a folder has files but no pack yet.</p>

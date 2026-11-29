@@ -9,6 +9,9 @@
   a short, clear file nearly as it is. Setup (question 12) and `/ctx-external` ask whether you have a file and
   say where to put it; `next` reminds you when a folder has files but no pack. Text files in `sources/` are
   checked for passwords and keys.
+- **Just drop the file:** a file put straight into `context/external/` (or `docs/context/external/`), or a pack
+  folder with files in `sources/` and no README, is named at the start of every chat and by `next`; the agent
+  offers `/ctx-external create`, confirms the name, makes the folder and moves the file into `sources/`.
 - **Reference documents**, not only services: `"kind": "reference"` for a partner's file format, a regulation,
   a vendor guide or another team's library rules.
 - **`/ctx-external share`**: gives a pack you wrote to another team or product (without your `our-usage.md`),

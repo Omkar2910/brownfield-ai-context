@@ -44,6 +44,11 @@ OpenAPI or AsyncAPI file, a wiki export, an email they pasted. They go in the pa
 person attached the file in the chat instead, save it there yourself, unchanged. Never edit a file in
 `sources/`; a newer version replaces the old one.
 
+**A file dropped straight into `context/external/`** (or `docs/context/external/`), with no folder: the chat
+start note and `next` point it out. Read it, say in one line what you think it is (which service or document,
+and which repos use it), confirm the name with the person, run `external <name> --new`, and move the file into
+that `sources/` folder (`git mv` if it is committed). Then carry on with `create`.
+
 ## create <name>
 
 1. **What and where.** Ask in one message: is it a service you call, or a document your code follows

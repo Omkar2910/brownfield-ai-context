@@ -449,4 +449,8 @@ printf '{"name":"partner-format","version":"1","kind":"reference"}' > "$X/docs/c
 out=$(cd "$X" && node $CT external); has "$out" "partner-format (reference): pack 1" "external: a reference pack, sources counted"
 grep -q "## share <name>" "$KIT/kit/files/.github/skills/ctx-external/SKILL.md" && grep -q "sources/" "$KIT/kit/SETUP-AGENT.md" && ok "/ctx-external share; setup says where to put files" || bad "share/setup"
 
+cp "$X/docs/context/external/partner-format/sources/spec.txt" "$X/docs/context/external/notify-notes.md"
+out=$(cd "$X" && node $CT next); has "$out" "for docs/context/external/notify-notes.md" "next: a file dropped into the external folder"
+out=$(echo "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"x-$$\",\"cwd\":\"$X\"}" | node "$X/$CT" session-start); has "$out" "Context files given, no pack yet" "chat start says a context file is waiting"
+
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

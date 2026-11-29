@@ -765,6 +765,9 @@ function hookSessionStart(input) {
     user = `AI context kit (product workspace): ${ms.length} repo(s)${noContext.length ? `, no context yet: ${noContext.join(', ')}` : ''}${extra.length ? `, not registered: ${extra.map(d => path.basename(d)).join(', ')}` : ''}.`;
   }
   lines.push('Context files describe this code; when an edit changes what a context line says, the line is updated in the same change.');
+  // Files someone dropped for outside context are always mentioned: the person is waiting on them.
+  try { const home = workspaceHome(repo) || repo; const w = [...waitingExternal(home), ...(home !== repo ? waitingExternal(repo) : [])];
+    if (w.length) lines.push(`Context files given, no pack yet: ${w.map(x => x.file).join(', ')}. Offer: ${waitingStep(w[0])}.`); } catch { /* best effort */ }
   // The one next step for the setup, when there is one (cheap: no database scan at chat start).
   try { const n = nextSteps(repo, { quick: true }).todo[0]; if (n && !/ctx-story-start/.test(n.say)) lines.push(`Setup, next: ${n.say} (${n.why}). Full list: node .ai-kit/context-tools.cjs next`); } catch { /* best effort */ }
   addContext('SessionStart', lines.join('\n'), user);
@@ -1498,6 +1501,23 @@ function readPack(dir) {
   // our-usage.md and sources/ (the files the team was given, kept as they came) are ours: never synced or removed.
   return { meta, files: files.filter(f => f !== 'our-usage.md' && !f.startsWith('sources/')), sources: files.filter(f => f.startsWith('sources/')) };
 }
+// Files someone gave and no pack is written from yet: loose files dropped straight into an external folder,
+// and pack folders with sources/ but no README.md.
+function waitingExternal(root) {
+  const out = [];
+  for (const base of ['context/external', 'docs/context/external']) {
+    let entries = []; try { entries = fs.readdirSync(path.join(root, base), { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      if (e.isFile() && !e.name.startsWith('.')) out.push({ file: `${base}/${e.name}`, name: null });
+      else if (e.isDirectory() && !exists(path.join(root, base, e.name, 'README.md'))) {
+        let src = []; try { src = fs.readdirSync(path.join(root, base, e.name, 'sources')).filter(f => !f.startsWith('.')); } catch { /* none */ }
+        if (src.length) out.push({ file: `${base}/${e.name}/sources/`, name: e.name });
+      }
+    }
+  }
+  return out;
+}
+const waitingStep = w => w.name ? `/ctx-external create ${w.name}  (uses the files in ${w.file})` : `/ctx-external create  (for ${w.file}: it asks what it is, makes its folder and moves the file into sources/)`;
 const hashFile = f => { try { return crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 12); } catch { return null; } };
 function cmdExternal() {
   const repo = resolveRepo({});
@@ -1684,11 +1704,11 @@ function nextSteps(repo, { quick = false } = {}) {
       else done.push(`context pack for ${e.name}`);
     }
     const listedNames = new Set(((cat && cat.external) || []).map(e => e.name));
-    for (const [name, rel] of packDirs(home)) {
-      if (listedNames.has(name) || exists(path.join(home, rel, 'README.md'))) continue;
-      step(`/ctx-external create ${name}  (uses the files in ${rel}/sources/)`, `${rel}/ has files but no pack yet`);
+    for (const w of waitingExternal(home)) {
+      if (w.name && listedNames.has(w.name)) continue;
+      step(waitingStep(w), `${w.file} was given but no context pack is written from it yet`);
     }
-  }
+  } else for (const w of waitingExternal(repo)) step(waitingStep(w), `${w.file} was given but no context pack is written from it yet`);
   // In-depth pages the first stories need: the API page of a service other repos call, and the area page each
   // product flow links to in a repo. Everything else: /ctx-deep all, or when a story needs it.
   if (!noCtx.length) {
