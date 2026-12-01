@@ -1,7 +1,7 @@
 # ctx kit: the presenter's guide
 
 Everything about the kit as it is today (kit 2.9.1), so you can answer any question about any part of it.
-Read sections 1 to 4 before a meeting; use the rest as a reference. The diagrams are in
+Read sections 1 to 4 before a meeting; section 15 has the technical detail (how the readiness score is calculated, how each check works); use the rest as a reference. The diagrams are in
 [../4-diagrams/v2/](../4-diagrams/v2/).
 
 **Contents**
@@ -29,8 +29,9 @@ Read sections 1 to 4 before a meeting; use the rest as a reference. The diagrams
 12. [What we have measured, honestly](#12-what-we-have-measured-honestly)
 13. [Where it fits in the enterprise knowledge layers](#13-where-it-fits-in-the-enterprise-knowledge-layers)
 14. [Current limits](#14-current-limits)
-15. [Questions you will be asked](#15-questions-you-will-be-asked)
-16. [Glossary](#16-glossary)
+15. [Technical details](#15-technical-details): readiness score, page metadata, names check, checks, pages-for, hooks, schemas, naming, packs, next, settings, MCP, installer, CI
+16. [Questions you will be asked](#16-questions-you-will-be-asked)
+17. [Glossary](#17-glossary)
 
 ---
 
@@ -377,7 +378,267 @@ Say these before someone else does:
 - Sharing packs across the organisation is a manual copy today.
 - Checks catch names that no longer exist; they cannot judge whether a sentence is still true. Owners do that.
 
-## 15. Questions you will be asked
+## 15. Technical details
+
+How each part works inside, with the exact rules and numbers. All of it is in `.ai-kit/context-tools.cjs`.
+
+### 15.1 Context readiness score
+
+**What it is.** A score from 0 to 100 for one repo, over 12 dimensions. `node .ai-kit/context-tools.cjs readiness`
+prints it; `/ctx-assess` writes the ratings a person or agent judged; the pull request check shows the total.
+
+**Dimensions and default weights** (they add up to 100):
+
+| Dimension | Weight | How its rating is decided |
+| --- | --- | --- |
+| Code understanding | 15 | From `AGENTS.md`, rule files and the code map (special rules below) |
+| Architecture | 10 | Pages with `dimension: architecture` |
+| Business / domain | 10 | Pages with `dimension: domain`; OpenSpec specs raise the cap to at least 3 |
+| Data | 10 | Pages with `dimension: data` (table pages, schema pages) |
+| API / integration | 10 | Pages with `dimension: api` |
+| Dependencies | 10 | Pages with `dimension: dependencies` |
+| Security | 10 | Pages with `dimension: security` |
+| Testing | 5 | Pages with `dimension: testing` |
+| Runtime / operations | 5 | Pages with `dimension: operations` |
+| Decision history | 5 | Pages with `dimension: decisions`; archived OpenSpec designs raise the cap to at least 2 |
+| Provenance | 5 | **Measured**: share of statements that name their code |
+| Freshness | 5 | **Measured**: broken references, changed code, age of reviews |
+
+**The formula.** Each dimension gets a rating from 0 to 5.
+`points = rating ÷ 5 × weight` (rounded to one decimal). `total = sum of points`, rounded. Example: Data rated 3
+with weight 10 gives 6 points.
+
+**Bands:** 0–20 Context poor · 21–40 Context emerging · 41–50 Discoverable · 51–70 AI assisted · 71–85 AI ready ·
+86–100 Agent ready.
+
+**How a rating is chosen**, in this order:
+1. **Measured** dimensions (provenance, freshness) are calculated, never judged.
+2. **Assessed**: if `/ctx-assess` wrote a rating in `docs/context/readiness.md` (a table row `| dimension | rating |
+   evidence | gaps | independent |`), the rating is that number, **but never above the cap**.
+3. **Provisional**: no assessment yet, so the rating is the cap, at most 3 (shown with `*`).
+
+**The cap per page** (the best page of a dimension sets the dimension's cap):
+
+| Page state | Cap |
+| --- | --- |
+| Draft (no human review) | 2 |
+| Generated from code or schema, not draft | 3 |
+| Reviewed by one person, review younger than 180 days | 4 |
+| Reviewed by two or more people (independent) | 5 |
+| Reviewed, but the review is older than 180 days | 3 |
+| Names no code in backticks and has no anchor (not traceable) | at most 3 |
+| Code it describes changed since the review (stale) | at most 3 |
+| Has a broken reference | at most 2 |
+| No page for the dimension | 0 |
+
+**Code understanding** has its own rules: no `AGENTS.md` = 0; `AGENTS.md` only = 2; plus rule files or a code map
+= 3; `AGENTS.md` that names code, rule files, and a current code map = 4; 4 plus an independent assessment = 5.
+An `AGENTS.md` over 150 lines caps it at 3.
+
+**Provenance (measured).** Every claim line (a bullet, numbered step or table row, not under an "Unverified" heading)
+counts. It is traceable if it names code in backticks, has an anchor, or sits under a `Source: [anchor: …]` line.
+Share traceable: under 10% = 1, under 25% = 2, under 45% = 3, under 65% = 4, else 5 (0 if no claims).
+
+**Freshness (measured).** No context files = 0; any broken reference = 1; no page reviewed yet = 2; code changed
+since a review, or the oldest review over 180 days = 3; oldest review over 90 days = 4; else 5.
+
+**Changing the weights.** A team or the organisation can change the weights, bands or review age in
+`.ai-kit/readiness.json` (or `.github/context-readiness.json`, or `context-readiness.json`), checked in that order,
+then the home repo's `.ai-kit/readiness.json`. The output says which file it used.
+
+**Biggest gaps.** The three dimensions losing the most points, each with the action that raises it (for example:
+"page is a draft: owner reviews it", "independent review by a second person, needed for 5").
+
+**Always-on size.** The output also shows how many tokens every chat loads (`AGENTS.md` and always-applied rules),
+against a budget of 2,000. A high score with a large always-on size is a warning sign.
+
+### 15.2 Page metadata
+
+Every in-depth page starts with front matter:
+
+```yaml
+---
+type: Context Page
+status: draft            # draft | stable | deprecated
+dimension: data          # which readiness dimension it counts for
+owner: "orders team"
+verified:
+  - { by: "human:Priya", at: 2026-11-20 }
+generated: { by: "agent:ctx-deep", at: 2026-11-18 }
+---
+```
+
+- **Reviewed** = status is not `draft` and at least one `human:` verification exists.
+- **Independent** = two or more different human reviewers.
+- A verification older than the page's `generated` date no longer counts (the page was regenerated after it).
+- `node .ai-kit/context-tools.cjs review <page> --by <name>` sets `status: stable` and adds today's verification.
+
+### 15.3 The names check
+
+**What counts as a name.** Text in backticks, outside fenced code blocks and generated blocks, of one of these kinds:
+
+| Kind | Example | Looked up as |
+| --- | --- | --- |
+| word | `OrderVoided`, `cancelledAt`, `deleted_at` | the whole word in the code |
+| member | `OrderService.cancel` | both parts in the same file |
+| dotted | `orders.status`, `billing.invoices.order_id` | a table and column in the schema exports first; else the text in the code |
+| endpoint | `POST /api/v1/orders/{id}/cancel` | OpenAPI path keys, and Spring `@RequestMapping` class prefix + `@GetMapping`/`@PostMapping`/… |
+| path | `src/main/java/…/Order.java` | the file exists |
+| file | `application.yml` | a file of that name exists |
+
+Names shorter than 4 or longer than 160 characters, with spaces or symbols, or URLs, are ignored.
+
+**Exceptions a page can declare.**
+- `<!-- names: ignore OrderVoided, LegacyOrder -->` for names deliberately not in this code (another team's event,
+  a planned class).
+- A name written as "not `X`", "instead of `X`" or "rather than `X`" is skipped: it says what *not* to use.
+- Pages inside outside-context packs are skipped (their names live in another team's code).
+
+**How it is fast.** All words are looked up in one `git grep` (fixed strings, whole words) and mapped to the files
+they occur in; members check that both parts share a file. A full check takes well under a second on a sample
+workspace (it took 11.7 s before this was optimised, 0.6 s after).
+
+**Three modes.**
+- **Plain** (`check`): every name the code does not have, in this repo and, in a workspace, the other repos.
+- **Commit** (`check --staged`, the git hook): only names this commit *removes* (present in `HEAD`, gone from the
+  staged files), plus names in pages the commit edits.
+- **Pull request** (`check --base origin/develop`): only names removed between the merge base and now, plus names in
+  pages the pull request edits.
+
+So a change is only blamed for what it broke. Output shows up to 12 findings (30 for commit and pull request) and
+how to list the rest. `--no-names` skips the check.
+
+### 15.4 The check: everything it reports
+
+| Finding | Level |
+| --- | --- |
+| An anchor points at a file that does not exist | Error |
+| Anchored code changed but the page did not | Warning |
+| A product page anchors a file this repo no longer has | Warning |
+| A page names code the code no longer has (names check) | Warning |
+| A migration changes a schema another repo owns, or a shared schema | Warning |
+| A migration without a new schema export | Warning |
+| A product flow longer than 60 lines | Warning |
+| No `AGENTS.md`, or `AGENTS.md` over 150 lines | Warning |
+| Always-on context over 2,000 tokens | Warning |
+| Organisation rules older than the organisation repo, or edited locally | Warning |
+| Pages in the old 1.x format | Warning |
+| Branch name outside the convention (on commit) | Warning, or error if `check: block` |
+
+Exit codes: **0** clean, **1** errors (or warnings with `--strict`), **2** bad input (for example an unknown `--base`).
+Anchors are optional; the names check works without them.
+
+### 15.5 pages-for
+
+`pages-for <file>…` returns, for each file:
+1. lines anchored to it (`[anchor: path]`), in this repo;
+2. lines in the home repo anchored to it as `<repo>:<path>` (product flows, platform rules);
+3. pages that name it: its class name (`OrderService.java` → `OrderService`; `order-details.component.ts` →
+   `OrderDetailsComponent`) or its path, in backticks.
+
+The story and bug skills call it with the files they found, so agents read only those pages, never whole folders.
+
+### 15.6 Hooks, inside
+
+- **Chat start**: counts context files and anchors, estimates the always-on size, names the next setup step from
+  `next`, and lists outside-context files waiting to become a pack.
+- **After each edit**: records the edited file and adds a note (at most 5 lines) naming the pages and lines that
+  describe it.
+- **Before finishing**: if files the agent edited in this chat broke a reference or touched described code it did
+  not revisit, it blocks the finish **once** with the list (up to 10). It never blocks twice in a row, and never if
+  the agent edited nothing.
+- **Guard**: for the steward agent only; refuses edits outside context files and any edit to organisation rules.
+- Every run is logged in the repo's git folder (`ai-kit/hook-log.jsonl`, never committed); `doctor` reads it.
+- The same script answers in Copilot's and Claude Code's formats (detected, or `--format`).
+
+### 15.7 Schema ownership
+
+`schemas` reads every repo of the product:
+- **Changes a schema**: its migrations create, alter or fill tables in it.
+- **Reads a schema**: its entities (`@Table`, `@Entity`) or SQL mention its tables.
+- **Default schema**: from `application*.yml` / `.properties` (`default-schema`, `flyway.schemas`, `currentSchema`);
+  otherwise `public`.
+- **Database**: from the JDBC URL (PostgreSQL, MySQL, MariaDB, Oracle, SQL Server).
+
+Layouts: **owned** (one repo changes it: export and table pages in that repo), **shared** (several change it:
+export in the home repo), **no migrations** (nobody changes it in code: export where the team decides).
+`--write` records the result in `catalog.json` under `"schemas"`; a person confirms (`"confirmed": true`).
+
+The export command it prints, for PostgreSQL:
+`pg_dump --schema-only --no-owner --no-privileges -n <schema> -h <dev-or-qa-host> -U <read-only-user> <db> > <path>`
+(structure only, no data). MySQL and MariaDB get the `mysqldump --no-data` equivalent.
+
+### 15.8 Naming convention, resolution
+
+From `.ai-kit/conventions.json` (in the repo, the home repo, or copied from the organisation repo):
+1. A **tag** match wins (for example `Maintenance` → `maint`).
+2. Otherwise the **work item type** (`User Story`, `Feature` → `feature`).
+3. If several types share the work item type (a `Bug`), **Found In** decides (`Production` → `hotfix`; `QA`, `UAT` →
+   `bugfix`).
+4. Unknown: the agent asks once.
+
+Settings: `check` = `off` | `warn` | `block`; `createBranch` = `ask` | `never`; `exempt` branches (`main`, `develop`,
+`release_*`, `feature_*`) and titles (`promote: *`). The link format is `AB#{id}`.
+
+### 15.9 Outside context packs, inside
+
+- `pack.json`: `name`, `kind` (`service` or `reference`), `version`, `owner`, `source` (`hand-written` or the path of a
+  published pack), `sources` (the given files), `reviewedBy`, `reviewedAt`.
+- `--sync` copies the published pack over ours, except `our-usage.md` and `sources/`, which are never synced or removed.
+- Secrets check, on text files only (`.md`, `.txt`, `.yaml`, `.json`, `.xml`, `.csv`, `.sql`, `.properties`, …):
+  private key blocks, and `password`, `passwd`, `secret`, `api_key`, `client_secret` followed by `:` or `=` and a value of
+  6 or more characters.
+- Files dropped straight into `context/external/` are detected at chat start and by `next`.
+
+### 15.10 "What's next?" (`next`), in order
+
+1. Kit not installed → set up. 2. Repos open but not registered → add them. 3. Thin catalogue entries → fill from
+the code. 4. A repo without `AGENTS.md` → `/ctx-create` there (services first). 5. Schemas: owners not worked out →
+`schemas`; not confirmed → confirm; no export → `/ctx-deep data`. 6. No product flows → `/ctx-product`. 7. Outside
+services without a pack, or files waiting → `/ctx-external create`. 8. Called services without an API page →
+`/ctx-deep api`. 9. Flows linking to a missing area page → `/ctx-deep area <name>`. 10. Draft pages → owners review.
+11. Nothing left → `/ctx-story-start`. Each step says whether you say it to the agent or do it yourself.
+
+### 15.11 Settings and environment variables
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `CONTEXT_MAX_AGENTS_LINES` | 150 | `AGENTS.md` line budget |
+| `CONTEXT_ALWAYS_ON_TOKENS` | 2000 | Always-on token budget |
+| `CONTEXT_FLOW_MAX_LINES` | 60 | Product flow length before a warning |
+| `AI_KIT_PR_TITLE` | – | Pull request title for the CI naming check |
+| `CONTEXT_TOOLS_DEBUG` | – | Print stack traces |
+| `--repo <dir>` | git root | Which repo to work on |
+| `--format copilot\|claude` | auto | Hook output format |
+| `.ai-kit/kit.json` | – | Kit version, tools, the home repo, organisation repo |
+
+### 15.12 MCP server
+
+`context-tools mcp` serves four tools to any MCP-capable agent: `context_for_files` (= `pages-for`), `context_check`
+(with an optional base), `context_readiness`, `context_status`. Installed with `install.mjs --mcp`.
+
+### 15.13 Installer rules
+
+- It only **adds** files; anything that exists is left alone and reported.
+- **Kit-owned** files are the `ctx-*` skills and agents, and `.ai-kit/` tool files. `--upgrade` replaces only those; it
+  never touches `AGENTS.md`, rule files, `docs/context/` or a pull request template. Team skills must not start with
+  `ctx-`.
+- Git hooks: `core.hooksPath` points at the shared `.githooks/` (in a workspace, the home repo's).
+- In a workspace, each repo gets `.ai-kit/kit.json` pointing at the home repo, and a `CLAUDE.md` saying where the
+  commands are. The folder above the repos gets `<home>.code-workspace` and, if it holds only this product's repos, a
+  short `AGENTS.md`.
+
+### 15.14 The pull request check (CI)
+
+`context-tools ci --base <target>` runs the check against the merge base, then:
+- a **story note** if code changed but no `openspec/changes/` folder is in the pull request (only in repos using OpenSpec);
+- the **naming check** on the source branch and title, read from the pipeline (`SYSTEM_PULLREQUEST_SOURCEBRANCH` on
+  Azure, `GITHUB_HEAD_REF` and the event file on GitHub);
+- the **readiness total** and the biggest gap.
+
+On GitHub it also writes a step summary. Exit codes as for `check`.
+
+## 16. Questions you will be asked
 
 **Why not RAG or a vector database?**
 For code work, agents that search files directly do well, and the files stay readable, reviewable and versioned. A
@@ -422,6 +683,14 @@ were removed because they did not help.
 **What if the team stops using it?**
 The pages are still useful Markdown in each repo; nothing depends on a service.
 
+**How is the readiness score calculated?**
+12 dimensions with weights adding to 100; each rated 0 to 5, capped by the state of its pages (draft 2, reviewed 4, two
+reviewers 5); provenance and freshness are measured, not judged. Points = rating ÷ 5 × weight. Section 15.1 has every rule.
+
+**Can the score be gamed?**
+Not easily: a draft page caps at 2, reviews expire after 180 days, stale or untraceable pages cap at 3, and two of the
+dimensions are measured from the files, not judged.
+
 **How is it updated?**
 `install.mjs --upgrade` replaces only the kit's own files; it never touches our pages, `AGENTS.md` or rule files.
 
@@ -432,7 +701,7 @@ after approval.
 **How are pull requests reviewed?**
 `/ctx-pr-review` in a fresh chat lists findings with their source; the pull request check runs in CI; a person approves.
 
-## 16. Glossary
+## 17. Glossary
 
 | Term | Meaning |
 | --- | --- |
