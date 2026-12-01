@@ -106,13 +106,15 @@ img{max-width:100%;height:auto;display:block;margin:16px 0;border-radius:8px}
       <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="pilot.html">Pilot walkthrough →</a> <a class="other" href="context.html">Creating, using and maintaining context →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a>
     </header>
     
-<p>Kit 2.7.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+<p>Kit 2.9.1 · December 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in <a href="index.html">GUIDE.md</a>; how to roll it out across an organisation is in <a href="org-level.html">ORG-LEVEL.md</a>.</p>
+<p><img alt="ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit" src="images/architecture-overview.png" /></p>
+<p>One-page overview for presentations: <a href="images/architecture-overview.png">docs/images/architecture-overview.png</a> (source: <code>tools/architecture-overview.html</code>).</p>
 <h2 id="summary">Summary</h2>
 <p>The AI Context Kit (MIT licence) is a set of plain files installed into each repo that gives AI coding
 agents (GitHub Copilot, Claude Code, OpenAI Codex, and any agent that reads <code>AGENTS.md</code>) correct, current
 knowledge of an existing system, and makes every story follow plan → approve → fresh-eyes review →
-test-first build → review. It contains no server and no database: just text files, eight skills in each repo
+test-first build → review. It contains no server and no database: just text files, twelve skills in each repo
 (two more in a product's home repo), two agents, one checking script (which can also run as an MCP server),
 git hooks, an optional pull request check, an installer and a setup planner that any agent can drive, plus two
 optional open-source tools (OpenSpec for the story workflow, Graphify for the code map).</p>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ctx kit architecture</title>
+<style>
+  :root {
+    --ink: #14213d; --muted: #5b6478; --line: #d9dee8; --bg: #ffffff; --soft: #f5f7fb;
+    --people: #6d28d9; --people-bg: #f3effe;
+    --run: #0b6bcb;   --run-bg: #eaf3fd;
+    --know: #0f8a5f;  --know-bg: #e8f6ef;
+    --src: #b45309;   --src-bg: #fdf3e6;
+    --guard: #b42318; --guard-bg: #fdeceb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; background: var(--bg); color: var(--ink); font-family: Inter, "DM Sans", sans-serif; font-size: 15px; line-height: 1.35; padding: 34px 40px 30px; }
+  code, .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 0.86em; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; }
+  h1 { font-family: "Inter Display", Inter, sans-serif; font-size: 38px; font-weight: 800; letter-spacing: -0.02em; }
+  h1 span { color: var(--run); }
+  .sub { font-size: 18px; color: var(--muted); margin-top: 4px; }
+  .badge { font-size: 14px; color: var(--muted); text-align: right; }
+  .badge b { display: inline-block; background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 13px; margin-bottom: 6px; }
+
+  .band { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: stretch; }
+  .label { border-radius: 14px; padding: 16px 16px; color: #fff; display: flex; flex-direction: column; justify-content: center; }
+  .label .n { font-size: 13px; opacity: 0.85; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .label .t { font-size: 22px; font-weight: 800; margin-top: 2px; line-height: 1.15; }
+  .label .q { font-size: 13.5px; opacity: 0.92; margin-top: 6px; }
+  .cards { display: grid; gap: 12px; }
+  .card { border: 1.5px solid var(--line); border-radius: 14px; padding: 13px 15px; background: #fff; }
+  .card h3 { font-size: 16.5px; font-weight: 750; margin-bottom: 6px; display: flex; gap: 8px; align-items: baseline; }
+  .card h3 small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .card p { color: #2b3550; }
+  .card ul { list-style: none; display: grid; gap: 4px; }
+  .card li { padding-left: 14px; position: relative; color: #2b3550; }
+  .card li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.5; }
+  .card li b { color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+  .chip { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; padding: 3px 7px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); }
+  .grp { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 7px 0 2px; }
+  .grp:first-of-type { margin-top: 0; }
+
+  .people .label { background: var(--people); } .people .card { border-color: #ddd3fb; background: var(--people-bg); }
+  .run .label { background: var(--run); }       .run .card { border-color: #c6ddf6; }   .run .card h3 { color: var(--run); }
+  .know .label { background: var(--know); }     .know .card { border-color: #c4e7d6; }  .know .card h3 { color: var(--know); }
+  .src .label { background: var(--src); }       .src .card { border-color: #f1d9b8; }   .src .card h3 { color: var(--src); }
+  .guard .card.g { border-color: #f4c7c3; background: var(--guard-bg); } .guard .card.g h3 { color: var(--guard); }
+
+  .arrow { display: grid; grid-template-columns: 210px 1fr; gap: 16px; margin: 7px 0; }
+  .arrow div:last-child { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .arrow .tri { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 11px solid #9aa3b5; }
+  .arrow .up { border-top: 0; border-bottom: 11px solid #9aa3b5; }
+
+  .home { border: 2px dashed #7cc4a3; border-radius: 16px; padding: 10px; display: grid; gap: 10px; }
+  .home-title, .repo-title { font-weight: 800; font-size: 15px; color: var(--know); display: flex; justify-content: space-between; }
+  .home-title small, .repo-title small { font-weight: 600; color: var(--muted); font-size: 12.5px; }
+  .repo { border: 2px dashed #7cc4a3; border-radius: 16px; padding: 10px; display: grid; gap: 10px; }
+
+  .flow { margin-top: 16px; border-radius: 16px; background: var(--soft); border: 1.5px solid var(--line); padding: 14px 16px 16px; }
+  .flow h2 { font-size: 17px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .flow h2 small { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .steps { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; }
+  .step { position: relative; padding: 10px 12px 10px 12px; margin-right: 16px; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; }
+  .step:not(:last-child)::after { content: ""; position: absolute; right: -14px; top: 50%; margin-top: -7px; border-left: 10px solid #9aa3b5; border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+  .step .k { font-size: 12px; font-weight: 800; color: #fff; background: var(--run); border-radius: 999px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; }
+  .step.h .k { background: var(--people); }
+  .step.c .k { background: var(--guard); }
+  .step b { font-size: 14.5px; }
+  .step p { font-size: 13px; color: #3a4560; margin-top: 4px; }
+
+  .rules { display: flex; gap: 12px; margin-top: 14px; }
+  .rule { flex: 1; border-radius: 12px; padding: 11px 16px; background: var(--ink); color: #fff; font-size: 14px; }
+  .rule b { color: #ffd479; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1><span>ctx kit</span> · AI context for our existing codebases</h1>
+    <div class="sub">Gives coding agents verified knowledge of how our system works, keeps it in step with the code, and keeps people in charge.</div>
+  </div>
+  <div class="badge"><b>Architecture · what exists today · kit 2.9.1</b><br>Plain files in git · one Node script · no server, no database, no vector store</div>
+</header>
+
+<!-- 1. PEOPLE AND AGENTS -->
+<section class="band people">
+  <div class="label"><div class="n">People</div><div class="t">Who uses it</div><div class="q">People decide; agents do the reading and writing.</div></div>
+  <div class="cards" style="grid-template-columns: 1.15fr 1fr 1fr 1fr;">
+    <div class="card"><h3>Coding agents in the IDE</h3>
+      <p><b>GitHub Copilot</b> (VS Code) · <b>Claude Code</b> · <b>Codex</b>. The same skills, agents and hooks are installed for each tool, in the folder that tool reads.</p></div>
+    <div class="card"><h3>Developer</h3><p>Asks in plain language ("start story 5021", "what's next?"), reviews plans and changes, then commits, pushes and raises the pull request.</p></div>
+    <div class="card"><h3>Page owners</h3><p>The engineers who know an area review the pages agents draft. A page counts as verified only after its owner confirms it.</p></div>
+    <div class="card"><h3>Tech lead / reviewer</h3><p>Approves plans and pull requests. The kit reports findings with their source; it never approves anything.</p></div>
+  </div>
+</section>
+
+<div class="arrow"><div></div><div><span class="tri"></span>Agents run the skills; hooks fire automatically in every chat</div></div>
+
+<!-- 2. WHAT THE AGENTS RUN -->
+<section class="band run">
+  <div class="label" style="background: var(--run)"><div class="n">Runtime</div><div class="t">What the agents run</div><div class="q">Lives in the home repo; installed once per tool.</div></div>
+  <div class="cards" style="grid-template-columns: 1.55fr 1fr 1.05fr 1.15fr;">
+    <div class="card"><h3>14 skills <small>commands, all named /ctx-…</small></h3>
+      <div class="grp">Set up and build context</div>
+      <div class="chips"><span class="chip">ctx-setup</span><span class="chip">ctx-create</span><span class="chip">ctx-deep</span><span class="chip">ctx-update</span><span class="chip">ctx-learn</span><span class="chip">ctx-assess</span><span class="chip">ctx-external</span></div>
+      <div class="grp">Daily work</div>
+      <div class="chips"><span class="chip">ctx-story-start</span><span class="chip">ctx-story-finish</span><span class="chip">ctx-bug-start</span><span class="chip">ctx-pr-review</span><span class="chip">ctx-onboard</span></div>
+      <div class="grp">Across repos</div>
+      <div class="chips"><span class="chip">ctx-product</span><span class="chip">ctx-cross-repo-story</span></div>
+    </div>
+    <div class="card"><h3>2 agents</h3><ul>
+      <li><b>ctx-design-reviewer:</b> reviews a plan with fresh eyes, with no memory of the chat that wrote it.</li>
+      <li><b>ctx-steward:</b> keeps context pages current; may edit context files only.</li></ul></div>
+    <div class="card"><h3>4 hooks <small>automatic</small></h3><ul>
+      <li><b>Chat start:</b> context health, the next setup step, files waiting.</li>
+      <li><b>After each edit:</b> flags pages that describe the changed code.</li>
+      <li><b>Before finishing:</b> one context check of the edited files.</li>
+      <li><b>Guard:</b> stops the steward editing code or organisation rules.</li></ul></div>
+    <div class="card"><h3>context-tools <small>one Node file, no dependencies</small></h3>
+      <p style="margin-bottom:6px">The deterministic engine every skill, hook and check calls.</p>
+      <div class="chips"><span class="chip">pages-for</span><span class="chip">check</span><span class="chip">names</span><span class="chip">schemas</span><span class="chip">external</span><span class="chip">conventions</span><span class="chip">next</span><span class="chip">doctor</span><span class="chip">readiness</span><span class="chip">mcp</span></div>
+      <p style="margin-top:6px; font-size:13px; color: var(--muted)"><code>pages-for</code> returns exactly the pages for the files being changed; <code>mcp</code> serves it to agents as a local MCP server.</p></div>
+  </div>
+</section>
+
+<div class="arrow"><div></div><div><span class="tri"></span>Agents read only the pages for the files they change, never whole folders</div></div>
+
+<!-- 3. KNOWLEDGE -->
+<section class="band know">
+  <div class="label" style="background: var(--know)"><div class="n">Knowledge</div><div class="t">The knowledge</div><div class="q">Markdown in git: reviewed in pull requests, versioned with the code.</div></div>
+  <div class="cards" style="grid-template-columns: 1.05fr 1fr;">
+    <div class="home">
+      <div class="home-title"><span>Home repo: <span class="mono">&lt;product&gt;-context</span></span><small>one per product · knowledge across repos</small></div>
+      <div class="cards" style="grid-template-columns: 1fr 1fr 1fr;">
+        <div class="card"><h3>Catalogue and system map</h3><p><code>catalog.json</code>: the repos, who calls whom, which repo owns which database schema, the outside services we use.</p></div>
+        <div class="card"><h3>Product flows</h3><p>The contract between repos for each feature: endpoints, events, fields, under 60 lines. The detail lives in each repo.</p></div>
+        <div class="card"><h3>Shared rules and outside context</h3><p>Platform rules, shared schemas, and context packs for services we call but don't own, kept with the original files they came from.</p></div>
+      </div>
+    </div>
+    <div class="repo">
+      <div class="repo-title">Each service or UI repo<small>knowledge about that code</small></div>
+      <div class="cards" style="grid-template-columns: 1fr 1fr 1fr;">
+        <div class="card"><h3>Always read</h3><p><code>AGENTS.md</code> and rule files: the build and test commands, the rules, and an index of where to look. Kept small.</p></div>
+        <div class="card"><h3>Read when relevant</h3><p>Architecture, known traps, area pages, API and data pages. Each page names the code it describes, in backticks.</p></div>
+        <div class="card"><h3>Specs and history</h3><p>One schema export per database schema, OpenSpec specs and change plans, story packs. Optional: a Graphify code map.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="arrow"><div></div><div><span class="tri up"></span>Built from these sources, and kept true by these checks</div></div>
+
+<!-- 4. SOURCES AND GUARDS -->
+<section class="band src guard">
+  <div class="label" style="background: linear-gradient(135deg, var(--src), var(--guard))"><div class="n">Inputs and checks</div><div class="t">Sources and guards</div><div class="q">What feeds the pages, and the checks that run with no agent at all.</div></div>
+  <div class="cards" style="grid-template-columns: 1fr 1fr 1fr 1fr 1fr;">
+    <div class="card"><h3>Code and git history</h3><p>Agents read the code to draft pages; the checks compare every page with the code.</p></div>
+    <div class="card"><h3>Work items</h3><p>Stories and bugs from Azure DevOps through a connector, or pasted in. Branch and pull request names follow the team's convention.</p></div>
+    <div class="card"><h3>Database schemas</h3><p>A person runs a read-only export on dev or QA. <b>Agents never connect to a database.</b></p></div>
+    <div class="card"><h3>Outside context files</h3><p>Any file, any format, dropped into <code>external/&lt;name&gt;/sources/</code>. Kept as it came; checked for secrets.</p></div>
+    <div class="card g"><h3>Checks without an agent</h3><ul>
+      <li><b>Commit check</b> (git hook): a page names code that no longer exists, a migration without a new schema export, a schema changed by a repo that doesn't own it.</li>
+      <li><b>Pull request check</b> (CI) and naming check.</li></ul></div>
+  </div>
+</section>
+
+<!-- STORY FLOW -->
+<section class="flow">
+  <h2>A story through the kit<small>purple = a person · blue = an agent · red = automatic checks</small></h2>
+  <div class="steps">
+    <div class="step"><span class="k">1</span><b>/ctx-story-start</b><p>Reads the work item, offers related stories, finds the code in every repo, reads only the relevant pages.</p></div>
+    <div class="step"><span class="k">2</span><b>Plan</b><p>One OpenSpec change per repo that changes, ordered producers first.</p></div>
+    <div class="step"><span class="k">3</span><b>Design review</b><p>ctx-design-reviewer checks the plan with fresh eyes before any code.</p></div>
+    <div class="step h"><span class="k">4</span><b>Approve, then build</b><p>The developer approves; the agent builds. Hooks flag pages the edits affect.</p></div>
+    <div class="step"><span class="k">5</span><b>/ctx-story-finish</b><p>Tests per acceptance check, pages updated, pull request text written.</p></div>
+    <div class="step"><span class="k">6</span><b>/ctx-pr-review</b><p>In a fresh chat: findings with severity and the rule each comes from.</p></div>
+    <div class="step h"><span class="k">7</span><b>Commit and PR</b><p>The developer commits, pushes and raises the pull request.</p></div>
+    <div class="step c"><span class="k">8</span><b>Checks, then approval</b><p>Commit and pull request checks run; a person approves the merge.</p></div>
+  </div>
+</section>
+
+<div class="rules">
+  <div class="rule"><b>People in charge:</b> agents never push, raise pull requests or approve. Every page and every merge is reviewed by a person.</div>
+  <div class="rule"><b>No production access:</b> agents never connect to a database; schemas come from read-only exports on dev or QA.</div>
+  <div class="rule"><b>Stays true:</b> a change that breaks what a page says fails the commit and pull request checks.</div>
+</div>
+
+</body>
+</html>

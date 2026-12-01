@@ -1,14 +1,18 @@
 # AI Context Kit: Architecture
 
-Kit 2.7.0 · November 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+Kit 2.9.1 · December 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
+
+![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](docs/images/architecture-overview.png)
+
+One-page overview for presentations: [docs/images/architecture-overview.png](docs/images/architecture-overview.png) (source: `tools/architecture-overview.html`).
 
 ## Summary
 
 The AI Context Kit (MIT licence) is a set of plain files installed into each repo that gives AI coding
 agents (GitHub Copilot, Claude Code, OpenAI Codex, and any agent that reads `AGENTS.md`) correct, current
 knowledge of an existing system, and makes every story follow plan → approve → fresh-eyes review →
-test-first build → review. It contains no server and no database: just text files, eight skills in each repo
+test-first build → review. It contains no server and no database: just text files, twelve skills in each repo
 (two more in a product's home repo), two agents, one checking script (which can also run as an MCP server),
 git hooks, an optional pull request check, an installer and a setup planner that any agent can drive, plus two
 optional open-source tools (OpenSpec for the story workflow, Graphify for the code map).
