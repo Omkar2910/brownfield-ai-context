@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds docs/architecture-overview.drawio: the one-page architecture as an editable draw.io diagram.
+"""Builds presentation/3-one-page/v1-cards.drawio: the one-page architecture as an editable draw.io diagram.
 
 Run: python3 tools/build-drawio.py [--preview out.html]
 --preview also writes an HTML page that draws the same boxes, for a quick visual check without draw.io.
@@ -8,7 +8,7 @@ import html, os, sys
 from xml.sax.saxutils import escape
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-OUT = os.path.join(ROOT, 'docs', 'architecture-overview.drawio')
+OUT = os.path.join(ROOT, 'presentation', '3-one-page', 'v1-cards.drawio')
 
 INK, MUTED, LINE = '#14213D', '#5B6478', '#D9DEE8'
 COL = {  # band: (strong, tint, border)

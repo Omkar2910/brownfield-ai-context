@@ -1,4 +1,4 @@
-// Builds docs/ctx-kit-overview.pptx: a short deck about the kit as it is today, for engineering leadership.
+// Builds presentation/2-for-management/v1-overview-12-slides.pptx: a short deck about the kit as it is today, for engineering leadership.
 // Run: node tools/build-deck.js   (needs pptxgenjs, react, react-dom, react-icons, sharp)
 const path = require('path');
 const pptxgen = require('pptxgenjs');
@@ -9,7 +9,7 @@ const fi = require('react-icons/fi');
 const { applyTheme } = require(process.env.PPTX_SKILL_DIR + '/scripts/apply_theme.js');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(ROOT, 'docs', 'ctx-kit-overview.pptx');
+const OUT = path.join(ROOT, 'presentation', '2-for-management', 'v1-overview-12-slides.pptx');
 
 const THEME = {
   name: 'ctx kit',
@@ -328,8 +328,8 @@ async function icon(Comp, color, size = 256) {
   s = pres.addSlide({ masterName: 'Content', sectionTitle: 'Appendix' });
   s.addText('Appendix: the architecture on one page', { placeholder: 'title' });
   const ih = 5.6, iw = ih * 3840 / 2754;
-  s.addImage({ path: path.join(ROOT, 'docs', 'images', 'architecture-overview.png'), x: (W - iw) / 2, y: 1.3, w: iw, h: ih, altText: 'ctx kit architecture on one page: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit', objectName: 'architecture one-pager' });
-  s.addNotes('The same diagram is in the repo as docs/images/architecture-overview.png and as an editable draw.io file.');
+  s.addImage({ path: path.join(ROOT, 'presentation', '3-one-page', 'v1-cards.png'), x: (W - iw) / 2, y: 1.3, w: iw, h: ih, altText: 'ctx kit architecture on one page: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit', objectName: 'architecture one-pager' });
+  s.addNotes('The same diagram is in the repo as presentation/3-one-page/v1-cards.png and as an editable draw.io file.');
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);

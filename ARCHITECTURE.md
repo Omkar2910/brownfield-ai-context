@@ -3,9 +3,9 @@
 Kit 2.9.1 · December 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
 
-![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](docs/images/architecture-overview.png)
+![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](presentation/3-one-page/v1-cards.png)
 
-For presentations: the one-page image [docs/images/architecture-overview.png](docs/images/architecture-overview.png), the same diagram editable in draw.io ([docs/architecture-overview.drawio](docs/architecture-overview.drawio)), and a 12-slide deck for engineering leadership ([docs/ctx-kit-overview.pptx](docs/ctx-kit-overview.pptx)). They are built by `tools/architecture-overview.html`, `tools/build-drawio.py` and `tools/build-deck.js`.
+For presentations and reviews: everything is in [presentation/](presentation/README.md): a detailed presenter's guide, management decks, one-page overviews and the diagrams, as images and editable draw.io files.
 
 ## Summary
 
