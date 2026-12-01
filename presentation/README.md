@@ -15,8 +15,8 @@ presentation/
 
 | File | What it is |
 | --- | --- |
-| [presenter-guide.md](1-for-you/presenter-guide.md) | The full reference: the one-minute version, every skill, agent, hook and command, the knowledge files, workflows, multi-repo, databases, outside context, guardrails, how each tool loads the kit, what we measured, where it fits, current limits, 16 likely questions with answers, glossary |
-| [presenter-guide.pdf](1-for-you/presenter-guide.pdf) | The same, 16 pages, for reading offline |
+| [presenter-guide.md](1-for-you/presenter-guide.md) | The full reference: the one-minute version, every skill, agent, hook and command, the knowledge files, workflows, multi-repo, databases, outside context, guardrails, how each tool loads the kit, what we measured, where it fits, current limits, technical details (how the readiness score is calculated, page metadata, how the names check and every check work, pages-for, hooks, schema ownership, naming, packs, settings, MCP, installer, CI), 18 likely questions with answers, glossary |
+| [presenter-guide.pdf](1-for-you/presenter-guide.pdf) | The same, 23 pages, for reading offline |
 
 ## 2. For management: decks
 
@@ -33,7 +33,7 @@ Every slide has speaker notes.
 | File | Style |
 | --- | --- |
 | [v1-cards.png](3-one-page/v1-cards.png) · [v1-cards.drawio](3-one-page/v1-cards.drawio) | Light, card grid: who uses it, what agents run, the knowledge, inputs and checks, a story along the bottom |
-| [v2-layers.png](3-one-page/v2-layers.png) | Dark, five stacked layers (people and agents, workflows, automation, knowledge, sources) with a guardrails column |
+| [v3-architecture.png](3-one-page/v3-architecture.png) | Same card style as v1, laid out as an architecture: five numbered zones with arrows (people and tools → the kit → knowledge; checks and sources), and panels for a story, the readiness score and guardrails |
 
 ## 4. Diagrams
 
@@ -55,5 +55,5 @@ All of it is generated, so a wording change is an edit and a rebuild:
 | Diagram decks v2 and v3 | `node tools/build-diagram-deck.js` (needs the pptx skill's `apply_theme.js`, see the file) |
 | 12-slide deck v1 | `node tools/build-deck.js` |
 | One page v1 | `tools/architecture-overview.html` (screenshot) · draw.io: `python3 tools/build-drawio.py` |
-| One page v2 | `tools/one-page-v2.html` (screenshot) |
+| One page v3 | `tools/one-page-v3.html` (full-page screenshot) |
 | Presenter guide PDF | `python3 tools/build-guide-pdf.py` |
