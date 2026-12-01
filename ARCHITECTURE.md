@@ -5,7 +5,7 @@ in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LE
 
 ![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](docs/images/architecture-overview.png)
 
-One-page overview for presentations: [docs/images/architecture-overview.png](docs/images/architecture-overview.png) (source: `tools/architecture-overview.html`).
+For presentations: the one-page image [docs/images/architecture-overview.png](docs/images/architecture-overview.png), the same diagram editable in draw.io ([docs/architecture-overview.drawio](docs/architecture-overview.drawio)), and a 12-slide deck for engineering leadership ([docs/ctx-kit-overview.pptx](docs/ctx-kit-overview.pptx)). They are built by `tools/architecture-overview.html`, `tools/build-drawio.py` and `tools/build-deck.js`.
 
 ## Summary
 

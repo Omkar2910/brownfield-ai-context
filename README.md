@@ -26,6 +26,7 @@ keeps the parts that matter in plain files any agent can read:
 | Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
 | Use context from outside your repos: another team's service, a vendor product, a partner's document, any file you were given | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
 | Fix a bug or review a change before the pull request | `/ctx-bug-start <id>`, `/ctx-pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
+| Present the kit to leadership | [12-slide deck](docs/ctx-kit-overview.pptx) · [one-page architecture](docs/images/architecture-overview.png) · [editable draw.io](docs/architecture-overview.drawio) |
 | Build an in-depth reference per repo and score context readiness | `/ctx-deep`, `/ctx-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
 | Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
 | Track my first story and present the results | [templates/story-log.md](templates/story-log.md), [templates/presentation-outline.md](templates/presentation-outline.md) |
