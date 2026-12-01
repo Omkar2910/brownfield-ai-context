@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <title>ctx kit in layers</title>
 <style>
-  :root { --bg: #0B1220; --panel: #111A2E; --line: #22304D; --text: #E6EBF5; --muted: #93A0BA;
-          --l5: #A78BFA; --l4: #60A5FA; --l3: #2DD4BF; --l2: #4ADE80; --l1: #FBBF24; --red: #F87171; }
+  :root { --bg: #FFFFFF; --panel: #FFFFFF; --line: #E2E8F0; --text: #1F2937; --muted: #6B7280;
+          --l5: #6D28D9; --l4: #1D4ED8; --l3: #0F766E; --l2: #15803D; --l1: #B45309; --red: #B91C1C; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { width: 1920px; height: 1080px; background: var(--bg); color: var(--text); font-family: Inter, sans-serif; padding: 44px 56px; overflow: hidden; }
   header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 26px; }
   h1 { font: 800 40px "Inter Display", Inter, sans-serif; letter-spacing: -0.02em; }
-  h1 span { color: var(--l3); }
+  h1 span { color: var(--l4); }
   .sub { color: var(--muted); font-size: 18px; margin-top: 6px; }
   .tag { color: var(--muted); font-size: 14px; text-align: right; line-height: 1.5; }
   .tag b { color: var(--text); }
   .grid { display: grid; grid-template-columns: 1fr 360px; gap: 22px; }
   .stack { display: grid; gap: 10px; }
-  .layer { display: grid; grid-template-columns: 190px 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; min-height: 142px; }
+  .layer { display: grid; grid-template-columns: 190px 1fr; background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px; min-height: 142px; box-shadow: 0 1px 2px rgba(15,23,42,0.05); }
   .lab { padding: 18px 18px; border-right: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; }
   .lab .n { font: 800 13px Inter, sans-serif; letter-spacing: 0.1em; }
   .lab .t { font: 800 21px Inter, sans-serif; margin-top: 4px; line-height: 1.15; }
@@ -24,22 +24,22 @@
   .body { padding: 16px 18px; display: grid; gap: 12px; align-content: center; }
   .row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .rl { font: 700 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); width: 150px; flex-shrink: 0; }
-  .chip { font-size: 15px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #0D1526; white-space: nowrap; }
+  .chip { font-size: 15px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: #F8FAFC; white-space: nowrap; }
   .chip.code { font-family: "DejaVu Sans Mono", monospace; font-size: 13.5px; }
   .chip b { font-weight: 700; }
-  .l5 .n, .l5 .t { color: var(--l5); } .l5 .chip { border-color: #4C3D80; }
-  .l4 .n, .l4 .t { color: var(--l4); } .l4 .chip { border-color: #284A78; }
-  .l3 .n, .l3 .t { color: var(--l3); } .l3 .chip { border-color: #1D5550; }
-  .l2 .n, .l2 .t { color: var(--l2); } .l2 .chip { border-color: #245A36; }
-  .l1 .n, .l1 .t { color: var(--l1); } .l1 .chip { border-color: #6B5214; }
+  .l5 .n, .l5 .t { color: var(--l5); } .l5 .chip { border-color: #DDD6FE; background: #F5F3FF; }
+  .l4 .n, .l4 .t { color: var(--l4); } .l4 .chip { border-color: #BFDBFE; background: #EFF6FF; }
+  .l3 .n, .l3 .t { color: var(--l3); } .l3 .chip { border-color: #99F6E4; background: #F0FDFA; }
+  .l2 .n, .l2 .t { color: var(--l2); } .l2 .chip { border-color: #BBF7D0; background: #F0FDF4; }
+  .l1 .n, .l1 .t { color: var(--l1); } .l1 .chip { border-color: #FDE68A; background: #FFFBEB; }
   .flow { display: flex; justify-content: space-between; padding: 0 30px 0 210px; color: var(--muted); font-size: 13px; font-weight: 600; height: 0; position: relative; top: -6px; z-index: 2; }
-  .side { background: #1A1220; border: 1px solid #4A2530; border-radius: 16px; padding: 22px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .side { background: #FEF2F2; border: 1.5px solid #FECACA; border-radius: 16px; padding: 22px 22px; display: flex; flex-direction: column; gap: 14px; }
   .side h2 { font: 800 21px Inter, sans-serif; color: var(--red); }
   .side .s { font-size: 13px; color: var(--muted); margin-top: -8px; }
-  .g { border-top: 1px solid #3A2028; padding-top: 12px; }
+  .g { border-top: 1px solid #FECACA; padding-top: 12px; }
   .g b { display: block; font-size: 16px; margin-bottom: 3px; }
   .g span { font-size: 14px; color: var(--muted); line-height: 1.4; }
-  .hard b { color: #FCA5A5; }
+  .hard b { color: #B91C1C; }
   footer { margin-top: 18px; display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; }
   footer b { color: var(--text); }
 </style>
