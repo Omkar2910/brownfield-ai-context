@@ -33,7 +33,7 @@ Every slide has speaker notes.
 | File | Style |
 | --- | --- |
 | [v1-cards.png](3-one-page/v1-cards.png) · [v1-cards.drawio](3-one-page/v1-cards.drawio) | Light, card grid: who uses it, what agents run, the knowledge, inputs and checks, a story along the bottom |
-| [v3-architecture.png](3-one-page/v3-architecture.png) | Same card style as v1, laid out as an architecture: five numbered zones with arrows (people and tools → the kit → knowledge; checks and sources), and panels for a story, the readiness score and guardrails |
+| [v3-architecture.png](3-one-page/v3-architecture.png) · [v3-architecture.drawio](3-one-page/v3-architecture.drawio) | Same card style as v1, laid out as an architecture: five numbered zones with arrows (people and tools → the kit → knowledge; checks and sources), and panels for a story, the readiness score and guardrails |
 
 ## 4. Diagrams
 
@@ -54,6 +54,6 @@ All of it is generated, so a wording change is an edit and a rebuild:
 | Diagrams v1 and v2 (PNG and draw.io) | `python3 tools/build-ctx-diagrams.py` |
 | Diagram decks v2 and v3 | `node tools/build-diagram-deck.js` (needs the pptx skill's `apply_theme.js`, see the file) |
 | 12-slide deck v1 | `node tools/build-deck.js` |
-| One page v1 | `tools/architecture-overview.html` (screenshot) · draw.io: `python3 tools/build-drawio.py` |
-| One page v3 | `tools/one-page-v3.html` (full-page screenshot) |
+| One page v1 and v3 (PNG) | `tools/architecture-overview.html`, `tools/one-page-v3.html` (full-page screenshots) |
+| One page v1 and v3 (draw.io) | `python3 tools/html-to-drawio.py`: converts each page, shape for shape, so the draw.io file matches the image |
 | Presenter guide PDF | `python3 tools/build-guide-pdf.py` |
