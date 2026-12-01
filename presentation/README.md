@@ -55,5 +55,5 @@ All of it is generated, so a wording change is an edit and a rebuild:
 | Diagram decks v2 and v3 | `node tools/build-diagram-deck.js` (needs the pptx skill's `apply_theme.js`, see the file) |
 | 12-slide deck v1 | `node tools/build-deck.js` |
 | One page v1 and v3 (PNG) | `tools/architecture-overview.html`, `tools/one-page-v3.html` (full-page screenshots) |
-| One page v1 and v3 (draw.io) | `python3 tools/html-to-drawio.py`: converts each page, shape for shape, so the draw.io file matches the image |
+| One page v1 and v3 (draw.io) | `python3 tools/html-to-drawio.py`: converts each page so every card, step and row is one shape with its text inside, styled and aligned as in the image |
 | Presenter guide PDF | `python3 tools/build-guide-pdf.py` |
