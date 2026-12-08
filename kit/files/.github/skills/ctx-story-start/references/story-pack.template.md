@@ -50,6 +50,16 @@ Files more than one story changes: <file, linked> (stories 1 and 2; merge in thi
 ## Related stories (not in this run)
 - <id> <title> — <state, assigned to; why it was left out>
 
+## Decisions
+<!-- From ctx-grill: question | answer | from (person, code `<file>`, page) -->
+| Question | Answer | From |
+| --- | --- | --- |
+
+## Changes during the story
+<!-- Requests made while building: when | what was asked | fits the plan / changes the plan / other work | what was done -->
+| When | Asked | Kind | Done |
+| --- | --- | --- | --- |
+
 ## Open questions
 1. <question> — <who can answer>
 

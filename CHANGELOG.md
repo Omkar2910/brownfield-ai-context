@@ -1,5 +1,42 @@
 # Changelog
 
+## 3.0.0-alpha.1 (December 2026): story agents
+
+For trying the story path on real stories before the pilot teams get it.
+
+**Added**
+- **`ctx-lead` agent:** one entry point from work item to a ready pull request. Pulls Azure DevOps items, asks
+  the delivery choices once (branch per story or one branch, base branch), sizes each story and recommends a
+  planning mode, questions it, researches every repo in parallel, plans, builds tests first, runs the reviewers
+  and finishes. Sorts every request made during a story (fits the plan, changes the plan, other work) and logs
+  it. Resumes a story from its pack.
+- **`ctx-researcher`** (read-only, one per repo, run in parallel by the lead), **`ctx-pr-reviewer`** and
+  **`ctx-security-reviewer`** agents. The security reviewer runs the team's own tools from `workflow.json`
+  (`security.commands`, with an optional fix command it runs only after a yes), then the repo's security rules
+  and a short checklist.
+- **`ctx-grill` skill:** questions a story (or a repo, during context creation) until nothing important is
+  vague: answers from the code first, then asks one question at a time; levels off, light, normal, deep.
+- **`.ai-kit/workflow.json`:** the team's choices: pop-up questions, planning mode (ask, light, TDD,
+  OpenSpec), branching for linked stories, grill level, learning, parallel research, security commands. Setup
+  asks for them (questions 13 to 15). Team-owned: `--upgrade` keeps it.
+- **Planning modes in `/ctx-story-start`:** light, TDD (`plan.md` with tests first, no OpenSpec) or OpenSpec,
+  recommended from the story's size; the person picks. Story pack gains "Decisions" and "Changes during the
+  story".
+- **`/ctx-create` step 0:** confirms the project type, offers quick or thorough with a time estimate for the
+  agent and for review, takes the team's own documents from `docs/context/sources/`, and offers pattern pages
+  (new template), screen pages and health notes (refactoring candidates).
+- **Learning guardrails:** `/ctx-story-finish` drafts at most 3 lessons (configurable) from a person's
+  corrections or accepted review findings; each is saved only after a yes. `/ctx-learn` refuses rules from
+  the agent's own guesses and names conflicts with existing rules.
+
+**Changed**
+- **Faster hooks:** Claude Code's after-edit hook runs on edits only (it ran on every read and shell command
+  too). Chat start in a product workspace no longer scans every repo. To log page reads for `usage` again,
+  add `Read|Bash` to the matcher in `.claude/settings.json`.
+- **`doctor`** times each hook (warns above 2 seconds) and lists the last hook errors from real chats, so a
+  failing hook can be diagnosed without sharing logs.
+- Codex: every kit agent except the steward is installed as a skill of the same name.
+
 ## 2.9.2 (December 2026)
 
 **Changed** (pilot feedback)

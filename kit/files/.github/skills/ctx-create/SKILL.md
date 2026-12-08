@@ -12,6 +12,27 @@ come after, with `/ctx-deep` (its menu lets the user pick which). If the user as
 Studies of coding agents found long generated context files make agents slower and often less accurate,
 so most of the quick job is deciding what to leave out. Show the user the result of each step.
 
+## 0. Agree the job first (popups, one question each)
+Look at the repo for a minute (build files, folder layout, file count), then ask, with your proposed answer
+first:
+1. **What kind of project this is**, as you read it: Spring Boot service, Angular micro-frontend shell or
+   remote, shared library, batch or integration job; UI-heavy or API-heavy. The person confirms or corrects.
+2. **How deep:** **quick** (this skill: `AGENTS.md`, rule files, architecture, traps) or **thorough** (quick,
+   then deeper questions with `ctx-grill` at `deep`, pattern pages, and `/ctx-deep` for data, API and one page
+   per screen or area). Give the time for this repo: count its source files and say, for example, "about 800
+   files: quick takes the agent about 30 minutes and you about 30 minutes to review; thorough takes about 3
+   hours of agent time over several sittings and 2 to 3 hours of review, mostly by the owner". Double it above
+   about 3,000 files. Review time is real work: unreviewed pages count little in the readiness score.
+3. **Your own files:** do they have documents the kit should learn from: design documents, wiki exports, UI
+   flow write-ups, architecture or business diagrams, a list of screens? Ask them to put them in
+   `docs/context/sources/` (any format, kept as they are). You read them as a source; every line you keep
+   must be confirmed in today's code.
+4. **Extras** (pick any): **pattern pages** (how this repo builds its common things, each with one real
+   example to copy), **screen pages** (UI-heavy repos: one page per screen with its route, component, the APIs
+   it calls, its states and the words users use for it; these feed the term map that resolves vague
+   stories), **health notes** (where the code departs from its own usual pattern, as candidates for
+   refactoring: a draft page, never loaded by default).
+
 ## 1. Gather facts (write nothing yet)
 - Build, test, lint and run commands: build files (pom.xml, build.gradle, package.json, angular.json) and
   pipeline files. Run the test command once if it is quick, to confirm it works.
@@ -48,6 +69,14 @@ proposed answers. Ask the questions once for all repos (one prompt per question,
 draft each repo in turn.
 
 ## 3. Draft the files (templates in `references/`)
+- **Pattern pages** (if chosen): for each thing this repo builds the same way three or more times (a REST
+  endpoint with its service and repository, an MFE feature module, a message listener, a scheduled job), write
+  `docs/context/patterns/<name>.md` from `references/pages/pattern.md`: when to use it, the steps, the one
+  example file to copy (named in backticks, so the check warns when it moves), and the mistakes reviewers
+  catch. Point the matching rule file at it ("new endpoints follow `docs/context/patterns/rest-endpoint.md`").
+- **Health notes** (if chosen): `docs/context/health-notes.md`, `status: draft`: each place the code departs
+  from its own usual pattern, with the file and why it matters. Facts only, no generic best-practice advice;
+  not linked from `AGENTS.md`, so it is read only when someone plans a refactoring.
 - `AGENTS.md` from `AGENTS.template.md`: about 100 lines, never more than 150. What the repo is (2 lines),
   commands, non-obvious rules, and a short "Where to look" index (agents read AGENTS.md reliably, other
   files only when told where they are).

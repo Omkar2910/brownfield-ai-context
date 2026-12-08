@@ -57,6 +57,16 @@ question tool, ask in one message as a numbered list. Take the defaults from the
     files (the home repo's `context/external/<name>/sources/`, or `docs/context/external/<name>/sources/` in
     a single repo); they can also attach them in the chat.
 
+13. **How stories run** (written to `.ai-kit/workflow.json`; the person can change it later): questions as
+    pop-ups (recommended) or a list · planning mode: let the agent recommend per story (recommended), always
+    light, always TDD, always OpenSpec · several linked stories: ask each time (recommended), a branch per story
+    (the DX default), one branch for the set · base branch · how hard to question a story: light, normal
+    (recommended), deep · learning: propose lessons for a yes at the end of a story (recommended) or off.
+14. **Security tools:** does the team have its own scanner or fix tool with a command line? Record its command
+    in `workflow.json` `security.commands` (or leave it empty; the security reviewer then uses its checklist).
+15. **Branch and PR naming:** the DX convention in `.ai-kit/conventions.json` (recommended), or the team's own
+    patterns (edit the `branch` and `title` of each type there).
+
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.
 
@@ -106,12 +116,18 @@ one at a time, in this order:
 4. **Pull request check in an existing pipeline** (if chosen): open the snippet the plan names in `<kit>/kit/snippets/`, find
    the repo's pull request pipeline (the scan lists the pipeline files), and show exactly where the job or
    steps go. Edit the file only after the person says yes to the diff.
+4b. **Story workflow file:** write the answers to questions 13 to 15 into `.ai-kit/workflow.json` (and
+   `conventions.json` if they changed it) in the home repo (or each repo), showing the diff first.
 5. **Commit:** list the repos to commit on a branch, with a suggested message. Do not commit.
 
 ## Upgrades
 When the scan shows an older kit: say the versions (for example 2.1.0 → 2.2.0), read `<kit>/CHANGELOG.md` for the
 versions in between, and tell the person in three to five bullets what is new and anything they must do. Then
 plan and run with `--upgrade yes`. The plan adds the follow-up steps itself (page format, table pages).
+Upgrading keeps everything the team wrote (`AGENTS.md`, rule files, `docs/context`, `workflow.json`,
+`conventions.json`): there is no need to delete the old kit first. From 2.x to 3.0, ask questions 13 to 15 after
+the upgrade, then offer `/ctx-update` in each repo so existing pages are checked against today's code and the
+new choices (pattern pages, screen pages) can be added with `/ctx-create`'s step 0 or `/ctx-deep`.
 
 ## Requests after setup
 | The person says | You do |

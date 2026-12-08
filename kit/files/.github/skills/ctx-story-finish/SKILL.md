@@ -71,8 +71,13 @@ links the other PRs and says which must merge first.
 9. **Archive.** With OpenSpec, once reviewers have approved the PR, run `/opsx-archive <change-id>` and
    push it as the last commit of the same PR, so the specs in `openspec/specs/` change together with the
    code (no second PR to the main branch). If the team prefers archiving after merge, do that instead.
-   In every case, if an agent was corrected during this story, `/ctx-learn` turns the correction
-   into a rule.
+10. **Learn, with guardrails** (`learning` in `.ai-kit/workflow.json`; `off` skips this). Look back over the
+   story for corrections a person made to the agent, review findings that were accepted, and terms added in
+   the "Decisions" table. Draft at most `maxPerStory` (default 3) lessons, each as `ctx-learn` would write it:
+   one line, the reason, the code it names, and the file it would go in. Show them together and ask, for each,
+   **keep / change / drop**. Save only the ones the person keeps, through `/ctx-learn`. Never save a lesson
+   from your own guess, from one odd case, or one that contradicts an existing rule or an organisation rule:
+   name the conflict instead. A lesson about this story only is not saved.
 
 ## Finish
 End your reply with this block, filled in:

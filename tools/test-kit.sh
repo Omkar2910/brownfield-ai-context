@@ -230,7 +230,7 @@ echo "15. Product pages in stories, page reads, branch and PR convention"
 P="$T/prod"; mkdir -p "$P"; mkrepo "$P/orders"; mkdir -p "$P/orders/src"; echo x > "$P/orders/src/Svc.java"; git -C "$P/orders" add -A; git -C "$P/orders" commit -qm code --no-verify
 node "$KIT/kit/setup.mjs" apply --root "$P" --setup workspace --tools claude,copilot --product-context yes --yes >/dev/null 2>&1
 [ "$(cat "$P/product-context/CLAUDE.md" 2>/dev/null)" = "@AGENTS.md" ] && ok "home repo gets CLAUDE.md for Claude Code" || bad "home repo gets CLAUDE.md for Claude Code"
-grep -q '"matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Bash"' "$P/product-context/.claude/settings.json" && ok "Claude Code hook also sees reads and shell commands" || bad "Claude Code hook also sees reads and shell commands"
+grep -q '"matcher": "Edit|Write|MultiEdit|NotebookEdit"' "$P/product-context/.claude/settings.json" && ok "Claude Code after-edit hook runs on edits only (fast)" || bad "Claude Code after-edit hook runs on edits only (fast)"
 mkdir -p "$P/product-context/context/flows"; printf '# Flow\n1. orders publishes OrderVoided [anchor: orders:src/Svc.java]\n' > "$P/product-context/context/flows/cancel.md"
 HT="$P/product-context/.ai-kit/context-tools.cjs"
 out=$(node "$HT" pages-for src/Svc.java --repo "$P/orders"); has "$out" "../product-context/context/flows/cancel.md" "pages-for lists the product flow page"
@@ -262,12 +262,12 @@ grep -q '"check": "block"' "$S2/.ai-kit/conventions.json" && grep -q '"_source"'
 U="$T/upg"; mkrepo "$U"; node "$KIT/kit/install.mjs" "$U" --tool claude >/dev/null 2>&1
 python3 - "$U/.claude/settings.json" <<'PY'
 import json,sys; p=sys.argv[1]; j=json.load(open(p))
-for e in j['hooks']['PostToolUse']: e['matcher']='Edit|Write|MultiEdit|NotebookEdit'
+for e in j['hooks']['PostToolUse']: e['matcher']='Edit|Write|MultiEdit|NotebookEdit|Read|Bash'
 j['hooks']['PostToolUse'].append({'matcher':'Bash','hooks':[{'type':'command','command':'echo team-hook'}]})
 json.dump(j,open(p,'w'),indent=2)
 PY
 git -C "$U" add -A; git -C "$U" commit -qm kit --no-verify; node "$KIT/kit/install.mjs" "$U" --upgrade >/dev/null 2>&1
-grep -q 'NotebookEdit|Read' "$U/.claude/settings.json" && grep -q 'team-hook' "$U/.claude/settings.json" && ok "upgrade refreshes kit hooks, keeps the team's own" || bad "upgrade refreshes kit hooks, keeps the team's own"
+grep -q '"Edit|Write|MultiEdit|NotebookEdit"' "$U/.claude/settings.json" && ! grep -q 'NotebookEdit|Read' "$U/.claude/settings.json" && grep -q 'team-hook' "$U/.claude/settings.json" && ok "upgrade refreshes kit hooks, keeps the team's own" || bad "upgrade refreshes kit hooks, keeps the team's own"
 
 echo "16. Names check, product pages from services, schema ownership, data across services"
 N="$T/names"; mkdir -p "$N"
@@ -461,5 +461,17 @@ grep -q "it is not the workspace" "$W/AGENTS.md" 2>/dev/null && grep -q "@AGENTS
 grep -q "hub.mjs claude" "$W/svc-a/CLAUDE.md" && ok "each repo's CLAUDE.md points to the home repo" || bad "member CLAUDE.md"
 mkdir -p "$W/unrelated"; echo keep > "$W/AGENTS.md.bak"; rm "$W/AGENTS.md" "$W/CLAUDE.md"
 (cd "$W" && node "$KIT/kit/install.mjs" svc-a --workspace pc >/dev/null); [ ! -f "$W/AGENTS.md" ] && ok "no note when the folder holds other things" || bad "note written next to unrelated folders"
+
+echo "24. Story agents (3.0)"
+S="$T/agents3"; mkrepo "$S"; $I "$S" --tool all >/dev/null
+for p in .github/agents/ctx-lead.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-pr-reviewer.agent.md .github/agents/ctx-security-reviewer.agent.md .claude/agents/ctx-lead.md .claude/agents/ctx-security-reviewer.md .agents/skills/ctx-lead/SKILL.md .agents/skills/ctx-design-review/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
+  [ -e "$S/$p" ] && ok "$p" || bad "$p"; done
+grep -q '^tools: Read, Grep, Glob, Bash$' "$S/.claude/agents/ctx-researcher.md" && ok "Claude tool names for subagents" || bad "Claude tool names for subagents"
+! grep -q 'user-invocable' "$S/.claude/agents/ctx-researcher.md" && ok "VS Code-only fields dropped for Claude" || bad "VS Code-only fields dropped for Claude"
+echo '{"planning":"tdd","team":"kept"}' > "$S/.ai-kit/workflow.json"; git -C "$S" add -A; git -C "$S" commit -qm kit --no-verify
+$I "$S" --upgrade >/dev/null 2>&1; grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "upgrade keeps the team's workflow.json" || bad "upgrade keeps the team's workflow.json"
+out=$(cd "$S" && node $CT doctor); has "$out" "session-start hook runs in" "doctor times each hook"
+echo '{"t":"2026-12-08T00:00:00Z","event":"post-edit","harness":"copilot","error":"boom"}' >> "$S/.git/ai-kit/hook-log.jsonl"
+out=$(cd "$S" && node $CT doctor); has "$out" "hook error.*boom" "doctor shows hook errors from real chats"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

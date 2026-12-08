@@ -156,7 +156,7 @@ const rm = rel => { const p = path.join(root, ...rel.split('/')); if (!fs.exists
 const KIT_PREFIX = 'ctx-';
 const SKILL_DIRS = { copilot: '.github/skills', claude: '.claude/skills', codex: '.agents/skills' };
 const kitOwned = rel => /^\.(github|claude|agents)\/skills\/ctx-[^/]+\//.test(rel)
-  || /^\.(github|claude)\/agents\/ctx-[^/]+\.md$/.test(rel) || rel.startsWith('.ai-kit/') && !['.ai-kit/readiness.json', '.ai-kit/conventions.json'].includes(rel)
+  || /^\.(github|claude)\/agents\/ctx-[^/]+\.md$/.test(rel) || rel.startsWith('.ai-kit/') && !['.ai-kit/readiness.json', '.ai-kit/conventions.json', '.ai-kit/workflow.json'].includes(rel)
   || rel === '.github/hooks/ai-context.json' || rel.startsWith('.githooks/') || rel === '.github/workflows/ai-context.yml';
 
 // ------------------------------------------------------------------ text for each tool
@@ -167,8 +167,10 @@ function forTool(t, rel, text) {
     out = out.replace(/\/opsx-(propose|apply|verify|archive|explore|sync|update|continue|ff|new)\b/g, '/opsx:$1') // Claude Code command names
       .replace(/openspec init --tools github-copilot --no-copilot-cloud/g, 'openspec init --tools claude');
     if (/\.agent\.md$/.test(rel)) {
-      out = out.replace(/^tools: \['read', 'search', 'edit', 'execute'\]$/m, 'tools: Read, Grep, Glob, Edit, Write, Bash')
-        .replace(/^tools: \['read', 'search'\]$/m, 'tools: Read, Grep, Glob')
+      // VS Code tool sets -> Claude Code tool names. No tools line: the agent gets every tool.
+      const CLAUDE_TOOLS = { read: 'Read', search: 'Grep, Glob', edit: 'Edit, Write', execute: 'Bash', agent: 'Task', web: 'WebFetch' };
+      out = out.replace(/^tools: \[(.*)\]$/m, (_, list) => 'tools: ' + list.split(',').map(t => CLAUDE_TOOLS[t.trim().replace(/'/g, '')]).filter(Boolean).join(', '))
+        .replace(/^user-invocable: .*\n/m, '')
         .replace(/^hooks:\n  PreToolUse:\n    - type: command\n      command: (.*)$/m,
           'hooks:\n  PreToolUse:\n    - matcher: "Edit|Write|MultiEdit|NotebookEdit"\n      hooks:\n        - type: command\n          command: $1');
     }
@@ -176,11 +178,11 @@ function forTool(t, rel, text) {
   if (t === 'codex') out = out.replace(/openspec init --tools github-copilot --no-copilot-cloud/g, 'openspec init --tools codex');
   return out;
 }
-// Codex has no custom agents: the design reviewer becomes a skill there.
-function agentAsSkill(text) {
+// Codex has no custom agents: each kit agent (except the steward) becomes a skill there.
+function agentAsSkill(text, name = 'ctx-design-review') {
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
   const desc = (/^description: (.*)$/m.exec(fm[1]) || [])[1] || '';
-  return `---\nname: ctx-design-review\ndescription: ${desc} Run it in a new session, so it starts with no memory of the conversation that wrote the plan.\n---\n` + text.slice(fm[0].length);
+  return `---\nname: ${name}\ndescription: ${desc}${/review/.test(name) ? ' Run it in a new session, so it starts with no memory of the conversation that wrote the work.' : ''}\n---\n` + text.slice(fm[0].length);
 }
 
 // Every file to place, for every tool: [destRel, text]
@@ -195,6 +197,7 @@ for (const src of walk(filesDir)) {
     if (uses('copilot')) plan.push([rel, text]);
     if (uses('claude')) plan.push([rel.replace('.github/agents/', '.claude/agents/').replace('.agent.md', '.md'), forTool('claude', rel, text)]);
     if (uses('codex') && rel.endsWith('ctx-design-reviewer.agent.md')) plan.push(['.agents/skills/ctx-design-review/SKILL.md', agentAsSkill(text)]);
+    else if (uses('codex') && !rel.endsWith('ctx-steward.agent.md')) { const n = path.basename(rel, '.agent.md'); plan.push([`.agents/skills/${n}/SKILL.md`, agentAsSkill(text, n)]); }
   } else if (rel.startsWith('.github/hooks/')) {
     if (uses('copilot')) plan.push([rel, text]);
   } else plan.push([rel, text]); // .ai-kit/, .githooks/, .azuredevops/

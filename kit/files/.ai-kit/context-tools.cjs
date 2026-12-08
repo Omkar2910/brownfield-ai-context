@@ -751,11 +751,13 @@ function hookSessionStart(input) {
   if (workspaceHome(repo) === repo) {
     const ms = members(repo).filter(m => exists(path.join(m.dir, '.git')));
     const noContext = [];
+    // Cheap per repo (no file listing or anchor check): chat start must stay fast in a product with many repos.
+    // `check` and `doctor` do the full work.
     const parts = ms.map(m => {
-      const ma = analyse(m.dir);
-      if (!ma.agentsMd) noContext.push(m.name);
+      const has = exists(path.join(m.dir, 'AGENTS.md'));
+      if (!has) noContext.push(m.name);
       const act = activeChanges(m.dir);
-      return `${m.name}: ${ma.agentsMd ? `${ma.ctx.contextFiles.length} context files, ${ma.broken.length} broken` : 'no context yet'}${act.length ? `, changes: ${act.join(', ')}` : ''}`;
+      return `${m.name}: ${has ? 'context present' : 'no context yet'}${act.length ? `, changes: ${act.join(', ')}` : ''}`;
     });
     lines.splice(1, 0, `Product workspace (this is the home repo: kit tools and product context). Repos: ${parts.join('; ') || 'none registered'}.`,
       'Each repo keeps its own AGENTS.md, rule files and docs/context; read a repo\'s AGENTS.md before working in it. Run OpenSpec commands inside the repo that changes, never in the home repo.');
@@ -2556,15 +2558,22 @@ function cmdDoctor() {
   if (/"chat\.useClaudeHooks"\s*:\s*false/.test(vs)) info('vscode', 'chat.useClaudeHooks is false: Local-harness sessions ignore .claude/settings.json');
 
   // Self-test: run the hooks the way an agent would.
-  for (const [ev, payload] of [['session-start', { cwd: repo, sessionId: 'kit-doctor' }], ['post-edit', { cwd: repo, sessionId: 'kit-doctor', toolName: 'editFiles', toolArgs: JSON.stringify({ filePath: 'AGENTS.md' }) }]]) {
+  for (const [ev, payload] of [['session-start', { cwd: repo, sessionId: 'kit-doctor' }], ['post-edit', { cwd: repo, sessionId: 'kit-doctor', toolName: 'editFiles', toolArgs: JSON.stringify({ filePath: 'AGENTS.md' }) }], ['stop', { cwd: repo, sessionId: 'kit-doctor-' + Date.now() }]]) {
+    const t0 = Date.now();
     const r = spawnSync(process.execPath, [__filename, ev, '--repo', repo, '--format', 'copilot', '--self-test'], { input: JSON.stringify(payload), encoding: 'utf8', timeout: 15000 });
-    try { if (r.stdout) JSON.parse(r.stdout); r.status === 0 ? ok('self-test', `${ev} hook runs (${r.stdout ? 'returns JSON' : 'no output needed'})`) : fail('self-test', `${ev} exited with ${r.status}`); }
+    const ms = Date.now() - t0;
+    const slow = ms > 2000 ? ` in ${(ms / 1000).toFixed(1)} s: slow, every chat waits for it (see "Hooks are slow" in the guide)` : ` in ${ms} ms`;
+    try { if (r.stdout) JSON.parse(r.stdout); r.status === 0 ? (ms > 2000 ? warn : ok)('self-test', `${ev} hook runs${slow} (${r.stdout ? 'returns JSON' : 'no output needed'})`) : fail('self-test', `${ev} exited with ${r.status}${r.error ? ` (${r.error.code || r.error.message})` : ''}`); }
     catch { fail('self-test', `${ev} printed something that is not JSON: ${String(r.stdout).slice(0, 80)}`); }
   }
+  // Errors the hooks hit in real chats (logged, never shown to the agent): the last few, newest first.
+  const errs = readHookLog(repo).filter(e => e.error && e.event !== 'self-test').slice(-5).reverse();
+  for (const e of errs) warn('hook error', `${e.event} ${ago(e.t)} (${e.harness}): ${e.error}`);
+  if (!errs.length && readHookLog(repo).length) ok('hook error', 'no errors in the recent hook runs');
 
   // Did any agent actually call the hooks in this clone?
   const last = lastHookRuns(repo);
-  if (Object.keys(last).length) for (const [e, r] of Object.entries(last)) ok('hook runs', `${e}: last run ${ago(r.t)} from ${r.harness}${r.duplicate ? ' (duplicate ignored)' : ''}`);
+  if (Object.keys(last).length) for (const [e, r] of Object.entries(last)) (r.ms > 2000 ? warn : ok)('hook runs', `${e}: last run ${ago(r.t)} from ${r.harness}${r.ms != null ? `, took ${r.ms} ms` : ''}${r.duplicate ? ' (duplicate ignored)' : ''}`);
   else if (hookFiles.length && !isMember) warn('hook runs', 'No agent has called the hooks in this clone yet. If you have used agent chat here, hooks are not running. In VS Code: check the session target (Copilot harness reads .github/hooks), that "chat.useHooks" is on for Local sessions, that your organisation allows hooks, and look in "Developer: Open Agent Debug Logs". In Claude Code: run /hooks.');
 
   // Git hook (the backstop that works with every tool)
@@ -2710,6 +2719,7 @@ const commands = { check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, 
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;
+  const t0 = Date.now();
   try {
     input = readStdin();
     if (format === 'auto') format = ('hook_event_name' in input || 'tool_input' in input) ? 'claude' : 'copilot';
@@ -2720,7 +2730,7 @@ else if (hooks[command]) {
     result = { error: String(e && e.message || e).slice(0, 200) };
     if (process.env.CONTEXT_TOOLS_DEBUG) process.stderr.write(String(e && e.stack || e) + '\n');
   }
-  if (repo) logHook(repo, { event: flag('--self-test') ? 'self-test' : command, harness: format, duplicate: duplicate || undefined, ...(result || {}) });
+  if (repo) logHook(repo, { event: flag('--self-test') ? 'self-test' : command, harness: format, ms: Date.now() - t0, duplicate: duplicate || undefined, ...(result || {}) });
   process.exitCode = 0; // a hook must never break the agent
 } else {
   console.log('Usage: node .ai-kit/context-tools.cjs check [--base <ref>] [--staged] [--strict] | status | doctor | readiness [--json]\n' +
