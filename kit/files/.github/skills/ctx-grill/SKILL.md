@@ -24,6 +24,10 @@ Read the work item (title, description, acceptance criteria, comments, linked it
 - **Who:** roles and permissions; what someone without access sees.
 - **Data:** new or changed fields, their owner, migration of old rows, retention.
 - **Contracts:** API, event or file changes other teams or repos rely on.
+- **Screens** (a UI change): is there a design (Figma frame link, HTML export, screenshot)? The states it
+  does not show (loading, empty, error, no permission), elements with no matching component, values with no
+  token, text and i18n keys. The `ctx-ui-mapper` agent's "Gaps" list feeds this (`ctx-story-start`
+  `references/ui.md`).
 - **Done:** how the person will check it (a test, a screen, a report), and what is out of scope.
 
 ## 2. Answer what you can

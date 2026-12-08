@@ -60,6 +60,8 @@ The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too
      product hub is open, run `node <hub>/scripts/hub.mjs impact <repo>` for each repo you will change:
      it lists the repos that call or load it, including ones that are not open.
    Keep 3–8 files per repo that matter, and the dependents that may need tests.
+   - **A screen changes:** follow `references/ui.md` (read it only for UI stories): find the design, map it
+     with `ctx-ui-mapper`, and add its UI spec to the pack.
 4. **Collect relevant knowledge only,** from each repo that changes. Start with one command per repo,
    passing every file you kept in step 3:
    `node .ai-kit/context-tools.cjs pages-for <file> <file> ...`

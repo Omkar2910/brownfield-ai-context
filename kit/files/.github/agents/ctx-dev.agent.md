@@ -33,7 +33,10 @@ Keep a short to-do list in the chat and tick it as you go. Stop where it says **
 4. **Question the story** with the `ctx-grill` skill at the `grill` level from `workflow.json`. Answer from the
    code and context first; ask only what is left. Record every answer in the story pack under "Decisions".
 5. **Research in parallel.** For each repo the story touches, run the `ctx-researcher` agent as a subagent
-   (at most `parallel.maxSubagents` at once; one at a time if your tool has no subagents). Give it the
+   (at most `parallel.maxSubagents` at once; one at a time if your tool has no subagents). **A story that
+   changes a screen:** also follow `ctx-story-start` `references/ui.md`: find the design (Figma link through
+   the Figma MCP server, an HTML export, a screenshot), run `ctx-ui-mapper` per screen in the same parallel
+   batch, and ask the person about its Gaps. Give it the
    story, the decisions and the repo. Each returns a short pack. Merge them into one story pack
    (`ctx-story-start` step 7). Subagents cannot ask the person: questions they return come to you, and you ask.
 6. **Plan** in the chosen mode, following `ctx-story-start` steps 8 to 10:
@@ -46,7 +49,8 @@ Keep a short to-do list in the chat and tick it as you go. Stop where it says **
 7. **Build, tests first.** Task by task: write the test, run it and see it fail, write the code, run the
    tests. Services before the screens that call them. In OpenSpec mode, follow the apply part of `references/openspec.md`,
    ticking each task in `tasks.md`.
-8. **Check in parallel** as subagents: `ctx-reviewer` and `ctx-security` on the branch. Fix what
+8. **Check in parallel** as subagents: `ctx-reviewer` and `ctx-security` on the branch; for a screen, also
+   the visual check against the design (`references/ui.md` step 6, per `ui.visualCheck`). Fix what
    they find that the person agrees with; list the rest.
 9. **Finish** with `ctx-story-finish`: tests per acceptance check, context updated, pull request title and
    description from the conventions. With several stories on separate branches, the next story starts from
@@ -66,6 +70,7 @@ Log each one in the story pack's "Changes during the story" table: when, what wa
 | --- | --- |
 | Pull, size, research, pack, plan | `ctx-story-start` (research through `ctx-researcher`) |
 | Questions | `ctx-grill` |
+| Screens and designs | `ctx-story-start` `references/ui.md`, `ctx-ui-mapper` |
 | Plan review | `ctx-plan-reviewer` |
 | Bug | `ctx-bug-start` |
 | Review and security | `ctx-reviewer`, `ctx-security` |

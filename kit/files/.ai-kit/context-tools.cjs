@@ -1616,12 +1616,13 @@ function cmdPack() {
 // reviewed. /ctx-deep shows this as its menu; next recommends from it.
 const DEEP_PAGES = {
   service: ['architecture', 'domain', 'data', 'api', 'dependencies', 'security', 'testing', 'operations'],
-  ui: ['architecture', 'domain', 'screens', 'api', 'dependencies', 'security', 'testing', 'operations'],
+  ui: ['architecture', 'domain', 'screens', 'design-system', 'api', 'dependencies', 'security', 'testing', 'operations'],
   library: ['architecture', 'domain', 'dependencies', 'testing'],
 };
 const DEEP_WHAT = { architecture: 'modules, entry points, request flow', domain: 'business rules and status lifecycles', data: 'tables: one export per schema, a page per table',
   api: 'endpoints it serves and calls, errors', dependencies: 'services, queues, libraries it relies on', security: 'authentication, permissions, secrets',
-  testing: 'test layers, data, how to run them', operations: 'config, environments, logs, pipelines', screens: 'screens, routes, states' };
+  testing: 'test layers, data, how to run them', operations: 'config, environments, logs, pipelines', screens: 'screens, routes, states',
+  'design-system': 'components, tokens, Figma-to-code map' };
 function repoKind(repo, files) {
   const home = workspaceHome(repo), cat = home && readJson(path.join(home, 'catalog.json'));
   const entry = cat && (cat.repos || []).find(r => path.resolve(home, '..', r.name) === path.resolve(repo) || r.name === path.basename(repo));

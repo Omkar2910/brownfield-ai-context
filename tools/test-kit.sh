@@ -479,5 +479,10 @@ mkdir -p "$S/src/assets/i18n" "$S/docs/context"; echo '{"REPORT.SUMMARY.TITLE":"
 printf '| Words people use | Screen |\n| --- | --- |\n| RS screen, rating summary | /reports/:id/summary |\n' > "$S/docs/context/glossary.md"; git -C "$S" add -A; git -C "$S" commit -qm terms --no-verify
 out=$(cd "$S" && node $CT find "fix the rating thing on the summary page"); has "$out" "term map.*glossary.md" "find: vague words reach the term map"
 has "$out" "screen text.*en.json" "find: vague words reach the screen text"
+for p in .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-ui-mapper.md .agents/skills/ctx-ui-mapper/SKILL.md .github/skills/ctx-story-start/references/ui.md .claude/skills/ctx-create/references/pages/design-system.md; do
+  [ -e "$S/$p" ] && ok "UI: $p" || bad "UI: $p"; done
+grep -q '"visualCheck"' "$S/.ai-kit/workflow.json" || grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "workflow.json has UI choices (or the team's own is kept)" || bad "workflow.json UI choices"
+echo '{"name":"ui","dependencies":{"@angular/core":"17"}}' > "$S/package.json"; touch "$S/angular.json"; git -C "$S" add -A; git -C "$S" commit -qm ui --no-verify
+out=$(cd "$S" && node $CT pages); has "$out" "design-system" "pages: a UI repo offers the design-system page"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

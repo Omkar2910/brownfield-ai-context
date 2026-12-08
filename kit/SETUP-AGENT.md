@@ -66,6 +66,10 @@ question tool, ask in one message as a numbered list. Take the defaults from the
     in `workflow.json` `security.commands` (or leave it empty; the security reviewer then uses its checklist).
 15. **Branch and PR naming:** the DX convention in `.ai-kit/conventions.json` (recommended), or the team's own
     patterns (edit the `branch` and `title` of each type there).
+16. **UI designs** (only if a repo is a UI): where designs come from: Figma (is the Figma MCP server connected in
+    VS Code or Claude Code? It needs a Dev or Full seat), Figma-to-HTML exports (which folder), screenshots on
+    the work item, or none. Check the result against the design after the build: ask each time (recommended),
+    always, never. Written to `workflow.json` `ui`; then offer the design-system page (`/ctx-deep design-system`).
 
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.

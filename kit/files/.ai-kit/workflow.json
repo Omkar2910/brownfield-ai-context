@@ -15,5 +15,7 @@
   "parallel": { "research": true, "maxSubagents": 4 },
   "_parallel": "research: read-only research runs as one subagent per repo at the same time where the tool supports subagents",
   "security": { "commands": [] },
+  "ui": { "design": "auto", "htmlRefs": "", "visualCheck": "ask", "figmaFramework": "" },
+  "_ui": "UI stories. design: auto (Figma through the Figma MCP server when a Figma link is in the story and the server is connected, else an HTML reference, else a screenshot, else the story's words) | figma | html | none. htmlRefs: where Figma-to-HTML exports live (a folder such as docs/design/html/, or a repo path); a link in the story wins. visualCheck: off | ask | on: after the build, screenshot the running screen and compare it with the design (needs a browser tool and the app running locally). figmaFramework: what to ask Figma for, e.g. 'Angular with our component library' (empty: taken from the repo)",
   "_security": "your own scanners for ctx-security, run on the changed files. Each: { \"name\": \"...\", \"run\": \"<command with {files}>\", \"fix\": \"<optional command with {file}>\" }. Empty: it uses the checklist only"
 }

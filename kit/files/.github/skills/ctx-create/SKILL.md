@@ -30,7 +30,9 @@ first:
 4. **Extras** (pick any): **pattern pages** (how this repo builds its common things, each with one real
    example to copy), **screen pages** (UI-heavy repos: one page per screen with its route, component, the APIs
    it calls, its states and the words users use for it; these feed the term map that resolves vague
-   stories), **health notes** (where the code departs from its own usual pattern, as candidates for
+   stories), **design-system page** (UI repos: the component library, a Figma-to-code map, tokens, states and
+   text rules, from `references/pages/design-system.md`; what turns a Figma frame or HTML export into this repo's
+   code), **health notes** (where the code departs from its own usual pattern, as candidates for
    refactoring: a draft page, never loaded by default).
 
 ## 1. Gather facts (write nothing yet)

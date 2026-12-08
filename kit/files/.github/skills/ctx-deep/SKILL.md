@@ -52,6 +52,13 @@ and go on to the next without asking again. Say where you are: "page 3 of 6: dat
   integration clients and config.
 - Domain and screens: services named after business concepts, validation and calculation code, enums and
   status lifecycles, `openspec/specs/`, routes and components, how form fields map to API fields and columns.
+- Design system (UI repos, `pages/design-system.md`): the shared component folder and library versions
+  (`package.json`), the style files that define tokens (SCSS variables, CSS custom properties, theme files),
+  the i18n files, the shell layout. Ask the person, in one message: the Figma design library's name and where
+  Figma-to-HTML exports live (if any), and which Figma components map to which of ours (offer the pairs you can
+  match by name). If a Figma MCP server is connected and they give the library file, `search_design_system`
+  and `get_variable_defs` fill the map and the tokens. With Code Connect set up, `get_code_connect_map` is the
+  map. Every row names our component or token in backticks.
 - Data: follow `../ctx-create/references/data-sources.md`. Overview page from `pages/data.md`. In this order:
   0. **Which schemas this repo owns.** Run `node .ai-kit/context-tools.cjs schemas` (in a product workspace,
      the home repo's copy with `--repo .`): per schema, which repo's migrations change it and which repos

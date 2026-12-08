@@ -179,7 +179,7 @@ function forTool(t, rel, text) {
   return out;
 }
 // The kit's agents, and the names earlier versions used (an upgrade removes those).
-const KIT_AGENTS = ['ctx-dev', 'ctx-researcher', 'ctx-reviewer', 'ctx-security', 'ctx-context', 'ctx-plan-reviewer'];
+const KIT_AGENTS = ['ctx-dev', 'ctx-researcher', 'ctx-reviewer', 'ctx-security', 'ctx-context', 'ctx-plan-reviewer', 'ctx-ui-mapper'];
 const OLD_AGENTS = ['ctx-lead', 'ctx-pr-reviewer', 'ctx-security-reviewer', 'ctx-steward', 'ctx-design-reviewer'];
 // Codex has no custom agents: each kit agent (except ctx-context) becomes a skill there.
 function agentAsSkill(text, name = 'ctx-design-review') {

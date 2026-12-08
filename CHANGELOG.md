@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0.0-alpha.4 (December 2026): UI stories from Figma or HTML references
+
+**Added**
+- **`ctx-ui-mapper` agent:** reads one screen's design (a Figma frame through the Figma MCP server, a
+  Figma-to-HTML export, or a screenshot) in fresh context and maps it onto the repo's own components, tokens,
+  i18n keys and API fields. Returns a UI spec of at most 60 lines with its gaps. Never copies Figma's generated
+  code.
+- `ctx-story-start/references/ui.md` (read only for UI stories): find the design, map it, grill the gaps, plan a
+  test per state, build with mapped components and tokens only, and an optional visual check of the running
+  screen against the design (needs a browser tool and the app running locally).
+- **Design-system page** (`pages/design-system.md`, offered by `ctx-create` and `ctx-deep` for UI repos):
+  component library, Figma-to-code map, tokens, states, text and accessibility rules, design sources.
+  `context-tools pages` lists it for UI repos.
+- `workflow.json` `ui`: `design` (auto, figma, html, none), `htmlRefs`, `visualCheck` (off, ask, on),
+  `figmaFramework`. Setup question 16. UI checks in `ctx-pr-review`; screen questions in `ctx-grill`.
+
 ## 3.0.0-alpha.3 (December 2026): the agent runs OpenSpec itself
 
 **Changed**
