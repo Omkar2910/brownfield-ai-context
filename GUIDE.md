@@ -239,8 +239,8 @@ In agent mode, type:
 /ctx-create
 ```
 
-The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions (what do new joiners get
-wrong, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
+The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions one at a time, each with its own proposed answer to confirm (which mistakes reviewers
+keep correcting, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
 writes `AGENTS.md`, two to four scoped rule files and two pages in `docs/context/`.
 
 **Your job is to review and cut.** For every line ask: *would someone find this in a minute by

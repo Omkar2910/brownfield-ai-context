@@ -24,9 +24,11 @@ table: each repo, what kind it is, whether the kit is there (and its version), w
 anything that matters (uncommitted changes, its own pipeline, an older kit). Then say in one sentence what you
 think they want: a first setup, adding repos, an upgrade, or a check.
 
-## 2. Ask, in one message
-Use the agent's question picker if it has one; otherwise a numbered list. Mark the recommended answer. Take the
-defaults from the scan's "Suggested" line.
+## 2. Ask, one question at a time
+Ask with the agent's question tool when it has one (Claude Code: `AskUserQuestion`; VS Code: the ask-questions
+tool when it is offered): one question per prompt, the options as choices, the recommended one first and marked.
+Skip a question the scan already answers (say what you took from it) and ask only what changes the plan. Without a
+question tool, ask in one message as a numbered list. Take the defaults from the scan's "Suggested" line.
 
 1. **What to do:** set up or update (recommended) · only check what is there · upgrade only.
 2. **Setup:** one home repo for the product (recommended for two or more repos: tools once, a product picture,
@@ -82,10 +84,14 @@ one at a time, in this order:
    repo's `catalog.json` from the code (HTTP clients and their base URLs, `angular.json` and module federation
    for UIs, `pom.xml` artifact names, what each repo's README says). Show the proposed entries; write them
    after a yes; run `node scripts/hub.mjs map`.
-1. **Context, one repo at a time, services first,** then the in-depth pages chosen in 10b (`/ctx-deep`). Skills installed a minute ago may not be loaded in this
+1. **Context, services first,** then the in-depth pages chosen in 10b (`/ctx-deep`). Skills installed a minute ago may not be loaded in this
    chat. Read the skill and follow it yourself: `<home or repo>/.github/skills/ctx-create/SKILL.md` (or the
-   `.claude/skills` / `.agents/skills` copy). In a workspace, work inside that repo's folder. For more than one
-   repo, suggest a new chat per repo: it keeps each one fast (in VS Code, "Developer: Reload Window" first).
+   `.claude/skills` / `.agents/skills` copy). In a workspace, work inside that repo's folder. **More than one
+   repo:** if your tool can run subagents (Claude Code, VS Code), do step 1 of `ctx-create` (gather facts) for
+   all of them in parallel, one read-only subagent per repo, each returning a short list of facts and the
+   questions it could not answer from the code. Then ask the person once for all repos, and draft each repo's
+   files after the answers. Without subagents, suggest a new chat per repo: it keeps each one fast (in VS Code,
+   "Developer: Reload Window" first).
 2. **Database pages** (if the repos have migrations): run `node .ai-kit/context-tools.cjs schemas` in the home
    repo (or the repo). Show who owns each schema, ask the person to confirm or correct it, record it
    (`schemas --write`; `"confirmed": true` for each one they confirmed). Show the export commands it prints,

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.2 (December 2026)
+
+**Changed** (pilot feedback)
+- **Questions one at a time:** setup and `/ctx-create` ask each question as its own prompt with the agent's
+  question tool (Claude Code's `AskUserQuestion`, VS Code's ask-questions tool when offered), the recommended
+  or proposed answer first. Without a question tool they still ask in one numbered message.
+- **Clearer `/ctx-create` questions:** "what do new joiners get wrong" is now "which mistakes have reviewers had
+  to correct more than once", and every question offers what the agent already found in the code to confirm.
+- **Context for several repos in parallel:** setup and `/ctx-create` gather facts for each repo in a read-only
+  subagent at the same time when the tool supports subagents, then ask the questions once for all repos.
+
 ## 2.9.1 (November 2026)
 
 **Fixed**

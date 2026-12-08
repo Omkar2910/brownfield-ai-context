@@ -99,7 +99,7 @@ into the chat so it uses them.
 
 ### Step 3 — Interview the people who know (30 min)
 The skill asks these; get a senior engineer or tech lead to answer:
-1. What do new joiners get wrong in their first month?
+1. Which mistakes have reviewers had to correct more than once in pull requests?
 2. Which platform rules apply (authentication, permissions, logging, error format)?
 3. What looks wrong but is deliberate?
 4. What must never be edited by hand?

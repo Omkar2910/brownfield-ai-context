@@ -26,13 +26,26 @@ so most of the quick job is deciding what to leave out. Show the user the result
 - Conventions the code follows consistently, and traps: comments with WHY / HACK / NOTE / TODO, generated
   code, timeouts, size limits, caches, time zones.
 
-## 2. Ask the user (one message, then wait)
-1. What do new joiners usually get wrong in their first month here?
-2. Which platform or architecture rules apply (authentication, permissions, logging, error format)?
-3. Is there anything that looks wrong but is deliberate?
-4. Which files or folders should an agent never change?
-5. What kind of repo is this: micro-frontend shell or remote, backend service, or shared library? Is there
-   a product context hub (for example `../product-context/`)?
+## 2. Ask the user, one question at a time
+Ask with your question tool if you have one (Claude Code: `AskUserQuestion`; VS Code: the ask-questions tool
+when it is offered), one question per prompt. For each, first propose the answer you found in step 1 as a
+choice to confirm, then "something else". Skip a question the code already answers clearly, and say so.
+Without a question tool, ask all of them in one numbered message and wait.
+1. Which mistakes have reviewers had to correct more than once in pull requests here? (For example: a missing
+   permission check, an edited released migration, a date in the wrong time zone.)
+2. Which platform rules must every change follow: authentication, permissions, logging, error format? Offer
+   the ones you saw in the code.
+3. Is there code that looks wrong but is deliberate? Name any odd spot you found (a hard-coded value, a
+   workaround comment) and ask if it is one.
+4. Which files or folders must an agent never change? Offer what you found: generated code, released
+   migrations, vendored libraries.
+5. What kind of repo is this: micro-frontend shell or remote, backend service, or shared library? Offer your
+   guess from the build files. Is there a product context hub (for example `../product-context/`)?
+
+**Several repos at once** (a product workspace, or the person named several): if your tool can run subagents,
+do step 1 for every repo in parallel, one read-only subagent per repo, each returning its facts and its
+proposed answers. Ask the questions once for all repos (one prompt per question, the repos side by side), then
+draft each repo in turn.
 
 ## 3. Draft the files (templates in `references/`)
 - `AGENTS.md` from `AGENTS.template.md`: about 100 lines, never more than 150. What the repo is (2 lines),
