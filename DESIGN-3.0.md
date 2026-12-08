@@ -1,10 +1,10 @@
 # ctx kit 3.0 technical design
 
-8 December 2026 · kit 3.0.0-alpha.3 · the drawn versions of the two diagrams are in the shared design doc; the ones below are the same content for GitHub.
+8 December 2026 · kit 3.0.0-alpha.4 · the drawn versions of the two diagrams are in the shared design doc; the ones below are the same content for GitHub.
 
 ## Summary
 
-ctx kit 3.0 turns the kit's story skills into one agent, `ctx-dev`. It takes a story from an Azure DevOps work item to a pull request that is ready to raise. The person answers questions and approves the plan, and never has to remember which skill comes next. This document describes kit 3.0.0-alpha.3 as it is on branch `ctx/3.0-story-agents` of `Omkar2910/brownfield-ai-context`. Every agent, skill and command named here exists in that branch.
+ctx kit 3.0 turns the kit's story skills into one agent, `ctx-dev`. It takes a story from an Azure DevOps work item to a pull request that is ready to raise. The person answers questions and approves the plan, and never has to remember which skill comes next. This document describes kit 3.0.0-alpha.4 as it is on branch `ctx/3.0-story-agents` of `Omkar2910/brownfield-ai-context`. Every agent, skill and command named here exists in that branch.
 
 The kit has three parts that share one store of knowledge:
 
@@ -37,7 +37,7 @@ flowchart TB
   end
   subgraph P3["③ Use it on a story"]
     CD[ctx-dev agent: ADO pull, choose, size, grill, plan, build tests first, finish; never pushes]
-    SA[Subagents, own context, cannot ask: ctx-researcher ×N · ctx-plan-reviewer · ctx-reviewer ∥ ctx-security]
+    SA[Subagents, own context, cannot ask: ctx-researcher ×N · ctx-plan-reviewer · ctx-ui-mapper per screen · ctx-reviewer ∥ ctx-security]
     SS[Skills loaded per step: ctx-story-start · ctx-grill · ctx-bug-start · ctx-story-finish · ctx-learn]
   end
   subgraph P2["② The knowledge, in git"]
@@ -68,7 +68,7 @@ Read it top down. The person uses the tool they already have, and each tool read
 
 ## Components reference
 
-The kit has 6 agents, 15 skills and 1 script. All the instruction files together come to about 108 KB, roughly 27,000 tokens, but almost none of it is loaded at once. Both Copilot and Claude Code keep only each skill's name and one-line description in every chat, about 1,500 tokens for all 15. They load a skill's body only when its step starts, and an agent's file only when that agent runs. The token figures below are the file size divided by 4. That is a rough estimate, not a measurement.
+The kit has 7 agents (the seventh, ctx-ui-mapper, is described in Part 3), 15 skills and 1 script. All the instruction files together come to about 108 KB, roughly 27,000 tokens, but almost none of it is loaded at once. Both Copilot and Claude Code keep only each skill's name and one-line description in every chat, about 1,500 tokens for all 15. They load a skill's body only when its step starts, and an agent's file only when that agent runs. The token figures below are the file size divided by 4. That is a rough estimate, not a measurement.
 
 ### Agents
 
@@ -295,6 +295,50 @@ Every request made during a story is sorted out loud into one of three. **Fits t
 
 **Resume:** "resume story 48213" reads the pack, the task list, the branch and its last commits, says in three lines where things stand, and continues from the first open task. **No person in the chat** (a cloud or pipeline agent): `ctx-dev` takes the recommended option at each choice, writes every assumption at the top of the pack, and stops after the plan. A normal-size story is never built without an approved plan.
 
+## Part 3: UI stories from Figma or HTML references
+
+A story that changes a screen runs the same flow, with one more subagent and three extra checks. The agent reads the design in fresh context and maps it onto our own components, tokens, i18n keys and API fields. The person answers only the gaps. Then it builds a test per state and can compare the running screen with the design. A design is always a reference, never code to paste. Figma's generated code is React and Tailwind by default ([Figma docs](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts)), and our screens are Angular with our own component library. Built in kit 3.0.0-alpha.4.
+
+### Where the design comes from
+
+The agent takes the first source available. `ui.design` in `workflow.json` can force one, or turn this off.
+
+| Design source | How it is read | What you get | Limits |
+| --- | --- | --- | --- |
+| **Figma frame link** in the work item, with the Figma MCP server connected in VS Code or Claude Code | `get_metadata` (the outline) first. Then `get_design_context` only for the parts needed, asking for our framework. Then `get_variable_defs` for tokens, `get_code_connect_map` if Code Connect is set up, and `get_screenshot` once | Exact structure, sizes, tokens, text and assets | Needs a Dev or Full seat. Starter and View seats get only 6 calls a month ([Figma guide](https://raw.githubusercontent.com/figma/mcp-server-guide/HEAD/README.md)). The remote server needs a frame link, not "my selection". |
+| **Figma-to-HTML export**: a link or attachment on the work item, or the folder in `ui.htmlRefs` | Reads the HTML and CSS: structure, classes, colours, spacing, fonts, text. Can open it in a browser for the visual check. | Good structure and values. No component names, so mapping relies on our design-system page | Export quality varies. Generated class names carry no meaning. |
+| **Screenshot** on the work item | The model describes layout, elements and text from the image | Layout and text. Sizes and colours are marked as estimates | No exact values |
+| **None** | The story's words plus the nearest existing screen found by `find` | A plan modelled on a similar screen | If layout changes, the grill asks for a design before planning |
+
+### Who does what
+
+| Step | UI addition | Agent or skill |
+| --- | --- | --- |
+| Context creation (once per UI repo) | **Design-system page** (`docs/context/design-system.md`): component library and version, a **Figma-to-code map** (Figma component → our component, selector, inputs), tokens (colour, spacing, type, breakpoints) and where they are defined, states every screen handles, i18n key pattern, icons, accessibility rules, design sources. With the Figma MCP server, `search_design_system` and `get_variable_defs` help fill the map and tokens. With Code Connect, `get_code_connect_map` is the map. | `ctx-create` extras, `ctx-deep design-system`. `context-tools pages` lists it for UI repos. |
+| 1 Pull | Picks up Figma links and HTML attachments from the work item | `ctx-dev` |
+| 4 Grill | Asks about the screen: is there a design, states it does not show, elements with no component, values with no token, data with no API field, text and keys | `ctx-grill`, fed by the mapper's Gaps |
+| 5 Research | **`ctx-ui-mapper`**, one per screen, in parallel with the researchers. It reads the design-system page first, then the design (smallest calls first), maps every element, token, text and data field, and returns a UI spec of at most 60 lines with Gaps. It never invents a component or token. | `ctx-ui-mapper` (new agent) |
+| 6 Plan | The UI spec goes into the story pack (and into OpenSpec's `design.md`). Tasks per component, each with its test first: a component test per state and per role. A new shared component is its own task. | `ctx-story-start` `references/ui.md` |
+| 7 Build | Only mapped components and tokens. No hex values, no stray pixel values, no new icon packages, no hard-coded text. Assets downloaded from Figma into the repo. | `ctx-dev` |
+| 8 Check | **Visual check** (`ui.visualCheck`): with a browser tool (Playwright MCP or the editor's browser) and the app running locally, it screenshots each reachable state and compares it with the Figma screenshot or the HTML reference. It lists differences in layout, spacing, colour, text and missing elements. **UI review**: mapped components and tokens only, every state tested, i18n keys present, accessibility rules followed, gaps answered rather than guessed. | `ctx-dev`, `ctx-reviewer` (`ctx-pr-review` UI checks) |
+| 9 Finish | New component-map rows, tokens and screens are proposed for the design-system and screens pages, each with a yes. New words for the screen go to the term map. | `ctx-story-finish` |
+
+### Settings (`workflow.json` `ui`, setup question 16)
+
+| Key | Values | Default |
+| --- | --- | --- |
+| `design` | `auto`, `figma`, `html`, `none` | `auto` |
+| `htmlRefs` | Folder or repo path of Figma-to-HTML exports | empty (a link in the story wins) |
+| `visualCheck` | `off`, `ask`, `on` | `ask` |
+| `figmaFramework` | What to ask Figma for, for example "Angular with our component library" | empty: taken from the repo |
+
+### Cost and limits
+
+- Design output is the largest input in a UI story. A frame's code plus a screenshot can run to thousands of tokens. That is why it stays in the mapper's fresh context, and only the 60-line spec reaches the main chat. Figma's own advice is the same: call `get_metadata` first, then `get_design_context` on the parts you need. The screenshot costs the most.
+- The visual check is a model's visual judgement, not a pixel diff. It needs the app running locally and a browser tool. Without them, it lists the checks for the person to do by eye.
+- The mapping is only as good as the design-system page. Without a Figma-to-code map, the mapper searches the component folder by name, and every unmatched element becomes a question.
+- Not measured yet: how often the mapper picks the right component on CRISIL screens. Add one UI story to the pilot.
+
 ## Token cost and whether each step is needed
 
 The kit's own instructions are a small share of a story's cost. Reading code and running tests take most of it, and those depend on the story. What the kit controls is how many fresh contexts a story starts and how much each one reads. Anthropic measured that an agent uses about 4 times the tokens of a chat, and a multi-agent system about 15 times. They also found coding has fewer truly parallel tasks than research ([source](https://www.anthropic.com/engineering/multi-agent-research-system)). So the kit uses subagents only where fresh eyes or parallel repos pay for them.
@@ -443,3 +487,5 @@ All opened on 8 December 2026.
 - [Spec-driven development tools: Spec Kit, Kiro, OpenSpec, Tessl](https://ssojet.com/blog/best-spec-driven-development-tools.md)
 - [Why coding agents still use grep](https://yage.ai/share/why-coding-agents-still-use-grep-en-20260327.md)
 - The kit itself: `Omkar2910/brownfield-ai-context`, branch `ctx/3.0-story-agents`, commit `4971c9a`
+
+* [Figma MCP server: tools and prompts](https://developers.figma.com/docs/figma-mcp-server/tools-and-prompts) and [Figma MCP server guide](https://raw.githubusercontent.com/figma/mcp-server-guide/HEAD/README.md)
