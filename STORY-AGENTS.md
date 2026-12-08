@@ -1,5 +1,7 @@
 # Story agents (kit 3.0 alpha): how to try them
 
+> The full technical design (architecture, every agent and skill, costs, options, comparison) is in [DESIGN-3.0.md](DESIGN-3.0.md).
+
 ## Install or upgrade
 - A repo with kit 2.x: `node <kit>/kit/install.mjs <repo> --upgrade` (add `--tool copilot,claude` if you use both).
   Nothing your team wrote is replaced: context pages, rule files, `conventions.json` and `workflow.json` stay.
