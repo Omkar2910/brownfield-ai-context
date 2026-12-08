@@ -473,5 +473,9 @@ $I "$S" --upgrade >/dev/null 2>&1; grep -q '"team":"kept"' "$S/.ai-kit/workflow.
 out=$(cd "$S" && node $CT doctor); has "$out" "session-start hook runs in" "doctor times each hook"
 echo '{"t":"2026-12-08T00:00:00Z","event":"post-edit","harness":"copilot","error":"boom"}' >> "$S/.git/ai-kit/hook-log.jsonl"
 out=$(cd "$S" && node $CT doctor); has "$out" "hook error.*boom" "doctor shows hook errors from real chats"
+mkdir -p "$S/src/assets/i18n" "$S/docs/context"; echo '{"REPORT.SUMMARY.TITLE":"Rating summary"}' > "$S/src/assets/i18n/en.json"
+printf '| Words people use | Screen |\n| --- | --- |\n| RS screen, rating summary | /reports/:id/summary |\n' > "$S/docs/context/glossary.md"; git -C "$S" add -A; git -C "$S" commit -qm terms --no-verify
+out=$(cd "$S" && node $CT find "fix the rating thing on the summary page"); has "$out" "term map.*glossary.md" "find: vague words reach the term map"
+has "$out" "screen text.*en.json" "find: vague words reach the screen text"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

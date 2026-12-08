@@ -15,7 +15,8 @@ say "grill me harder" or "enough" at any time.
 ## 1. List what is open (say nothing yet)
 Read the work item (title, description, acceptance criteria, comments, linked items) and check each kind:
 - **Words:** each business term (screen, report, status, role). Look it up in the home repo's
-  `context/glossary.md` or `context/term-map.md` and in screen labels. A term with no match, or with
+  `context/glossary.md` or `context/term-map.md` and in screen labels: `node .ai-kit/context-tools.cjs find
+  "<term>"` does both in one call. A term with no match, or with
   several, is open.
 - **Where:** which screen, endpoint, job or message starts this, and which repos change.
 - **Behaviour:** for each acceptance criterion, the error cases, empty and large data, and what happens to

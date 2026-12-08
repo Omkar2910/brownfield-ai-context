@@ -25,6 +25,9 @@ For trying the story path on real stories before the pilot teams get it.
 - **`/ctx-create` step 0:** confirms the project type, offers quick or thorough with a time estimate for the
   agent and for review, takes the team's own documents from `docs/context/sources/`, and offers pattern pages
   (new template), screen pages and health notes (refactoring candidates).
+- **`context-tools find <words>`:** from a story's words to where the code starts. Ranks the term map and
+  glossary, screen text and translation files, routes, endpoint classes, templates, context pages and file
+  names that hold those words, across every repo of a product workspace. One `git grep` per repo, no AI.
 - **Learning guardrails:** `/ctx-story-finish` drafts at most 3 lessons (configurable) from a person's
   corrections or accepted review findings; each is saved only after a yes. `/ctx-learn` refuses rules from
   the agent's own guesses and names conflicts with existing rules.

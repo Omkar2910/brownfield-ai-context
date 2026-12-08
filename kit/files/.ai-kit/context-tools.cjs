@@ -11,6 +11,8 @@
  *   doctor                         Is the kit wired up? Hook files, git hook, harness settings, last hook runs.
  *   readiness [--json]             Context readiness score (0-100) over 12 dimensions.
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
+ *   find <words...> [--json]       Where a story's words appear: term map, screen text, routes, endpoints, templates,
+ *                                  context pages and file names, ranked. The start for a vaguely worded story.
  *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
  *                                  missing, draft or reviewed. The menu of /ctx-deep.
  *   next [--json]                  Where the setup stands and the one thing to do next (what to say to the agent).
@@ -1803,6 +1805,73 @@ function cmdPagesFor() {
   }
 }
 
+// ---------------------------------------------------------------- find: from a story's words to where the code starts
+// No AI and no index to build: one `git grep` per repo over the places people's words live (the term map and
+// glossary, context pages, screen labels and translation files, routes, endpoint mappings, templates) plus file
+// names, ranked by how many of the words each place holds. The agent reads the top few instead of the repo.
+const STOP_WORDS = new Set('the and for with from that this into when then than have has are was were not but all any can should would will need needs user users page screen data new old fix add show shown make able also only some more like what which thing things stuff issue issues please wrong correct there their them they its it is be to of in on at by an a as or if so do does get set'.split(' '));
+const FIND_KINDS = [
+  [/(^|\/)(context\/term-map|context\/glossary|docs\/context\/glossary)\.md$/, 'term map', 6],
+  [/(^|\/)i18n\/[^/]+\.json$|(^|\/)assets\/.*\.json$|messages[^/]*\.properties$/, 'screen text', 4],
+  [/(routes?|routing|\.module)\.ts$/, 'route', 4],
+  [/(Controller|Resource|Endpoint|Api)\.(java|kt)$|Listener\.(java|kt)$|Job\.(java|kt)$|Scheduler\.(java|kt)$/, 'entry point', 4],
+  [/\.component\.html$/, 'template', 3],
+  [/\.md$/, 'context page', 2],
+];
+function findTokens(words) {
+  const toks = [];
+  for (const w of words.join(' ').toLowerCase().split(/[^a-z0-9]+/)) {
+    const stem = w.length > 4 && !/ss$/.test(w) ? w.replace(/ies$/, 'y').replace(/s$/, '') : w;
+    if (stem.length < 3 || STOP_WORDS.has(w) || STOP_WORDS.has(stem)) continue;
+    if (!toks.includes(stem)) toks.push(stem);
+  }
+  return toks;
+}
+function findIn(repo, toks, label) {
+  const files = listFilesPlain(repo);
+  const kindOf = f => { for (const [re, k, w] of FIND_KINDS) if (re.test(f)) return [k, w]; return ['code', 1]; };
+  const wanted = files.filter(f => !/(^|\/)(node_modules|target|dist|build|graphify-out|openspec\/changes\/archive)\//.test(f) &&
+    (FIND_KINDS.some(([re]) => re.test(f)) && (/\.md$/.test(f) ? isContextFile(f) : true)));
+  const hits = new Map();
+  const add = (file, line, text, n) => {
+    const [kind, w] = kindOf(file);
+    const score = n * n * w;
+    const cur = hits.get(file);
+    if (!cur || score > cur.score) hits.set(file, { repo: label, file, line, text: text.trim().slice(0, 140), kind, score, matched: n });
+  };
+  if (wanted.length) {
+    const out = git(repo, ['grep', '-n', '-i', '-I', '-E', toks.map(escapeRe).join('|'), '--', ...wanted.slice(0, 4000)]);
+    for (const l of (out || '').split('\n')) {
+      const m = /^(.*?):(\d+):(.*)$/.exec(l); if (!m) continue;
+      const low = m[3].toLowerCase(); const n = toks.filter(t => low.includes(t)).length;
+      if (n) add(m[1], Number(m[2]), m[3], n);
+    }
+  }
+  for (const f of files) { // file and class names: OrderSummaryComponent, report-summary.component.ts
+    if (SKIP_CODE_RE.test(f) || TEST_RE.test(f)) continue;
+    const low = path.basename(f).toLowerCase().replace(/[-_.]/g, ''); const n = toks.filter(t => low.includes(t)).length;
+    if (n >= Math.min(2, toks.length)) { const cur = hits.get(f); const score = n * n * 3; if (!cur || score > cur.score) hits.set(f, { repo: label, file: f, line: 0, text: '(file name)', kind: 'file name', score, matched: n }); }
+  }
+  return [...hits.values()];
+}
+function cmdFind() {
+  const repo = resolveRepo({});
+  const words = positional();
+  const toks = findTokens(words);
+  if (!toks.length) { console.log('Usage: node .ai-kit/context-tools.cjs find <words from the story> [--limit 12] [--json]\n  Where a story\'s words appear: term map, screen text, routes, endpoints, templates, context pages, file names.'); process.exitCode = 2; return; }
+  const home = workspaceHome(repo);
+  const roots = home ? [{ dir: home, name: path.basename(home) }, ...members(home).filter(m => exists(path.join(m.dir, '.git')))] : [{ dir: repo, name: path.basename(repo) }];
+  let all = [];
+  for (const r of roots) all = all.concat(findIn(r.dir, toks, roots.length > 1 ? r.name : ''));
+  all.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  const top = all.slice(0, Number(opt('--limit') || 12));
+  if (flag('--json')) { console.log(JSON.stringify({ words: toks, results: top }, null, 2)); return; }
+  console.log(`Where "${toks.join(' ')}" appears (${all.length} place(s), best ${top.length}):`);
+  for (const h of top) console.log(`  ${String(h.matched + '/' + toks.length).padStart(5)}  ${h.kind.padEnd(12)} ${h.repo ? h.repo + '/' : ''}${h.file}${h.line ? ':' + h.line : ''}  ${h.text}`);
+  if (!top.length) console.log('  Nothing found. Ask the person which screen or report they mean, then add the words to the term map.');
+  else console.log('  Read the top few, confirm the entry point with the person if two compete, and add new words to the term map.');
+}
+
 // ---------------------------------------------------------------- DDL reader (.sql schema dumps)
 // Reads PostgreSQL schema DDL: pg_dump --schema-only, and "generate DDL" exports from DB viewers (DBeaver,
 // pgAdmin, DataGrip). Simple MySQL and SQL Server CREATE TABLE statements mostly work too. It reads tables,
@@ -2714,7 +2783,7 @@ function cmdMcp() {
 
 // ---------------------------------------------------------------- main
 const hooks = { 'session-start': hookSessionStart, 'post-edit': hookPostEdit, stop: hookStop, guard: hookGuard };
-const commands = { check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
+const commands = { find: cmdFind, check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
   'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
