@@ -178,7 +178,10 @@ function forTool(t, rel, text) {
   if (t === 'codex') out = out.replace(/openspec init --tools github-copilot --no-copilot-cloud/g, 'openspec init --tools codex');
   return out;
 }
-// Codex has no custom agents: each kit agent (except the steward) becomes a skill there.
+// The kit's agents, and the names earlier versions used (an upgrade removes those).
+const KIT_AGENTS = ['ctx-dev', 'ctx-researcher', 'ctx-reviewer', 'ctx-security', 'ctx-context', 'ctx-plan-reviewer'];
+const OLD_AGENTS = ['ctx-lead', 'ctx-pr-reviewer', 'ctx-security-reviewer', 'ctx-steward', 'ctx-design-reviewer'];
+// Codex has no custom agents: each kit agent (except ctx-context) becomes a skill there.
 function agentAsSkill(text, name = 'ctx-design-review') {
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
   const desc = (/^description: (.*)$/m.exec(fm[1]) || [])[1] || '';
@@ -196,8 +199,8 @@ for (const src of walk(filesDir)) {
   } else if (rel.startsWith('.github/agents/')) {
     if (uses('copilot')) plan.push([rel, text]);
     if (uses('claude')) plan.push([rel.replace('.github/agents/', '.claude/agents/').replace('.agent.md', '.md'), forTool('claude', rel, text)]);
-    if (uses('codex') && rel.endsWith('ctx-design-reviewer.agent.md')) plan.push(['.agents/skills/ctx-design-review/SKILL.md', agentAsSkill(text)]);
-    else if (uses('codex') && !rel.endsWith('ctx-steward.agent.md')) { const n = path.basename(rel, '.agent.md'); plan.push([`.agents/skills/${n}/SKILL.md`, agentAsSkill(text, n)]); }
+    if (uses('codex') && rel.endsWith('ctx-plan-reviewer.agent.md')) plan.push(['.agents/skills/ctx-design-review/SKILL.md', agentAsSkill(text)]);
+    else if (uses('codex') && !rel.endsWith('ctx-context.agent.md')) { const n = path.basename(rel, '.agent.md'); plan.push([`.agents/skills/${n}/SKILL.md`, agentAsSkill(text, n)]); }
   } else if (rel.startsWith('.github/hooks/')) {
     if (uses('copilot')) plan.push([rel, text]);
   } else plan.push([rel, text]); // .ai-kit/, .githooks/, .azuredevops/
@@ -219,6 +222,7 @@ log('');
 // ------------------------------------------------------------------ 0. Move a 1.x layout (only with --upgrade)
 if (upgrade && !memberOf) {
   for (const p of ['.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs']) rm(p);
+  for (const a of OLD_AGENTS) { rm(`.github/agents/${a}.agent.md`); rm(`.claude/agents/${a}.md`); rm(`.agents/skills/${a}`); } // renamed in 3.0
   for (const f of OLD_STAMPS) rm(f);
   const oldWeights = path.join(root, '.github', 'context-readiness.json');
   if (fs.existsSync(oldWeights) && !fs.existsSync(path.join(root, '.ai-kit', 'readiness.json'))) {
@@ -474,7 +478,8 @@ if (memberOf) {
   for (const d of Object.values(SKILL_DIRS)) {
     try { for (const n of fs.readdirSync(path.join(root, ...d.split('/')))) if (n.startsWith(KIT_PREFIX) || n.startsWith('openspec-')) add(`${d}/${n}`); } catch { /* none */ }
   }
-  for (const f of ['.github/agents/ctx-steward.agent.md', '.github/agents/ctx-design-reviewer.agent.md', '.claude/agents/ctx-steward.md', '.claude/agents/ctx-design-reviewer.md',
+  for (const a of [...KIT_AGENTS, ...OLD_AGENTS]) { add(`.github/agents/${a}.agent.md`); add(`.claude/agents/${a}.md`); }
+  for (const f of [
     '.github/hooks/ai-context.json', '.ai-kit/context-tools.cjs', '.ai-kit/ci', '.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs',
     '.githooks/pre-commit', '.githooks/post-commit', '.githooks/post-merge', '.githooks/post-checkout', '.githooks/graph-refresh', '.claude/commands/opsx']) add(f);
   try { for (const n of fs.readdirSync(path.join(root, '.github', 'prompts'))) if (/^opsx-.*\.prompt\.md$/.test(n)) add(`.github/prompts/${n}`); } catch { /* none */ }
@@ -578,7 +583,7 @@ if (upgrade && previous && previous.startsWith('1.')) notes.push(`Moved from kit
 if (uses('copilot') && uses('claude') && !memberOf) notes.push('Set up for Copilot and Claude Code: VS Code\'s Copilot harness also reads .claude/settings.json, so each hook event can arrive twice; the context tool ignores the second call. The older "Local" agent harness also lists the .claude/skills copies next to .github/skills.');
 
 // ------------------------------------------------------------------ report
-if (removed.length) { log('Removed (kit 1.x files replaced by this version):'); removed.forEach(f => log('  - ' + f)); log(''); }
+if (removed.length) { log('Removed (earlier kit files replaced by this version):'); removed.forEach(f => log('  - ' + f)); log(''); }
 if (updated.length) { log('Updated to this kit version (if your team had edited one of these, its old version is in git history: git diff):'); updated.forEach(f => log('  ~ ' + f)); log(''); }
 // The folder above the repos: people open it as a plain folder, and then no tool loads the kit (skills, agents and
 // hooks are only read from the folder you open or start in). Put a workspace file there, which VS Code offers to
@@ -633,7 +638,7 @@ if (memberOf) {
 } else {
 log(`  1. Run: node ${TOOL_PATH} doctor        (checks hooks, git hook, skills and CI are wired up)`);
 if (uses('copilot')) log('  2. VS Code: in Chat, run "Chat: Open Customizations" and confirm the skills, agents and hooks are listed.');
-if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hooks, ctx-steward and ctx-design-reviewer.');
+if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hooks and the ctx- agents (ctx-dev is the one to start a story with).');
 if (uses('codex')) log('  2. Codex: run /skills in the repo to confirm the kit skills are listed.');
 log('  3. In agent mode, type /ctx-create and review what it writes. Every kit skill ends with');
 log('     "What changed · Checks · Next", so you can see what it did without relying on hooks.');

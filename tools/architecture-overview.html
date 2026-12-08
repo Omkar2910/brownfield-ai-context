@@ -112,8 +112,8 @@
       <div class="chips"><span class="chip">ctx-product</span><span class="chip">ctx-cross-repo-story</span></div>
     </div>
     <div class="card"><h3>2 agents</h3><ul>
-      <li><b>ctx-design-reviewer:</b> reviews a plan with fresh eyes, with no memory of the chat that wrote it.</li>
-      <li><b>ctx-steward:</b> keeps context pages current; may edit context files only.</li></ul></div>
+      <li><b>ctx-plan-reviewer:</b> reviews a plan with fresh eyes, with no memory of the chat that wrote it.</li>
+      <li><b>ctx-context:</b> keeps context pages current; may edit context files only.</li></ul></div>
     <div class="card"><h3>4 hooks <small>automatic</small></h3><ul>
       <li><b>Chat start:</b> context health, the next setup step, files waiting.</li>
       <li><b>After each edit:</b> flags pages that describe the changed code.</li>
@@ -173,7 +173,7 @@
   <div class="steps">
     <div class="step"><span class="k">1</span><b>/ctx-story-start</b><p>Reads the work item, offers related stories, finds the code in every repo, reads only the relevant pages.</p></div>
     <div class="step"><span class="k">2</span><b>Plan</b><p>One OpenSpec change per repo that changes, ordered producers first.</p></div>
-    <div class="step"><span class="k">3</span><b>Design review</b><p>ctx-design-reviewer checks the plan with fresh eyes before any code.</p></div>
+    <div class="step"><span class="k">3</span><b>Design review</b><p>ctx-plan-reviewer checks the plan with fresh eyes before any code.</p></div>
     <div class="step h"><span class="k">4</span><b>Approve, then build</b><p>The developer approves; the agent builds. Hooks flag pages the edits affect.</p></div>
     <div class="step"><span class="k">5</span><b>/ctx-story-finish</b><p>Tests per acceptance check, pages updated, pull request text written.</p></div>
     <div class="step"><span class="k">6</span><b>/ctx-pr-review</b><p>In a fresh chat: findings with severity and the rule each comes from.</p></div>

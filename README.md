@@ -9,7 +9,7 @@ keeps the parts that matter in plain files any agent can read:
 - a **Graphify** code map it can query;
 - **OpenSpec** (its default workflow) to agree on the plan before code, with a fresh-eyes review of every
   plan and tasks written test-first;
-- reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-steward** agent, and **checks** (git hook, pull request check, agent
+- reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-context** agent, and **checks** (git hook, pull request check, agent
   hooks) that keep the context true, plus a readiness score that measures it.
 
 ## Start here

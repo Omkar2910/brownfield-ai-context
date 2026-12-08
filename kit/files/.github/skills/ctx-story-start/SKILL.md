@@ -17,7 +17,7 @@ normal-size story without an approved plan.
 questions, the planning mode, branching for several stories and how hard to question the story. `ask` or no
 file: ask the person. With `questions: popup` and a question tool (VS Code's ask-questions tool, Claude Code's
 `AskUserQuestion`), ask each question as its own prompt with options, recommended first.
-The `ctx-lead` agent runs this skill for you; typing `/ctx-story-start` works too.
+The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too.
 
 ## Steps
 1. **See what is open, and what the user asked for.** List the repos in this window (each workspace
@@ -150,10 +150,10 @@ The `ctx-lead` agent runs this skill for you; typing `/ctx-story-start` works to
    - If the team has its own skill for a technical design or test scenarios in its house format, run it
      now, after the plan exists, and save its output next to the plan.
 10. **Fresh-eyes review of the plan** (small and normal stories). Once the change's documents exist in a
-   repo (or `plan.md` without OpenSpec), ask the `ctx-design-reviewer` agent to review them before any code is
+   repo (or `plan.md` without OpenSpec), ask the `ctx-plan-reviewer` agent to review them before any code is
    written. It starts with no memory of this chat, so a plan that only makes sense to
    the person who wrote it gets caught. Run it as a subagent if your tool supports that (for example
-   "run the ctx-design-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
+   "run the ctx-plan-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
    with that agent and gives it the change id. Show its findings; the user decides what to change.
 
 ## Several stories

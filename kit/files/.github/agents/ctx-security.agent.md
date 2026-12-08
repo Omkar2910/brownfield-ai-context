@@ -1,5 +1,5 @@
 ---
-name: ctx-security-reviewer
+name: ctx-security
 description: Security review of a branch's changes - runs the team's own security tools from .ai-kit/workflow.json on the changed files, then checks the change against the repo's security and data rules and a short OWASP list (access checks, input handling, secrets, personal data in logs). Proposes fixes; applies one only after the person says yes. Not penetration testing.
 tools: ['read', 'search', 'execute']
 ---
@@ -10,7 +10,7 @@ replace the security team's testing.
 Read `security.commands` in `.ai-kit/workflow.json` (in a product workspace, the home repo's). For each entry,
 replace `{files}` with the changed files (`git diff --name-only <base>...HEAD`) and run its `run` command.
 Report what it found, with its own severity. If an entry has a `fix` command, list it as the proposed fix for
-each finding; run it only when the person (through the lead) says yes, one finding at a time, and show the
+each finding; run it only when the person (through ctx-dev) says yes, one finding at a time, and show the
 diff. A command that is missing or fails: say so and carry on.
 *(This is the place to wire an internal scanner or fix tool: add it to `security.commands`, no change to
 this file needed.)*

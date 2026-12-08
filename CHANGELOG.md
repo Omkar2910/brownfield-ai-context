@@ -1,17 +1,25 @@
 # Changelog
 
+## 3.0.0-alpha.2 (December 2026): clearer agent names
+
+**Changed**
+- Agents renamed so the name says the job (agents are nouns, skills are verbs): `ctx-lead` → **`ctx-dev`**,
+  `ctx-pr-reviewer` → **`ctx-reviewer`**, `ctx-security-reviewer` → **`ctx-security`**, `ctx-steward` →
+  **`ctx-context`**, `ctx-design-reviewer` → **`ctx-plan-reviewer`**. `ctx-researcher` is unchanged.
+- `--upgrade` removes the old agent files (and their Codex skills) and installs the new ones.
+
 ## 3.0.0-alpha.1 (December 2026): story agents
 
 For trying the story path on real stories before the pilot teams get it.
 
 **Added**
-- **`ctx-lead` agent:** one entry point from work item to a ready pull request. Pulls Azure DevOps items, asks
+- **`ctx-dev` agent:** one entry point from work item to a ready pull request. Pulls Azure DevOps items, asks
   the delivery choices once (branch per story or one branch, base branch), sizes each story and recommends a
   planning mode, questions it, researches every repo in parallel, plans, builds tests first, runs the reviewers
   and finishes. Sorts every request made during a story (fits the plan, changes the plan, other work) and logs
   it. Resumes a story from its pack.
-- **`ctx-researcher`** (read-only, one per repo, run in parallel by the lead), **`ctx-pr-reviewer`** and
-  **`ctx-security-reviewer`** agents. The security reviewer runs the team's own tools from `workflow.json`
+- **`ctx-researcher`** (read-only, one per repo, run in parallel by ctx-dev), **`ctx-reviewer`** and
+  **`ctx-security`** agents. The security reviewer runs the team's own tools from `workflow.json`
   (`security.commands`, with an optional fix command it runs only after a yes), then the repo's security rules
   and a short checklist.
 - **`ctx-grill` skill:** questions a story (or a repo, during context creation) until nothing important is

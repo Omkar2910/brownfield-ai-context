@@ -177,7 +177,7 @@ covers all four with five parts:</p>
  build code map (Graphify)             /opsx-propose       proposal, spec changes, design (if
      │                                        │            needed), tasks: OpenSpec's own documents
  /ctx-create                    YOU REVIEW          ← the most important step
-     │                                 ctx-design-reviewer     fresh-eyes check of the plan
+     │                                 ctx-plan-reviewer     fresh-eyes check of the plan
  review + commit                              │
      │                                 /opsx-apply         agent codes task by task
  doctor: is it all wired up?                  │
@@ -298,11 +298,11 @@ one line to add). Use <code>--dry-run</code> first if you want to see the list w
 <td>15-minute tour for a new team member</td>
 </tr>
 <tr>
-<td><code>.github/agents/ctx-steward.agent.md</code></td>
+<td><code>.github/agents/ctx-context.agent.md</code></td>
 <td>An agent that only maintains context files</td>
 </tr>
 <tr>
-<td><code>.github/agents/ctx-design-reviewer.agent.md</code></td>
+<td><code>.github/agents/ctx-plan-reviewer.agent.md</code></td>
 <td>A read-only agent that reviews a story's plan with fresh eyes before code</td>
 </tr>
 <tr>
@@ -392,7 +392,7 @@ acceptance checks, approach if needed, test-first tasks) and waits for your appr
 <li>Open the Chat view, switch to <strong>Agent</strong> mode, and pick your model (for example Claude Sonnet 5.5).</li>
 <li>Run <strong>Chat: Open Customizations</strong> from the Command Palette. You should see:
    - <strong>Skills:</strong> <code>ctx-create</code>, <code>ctx-deep</code>, <code>ctx-update</code>, <code>ctx-assess</code>, <code>ctx-learn</code>, <code>ctx-external</code>, <code>ctx-story-start</code>, <code>ctx-story-finish</code>, <code>ctx-bug-start</code>, <code>ctx-pr-review</code>, <code>ctx-onboard</code>, <code>ctx-setup</code>, plus the <code>openspec-*</code> skills
-   - <strong>Agents:</strong> <code>ctx-steward</code>, <code>ctx-design-reviewer</code>
+   - <strong>Agents:</strong> <code>ctx-context</code>, <code>ctx-plan-reviewer</code>
    - <strong>MCP servers:</strong> <code>graphify</code> (open the MCP view or run <strong>MCP: List Servers</strong>, start it, and trust it the first time)
    - <strong>Hooks:</strong> <code>ai-context.json</code> (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)</li>
 <li>Type <code>/</code> in the chat box: the skills and the <code>/opsx-*</code> commands should appear.</li>
@@ -663,7 +663,7 @@ It also <strong>sizes the story</strong> and recommends a path. You decide:</p>
 - <code>design.md</code>, if there is one: does it follow your codebase's patterns? Are the API, data changes and rollback right?
 - <code>tasks.md</code>: small, ordered steps, each starting with its test? Does every scenario have a task that tests it, including the denied, empty, large and failure cases?
 - If your team has its own technical design or test-scenario skill, run it now and review its output too.</p>
-<p><strong>Then get a fresh-eyes review.</strong> <code>/ctx-story-start</code> asks the <code>ctx-design-reviewer</code> agent to read the change with no
+<p><strong>Then get a fresh-eyes review.</strong> <code>/ctx-story-start</code> asks the <code>ctx-plan-reviewer</code> agent to read the change with no
 memory of this chat (Claude Code runs it as a subagent; in VS Code pick it in the agent list in a new chat
 and give it the change id; in Codex start a new session and use the <code>ctx-design-review</code> skill). It reports
 requirements without a test, files that don't exist, rules the design breaks and missing context updates.</p>
@@ -717,7 +717,7 @@ with the code and you don't need a second PR to a protected main branch. (Teams 
 after merge can; it just means one more small PR.) The story's documents stay there
 (<code>openspec/changes/archive/&lt;date&gt;-&lt;change-id&gt;/</code>); link them from the work item or copy them to your wiki if
 your process asks for that.
-At the end of the sprint, select the <strong>ctx-steward</strong> agent and type <code>sprint-digest</code>.</p>
+At the end of the sprint, select the <strong>ctx-context</strong> agent and type <code>sprint-digest</code>.</p>
 <h3 id="rough-timeline-for-a-35-day-story">Rough timeline for a 3–5 day story</h3>
 <div class="tablebox"><table>
 <thead>
@@ -937,7 +937,7 @@ is a safe sandbox (made-up services, no company code) if you need to demo withou
 </tr>
 <tr>
 <td><strong>Custom agent</strong></td>
-<td>A named agent with its own instructions and limited tools (here: <code>ctx-steward</code>)</td>
+<td>A named agent with its own instructions and limited tools (here: <code>ctx-context</code>)</td>
 </tr>
 <tr>
 <td><strong>Hook</strong></td>

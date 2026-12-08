@@ -27,7 +27,7 @@ out=$(cd "$T/a" && node $CT doctor); has "$out" "session-start: last run" "docto
 
 echo "2. All tools, MCP, Graphify"
 mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
-for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-design-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
+for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-plan-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
 grep -q "/opsx:propose" "$T/b/.claude/skills/ctx-story-start/SKILL.md" && ok "Claude command names" || bad "Claude command names"
 grep -q "/opsx-propose" "$T/b/.github/skills/ctx-story-start/SKILL.md" && ok "Copilot command names" || bad "Copilot command names"
@@ -464,12 +464,14 @@ mkdir -p "$W/unrelated"; echo keep > "$W/AGENTS.md.bak"; rm "$W/AGENTS.md" "$W/C
 
 echo "24. Story agents (3.0)"
 S="$T/agents3"; mkrepo "$S"; $I "$S" --tool all >/dev/null
-for p in .github/agents/ctx-lead.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-pr-reviewer.agent.md .github/agents/ctx-security-reviewer.agent.md .claude/agents/ctx-lead.md .claude/agents/ctx-security-reviewer.md .agents/skills/ctx-lead/SKILL.md .agents/skills/ctx-design-review/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
+for p in .github/agents/ctx-dev.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-dev.md .claude/agents/ctx-security.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-design-review/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
   [ -e "$S/$p" ] && ok "$p" || bad "$p"; done
 grep -q '^tools: Read, Grep, Glob, Bash$' "$S/.claude/agents/ctx-researcher.md" && ok "Claude tool names for subagents" || bad "Claude tool names for subagents"
 ! grep -q 'user-invocable' "$S/.claude/agents/ctx-researcher.md" && ok "VS Code-only fields dropped for Claude" || bad "VS Code-only fields dropped for Claude"
 echo '{"planning":"tdd","team":"kept"}' > "$S/.ai-kit/workflow.json"; git -C "$S" add -A; git -C "$S" commit -qm kit --no-verify
+mkdir -p "$S/.agents/skills/ctx-lead"; echo old > "$S/.github/agents/ctx-steward.agent.md"; echo old > "$S/.claude/agents/ctx-lead.md"; echo old > "$S/.agents/skills/ctx-lead/SKILL.md"; git -C "$S" add -A; git -C "$S" commit -qm old --no-verify
 $I "$S" --upgrade >/dev/null 2>&1; grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "upgrade keeps the team's workflow.json" || bad "upgrade keeps the team's workflow.json"
+[ ! -e "$S/.github/agents/ctx-steward.agent.md" ] && [ ! -e "$S/.claude/agents/ctx-lead.md" ] && [ ! -e "$S/.agents/skills/ctx-lead" ] && [ -f "$S/.github/agents/ctx-context.agent.md" ] && ok "upgrade swaps the old agent names for the new" || bad "upgrade swaps the old agent names"
 out=$(cd "$S" && node $CT doctor); has "$out" "session-start hook runs in" "doctor times each hook"
 echo '{"t":"2026-12-08T00:00:00Z","event":"post-edit","harness":"copilot","error":"boom"}' >> "$S/.git/ai-kit/hook-log.jsonl"
 out=$(cd "$S" && node $CT doctor); has "$out" "hook error.*boom" "doctor shows hook errors from real chats"

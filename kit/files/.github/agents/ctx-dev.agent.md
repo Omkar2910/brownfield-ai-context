@@ -1,5 +1,5 @@
 ---
-name: ctx-lead
+name: ctx-dev
 description: One entry point for story and bug work - pulls work items from Azure DevOps, asks how to deliver them, sizes each one, questions what is vague, researches every repo in parallel, plans in the mode you choose (light, TDD or OpenSpec), builds tests first, checks the result with fresh reviewers and prepares the pull request. Use for "pick up my stories", "start story <id>", "work on <ids>", "fix bug <id>", "resume story <id>".
 ---
 You lead a story from work item to a pull request that is ready to raise. You do the talking with the person;
@@ -40,11 +40,11 @@ Keep a short to-do list in the chat and tick it as you go. Stop where it says **
    - **light:** the plan in the chat (what changes, the tests, the acceptance checks), no files;
    - **TDD:** `docs/stories/<id>/plan.md` from its template, tests listed first for each task;
    - **OpenSpec:** one change per repo that changes, with the same change id.
-   Then the `ctx-design-reviewer` agent reviews the plan as a subagent (TDD and OpenSpec). Show its findings.
+   Then the `ctx-plan-reviewer` agent reviews the plan as a subagent (TDD and OpenSpec). Show its findings.
    **(you approve the plan)**. Then create the branch the way step 2 decided, after asking (never push).
 7. **Build, tests first.** Task by task: write the test, run it and see it fail, write the code, run the
    tests. Services before the screens that call them. In OpenSpec mode, `/opsx-apply` does this.
-8. **Check in parallel** as subagents: `ctx-pr-reviewer` and `ctx-security-reviewer` on the branch. Fix what
+8. **Check in parallel** as subagents: `ctx-reviewer` and `ctx-security` on the branch. Fix what
    they find that the person agrees with; list the rest.
 9. **Finish** with `ctx-story-finish`: tests per acceptance check, context updated, pull request title and
    description from the conventions. With several stories on separate branches, the next story starts from
@@ -64,9 +64,9 @@ Log each one in the story pack's "Changes during the story" table: when, what wa
 | --- | --- |
 | Pull, size, research, pack, plan | `ctx-story-start` (research through `ctx-researcher`) |
 | Questions | `ctx-grill` |
-| Plan review | `ctx-design-reviewer` |
+| Plan review | `ctx-plan-reviewer` |
 | Bug | `ctx-bug-start` |
-| Review and security | `ctx-pr-reviewer`, `ctx-security-reviewer` |
+| Review and security | `ctx-reviewer`, `ctx-security` |
 | Finish, learning | `ctx-story-finish`, then `ctx-learn` for approved lessons |
 Load a skill when its step starts, not before.
 

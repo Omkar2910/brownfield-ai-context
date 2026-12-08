@@ -1,6 +1,6 @@
 ---
 name: ctx-researcher
-description: Read-only research for one story in one repo - finds where the story starts in the code, the files it touches, the context lines for those files and the risks, and returns a short pack. Run by ctx-lead as a subagent, one per repo, in parallel.
+description: Read-only research for one story in one repo - finds where the story starts in the code, the files it touches, the context lines for those files and the risks, and returns a short pack. Run by ctx-dev as a subagent, one per repo, in parallel.
 tools: ['read', 'search', 'execute']
 user-invocable: false
 ---
@@ -24,5 +24,5 @@ The story (title, acceptance checks), the decisions already made, and the repo t
    - entry points (term → file), files to change, dependents to test;
    - the context lines that bind the change (with their page);
    - risks and contracts with other repos;
-   - questions the code could not answer (the lead asks the person; you cannot).
+   - questions the code could not answer (ctx-dev asks the person; you cannot).
 Never read whole context folders. Never guess a term: say it is unclear and list the candidates.

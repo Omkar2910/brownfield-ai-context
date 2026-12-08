@@ -9,7 +9,7 @@
 - Open `.ai-kit/workflow.json` and set the team's choices (or leave `ask` and the agent asks each time).
 
 ## Use
-In VS Code pick the **ctx-lead** agent in the chat's agent list (in Claude Code: "use the ctx-lead agent"), then:
+In VS Code pick the **ctx-dev** agent in the chat's agent list (in Claude Code: "use the ctx-dev agent"), then:
 
 | Say | What happens |
 | --- | --- |
@@ -30,5 +30,5 @@ review in parallel → finish. You approve the mode, the plan and the branch; yo
 3. Two linked stories with **one-branch** and with **per-story**.
 4. A request in the middle of a story ("also change the export button"): is it sorted as fits / changes the
    plan / other work, and logged?
-5. Your internal security tool: add it to `security.commands` in `workflow.json`, then ask the lead to review.
+5. Your internal security tool: add it to `security.commands` in `workflow.json`, then ask ctx-dev to review.
 6. Chat start time before and after the upgrade (`doctor` shows each hook's time).

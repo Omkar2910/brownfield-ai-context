@@ -35,7 +35,7 @@
  *   post-edit       After the agent edits a file, names any context line anchored to that file.
  *   stop            When the agent tries to finish: if files IT edited this session broke an anchor or touch
  *                   anchored code whose context line it did not revisit, blocks ONCE with the list.
- *   guard           Refuses edits outside context files (used only for the ctx-steward agent).
+ *   guard           Refuses edits outside context files (used only for the ctx-context agent).
  *   Every hook run is logged in <git dir>/ai-kit/hook-log.jsonl (never committed); "doctor" reads it.
  *
  * Options: --repo <dir> (default: git root of the current folder), --format copilot|claude (default: auto).
@@ -75,7 +75,7 @@ const CONTEXT_GLOBS = [
   '.github/instructions/**/*.md', '.claude/rules/**/*.md', 'docs/context/**/*.md',
   'context/**/*.md',
 ];
-// What the ctx-steward agent may edit.
+// What the ctx-context agent may edit.
 const STEWARD_GLOBS = CONTEXT_GLOBS.concat([
   '.github/skills/**', '.claude/skills/**', '.agents/skills/**', '.github/agents/**', '.claude/agents/**',
   'openspec/**', 'CHANGELOG.md', 'docs/context/**',
@@ -929,7 +929,7 @@ function hookGuard(input) {
   const org = bad.filter(isOrgRule);
   const reason = org.length && org.length === bad.length
     ? `organisation rules change in the org context repo, not here; refused: ${org.join(', ')}`
-    : `ctx-steward may only edit context files (not organisation rules); refused: ${bad.join(', ')}`;
+    : `ctx-context may only edit context files (not organisation rules); refused: ${bad.join(', ')}`;
   if (format === 'copilot') emit({ permissionDecision: 'deny', permissionDecisionReason: reason });
   else emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
   return { denied: bad.length };

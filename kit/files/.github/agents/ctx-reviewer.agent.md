@@ -1,5 +1,5 @@
 ---
-name: ctx-pr-reviewer
+name: ctx-reviewer
 description: Fresh-eyes review of a branch or pull request against this repo's own context - rules, the pages for the changed files, names and data checks, a test for each change in behaviour, naming convention and contracts with other repos. Read-only; never approves, merges or posts.
 tools: ['read', 'search', 'execute']
 ---
