@@ -1,10 +1,10 @@
 # ctx kit 3.0 technical design
 
-8 December 2026 · kit 3.0.0-alpha.2 · the drawn versions of the two diagrams are in the shared design doc; the ones below are the same content for GitHub.
+8 December 2026 · kit 3.0.0-alpha.3 · the drawn versions of the two diagrams are in the shared design doc; the ones below are the same content for GitHub.
 
 ## Summary
 
-ctx kit 3.0 turns the kit's story skills into one agent, `ctx-dev`. It takes a story from an Azure DevOps work item to a pull request that is ready to raise. The person answers questions and approves the plan, and never has to remember which skill comes next. This document describes kit 3.0.0-alpha.2 as it is on branch `ctx/3.0-story-agents` of `Omkar2910/brownfield-ai-context`. Every agent, skill and command named here exists in that branch.
+ctx kit 3.0 turns the kit's story skills into one agent, `ctx-dev`. It takes a story from an Azure DevOps work item to a pull request that is ready to raise. The person answers questions and approves the plan, and never has to remember which skill comes next. This document describes kit 3.0.0-alpha.3 as it is on branch `ctx/3.0-story-agents` of `Omkar2910/brownfield-ai-context`. Every agent, skill and command named here exists in that branch.
 
 The kit has three parts that share one store of knowledge:
 
@@ -17,7 +17,7 @@ The kit has three parts that share one store of knowledge:
 **Open, with defaults set:**
 
 - **Run to the end after plan approval**: off by default, opt-in. With it on, `ctx-dev` would build, review and make a local commit without stopping. It would still never push. This is not built yet.
-- **OpenSpec driven by the agent**: today the person types `/opsx-propose` and `/opsx-apply`. The proposed fix is for `ctx-dev` to call the `openspec` CLI itself.
+- **OpenSpec driven by the agent**: built in alpha.3. `ctx-dev` runs OpenSpec itself, so the person types no OpenSpec command.
 - **A builder helper per task**: proposed, to keep a long story's chat small.
 - **One pull request for both branches** (`ctx/pilot-feedback` and `ctx/3.0-story-agents`): waiting on your go-ahead.
 
@@ -223,7 +223,7 @@ Every page carries front matter (`type`, `status: draft` or `reviewed`, `verifie
 
 ## Part 2: Story implementation in depth
 
-`ctx-dev` runs a story end to end. The person answers questions, approves the plan and raises the PR. For light and TDD stories, nothing else is needed from them today. In OpenSpec mode they still type `/opsx-propose` and `/opsx-apply` (a known gap).
+`ctx-dev` runs a story end to end in every mode. The person answers questions, approves the plan and raises the PR, and types no commands. In OpenSpec mode the agent runs OpenSpec itself (see *Running OpenSpec* below).
 
 ```mermaid
 flowchart TB
@@ -234,7 +234,7 @@ flowchart TB
   D --> E[5 Research every repo: ctx-researcher ×N, 4 at once, ≤40 lines each]
   E --> F[6 Plan, then ctx-plan-reviewer in fresh context]
   F --> G[You approve the plan, then the branch]
-  G --> H[7 Build: failing test, code, tests pass<br>OpenSpec: you type /opsx-apply today]
+  G --> H[7 Build: failing test, code, tests pass<br>OpenSpec: ctx-dev runs it itself]
   H --> I[8 ctx-reviewer ∥ ctx-security; fix what you agree]
   I --> J[9 Finish: tests, context check, PR text, up to 3 lessons you approve]
   J --> K[You commit, push and raise the PR]
@@ -248,6 +248,23 @@ The tinted boxes are where the person is needed. Everything else runs without th
 - `ctx-dev` names the skill for each step in a table and is told to "load a skill when its step starts, not before". Both tools match skills by name and description and read the body on demand (Claude Code through its Skill tool, Copilot from `.github/skills/`). So `ctx-story-start` (about 4,200 tokens) is read at step 1, and `ctx-story-finish` only at step 9.
 - Subagents run with only their own agent file and the task `ctx-dev` writes for them. They do not see the chat, and they cannot ask the person: Claude Code removes `AskUserQuestion` from every subagent ([docs](https://code.claude.com/docs/en/sub-agents.md)), and VS Code subagent chats are read-only. So every question is asked by `ctx-dev`, before research (grill) or after it (questions the researchers return).
 
+### Running OpenSpec
+
+In OpenSpec mode `ctx-dev` runs every OpenSpec step itself, following `ctx-story-start/references/openspec.md`. It loads that file only in OpenSpec mode. It uses the first of these that the machine has:
+
+1. **OpenSpec's own skills** (OpenSpec 2.x installs them for every project on the machine): `openspec-propose`, `openspec-apply-change`, `openspec-archive-change`, `openspec-update-change`. Skills can be loaded by the agent, not only typed by a person. The agent passes in the change id, the repo and the story pack, and skips questions the pack's Decisions table already answers.
+2. **OpenSpec 1.x prompt files** in `.github/prompts/` or `.claude/commands/`: read and followed the same way.
+3. **The CLI directly**, checked against OpenSpec 2.3.0:
+
+| Stage | Commands | What the agent does |
+| --- | --- | --- |
+| Propose | `openspec new change <id>`, then repeated `openspec status --change <id> --json` and `openspec instructions <artifact> --change <id> --json` | Writes each artifact that is ready (proposal, then specs and design, then tasks) at the path and to the template the CLI gives, until `isPlanningComplete` is true |
+| Check | `openspec validate <id>` | Fixes every error before the plan review |
+| Apply | `openspec instructions apply --change <id> --json` | Works through the tasks tests first, ticks each `- [x]` in `tasks.md`, and stops when `remaining` is 0 |
+| Archive | `openspec archive <id> -y` | Only after the PR is approved and the person says so, as the last commit of the same PR |
+
+**Limits.** The agent runs every command inside the repo that changes, never the home repo. The person still approves the plan and the archive. If a command or JSON field differs in another OpenSpec version, the agent falls back to OpenSpec's skill or prompt file. If both are missing, it names the one command to run. A cloud agent with no `openspec` CLI installed cannot run step 3.
+
 ### Step by step
 
 | Step | What happens | Skill or agent | Person | Output |
@@ -258,7 +275,7 @@ The tinted boxes are where the person is needed. Everything else runs without th
 | 4 Grill | Checks 7 kinds of gap: words, where, behaviour (errors, empty and large data, existing records), who (roles), data (fields, owner, migration), contracts, done (how it is checked, what is out of scope). Answers from code first ("I took X from `file`"), then asks the rest one at a time: up to 3 at `light`, 7 at `normal`, until nothing important is open at `deep`. | `ctx-grill` | Answers | "Decisions" table, open questions with who should answer, draft term-map rows |
 | 5 Research | One `ctx-researcher` per repo, up to 4 at once: `find`, then graphify or grep, then `pages-for`. Each returns at most 40 lines, which `ctx-dev` merges. | `ctx-researcher` × N | Answers what the researchers could not | Story pack (under about 150 lines in the chat; `context.md` or `docs/stories/<id>/`) |
 | 6 Plan | Light: plan in the chat. TDD: `docs/stories/<id>/plan.md` with each task's test listed first. OpenSpec: one change per repo, same change id, producer before consumer. Then a fresh-context review for TDD and OpenSpec. | `ctx-story-start` 8 to 10, `ctx-plan-reviewer` | **Approves the plan**, then says yes to creating the branch (never pushed) | Plan, review table, branch |
-| 7 Build | Task by task: write the test, see it fail, write the code, run the tests. Services before the screens that call them. | `ctx-dev` (OpenSpec: `/opsx-apply`) | Nothing, unless a request comes up | Code and tests |
+| 7 Build | Task by task: write the test, see it fail, write the code, run the tests. Services before the screens that call them. | `ctx-dev` (OpenSpec: the apply part of `references/openspec.md`) | Nothing, unless a request comes up | Code and tests |
 | 8 Check | Review and security in parallel, each in fresh context. The team's own scanners run from `security.commands`. | `ctx-reviewer`, `ctx-security` | Agrees which findings to fix, and says yes to each scanner fix | Two finding tables |
 | 9 Finish | Tasks, tests per acceptance check, impact, `check --base`, promoting knowledge to pages, PR title and description from `conventions.json`, up to 3 lessons | `ctx-story-finish`, `ctx-learn` | **Approves each lesson**, then commits, pushes and raises the PR | PR text, updated context |
 
@@ -369,7 +386,7 @@ The public kits are general-purpose workflows for one developer and one repo. No
 | --- | --- | --- | --- |
 | [superpowers](https://cdn.jsdelivr.net/gh/obra/superpowers@main/README.md) (obra, MIT) | Skills for a strict flow: brainstorming, worktrees, writing plans as 2 to 5 minute tasks, subagent-driven development with a review after each task, red-green TDD, code review, finishing a branch. It reports agents working "a couple hours at a time" without drifting from the plan. | Questioning before planning (our `ctx-grill`). Tests first, with the test seen failing. Fresh-context review. One entry point that drives the flow. The per-task builder subagent is the proposed next step. | Deleting code written before its test is too strict for brownfield code with no tests. Worktrees are left out because the DX branch convention and Azure DevOps links matter more here. Its plans hold complete code, which our plans leave to the build step. |
 | [ECC](https://github.com/affaan-m/ECC) (everything-claude-code, MIT, v2.2.3) | 72 agents, 328 skills, 99 commands, hook profiles, continuous learning ("instincts"), AgentShield config scan, `/context-budget`, minimal, core and full install profiles | Learning as drafts a person approves (our `learning: propose`, at most 3 per story). The idea of a context budget (our `check` budget and `doctor` hook timings). Install choices (setup questions instead of profiles). | Size: most of it is general advice that adds tokens. Its learning saves patterns automatically, while ours needs a yes for each one. |
-| [OpenSpec](https://ssojet.com/blog/best-spec-driven-development-tools.md) (MIT) | Change-based specs: propose, apply, archive, with `specs/` and `changes/` folders | Used as is, for normal-size stories. Optional since 3.0. | The custom schema was dropped for OpenSpec's defaults. Its slash commands are typed by the person today (a gap). |
+| [OpenSpec](https://ssojet.com/blog/best-spec-driven-development-tools.md) (MIT) | Change-based specs: propose, apply, archive, with `specs/` and `changes/` folders | Used as is, for normal-size stories. Optional since 3.0. | The custom schema was dropped for OpenSpec's defaults. The agent runs it through OpenSpec's own skills or its CLI, so the person never types its commands. |
 | GitHub Spec Kit, Kiro, Tessl ([overview](https://ssojet.com/blog/best-spec-driven-development-tools.md)) | Spec Kit: specify, plan, tasks, implement. Kiro: a paid IDE that requires specs first. Tessl: a spec registry. | Nothing directly. Their phases match our light, TDD and OpenSpec modes. | A second spec format would compete with OpenSpec. Kiro is a separate IDE, not Copilot or Claude Code. |
 | [Evaluating AGENTS.md](https://arxiv.org/html/2602.11988v1) (ICLR 2026) | Study across agents and models | Short always-on context, minimal requirements and tooling, review before trust, no overviews | n/a |
 | [Context-file ablation](https://arxiv.org/pdf/2607.27250) (2026, 3 Python repos) | Context strategy did not change pass rates (Claude Code 53 to 56%). A slow-test warning made one agent about 24% faster. Failures came from implementation skill, not missing facts. | Ask for slow or flaky commands in `ctx-create`. Measure on our own code before claiming gains. | It is a small study (15 to 17 tasks). Our bet is that brownfield enterprise code has more hidden facts than open-source Python. The pilot has to show it. |
@@ -383,7 +400,7 @@ The public kits are general-purpose workflows for one developer and one repo. No
 | # | Decision | Default until you decide | Recommendation |
 | --- | --- | --- | --- |
 | 1 | Run to the end after plan approval (`runToEnd: commit`) | **Off, opt-in** | Build it as an opt-in for the pilot. Keep off as the default until two or three stories show the plan approval catches enough. |
-| 2 | `ctx-dev` drives OpenSpec through its CLI, instead of you typing `/opsx-propose` and `/opsx-apply` | You type them | Yes. It is the only break in the end-to-end flow. |
+| 2 | `ctx-dev` drives OpenSpec itself instead of you typing slash commands | Decided and built (alpha.3) | Done. Tested against OpenSpec 2.3.0. |
 | 3 | A builder subagent per task for long stories | Builds in the main chat | Yes, but only for normal-size stories, as superpowers does. It keeps the main chat small at the cost of one context per task. |
 | 4 | One PR for `ctx/pilot-feedback` (2.9.2) and `ctx/3.0-story-agents` (3.0.0-alpha.2) | Not opened | Open one PR after your own test run |
 | 5 | Grill questions: cut 2.5, add "slow or flaky commands" and "words people use" | As written | Yes, in alpha.3 |

@@ -1,6 +1,6 @@
 ---
 name: ctx-story-start
-description: Start a user story - read the story, question what is vague, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, plan it in the mode the team chooses (light, TDD or OpenSpec), and get a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "plan this story", "do these stories together", "pick up <work item>" or before running /opsx-propose.
+description: Start a user story - read the story, question what is vague, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, plan it in the mode the team chooses (light, TDD or OpenSpec), and get a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "plan this story", "do these stories together", "pick up <work item>" or "plan this with OpenSpec".
 ---
 
 # Story start
@@ -135,15 +135,13 @@ The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too
      "no OpenSpec" because one repo lacks it.
    - Then add one line to the chat per repo: the clickable path of each `context.md` you wrote.
 9. **Hand over, one repo at a time, in the order from step 5.**
-   - With OpenSpec, for each repo: the user runs `/opsx-propose <change-id>` and names the repo
-     ("in report-service"), because in a window with several repos the commands and the terminal
-     otherwise default to the first folder. When propose says the change exists, choose **continue**.
-     Plan the producer first; plan a consumer only after the producer's plan is approved, and point it at
-     the producer's specs (and its `design.md`, if it has one) for the API instead of restating it. Do not
-     write the change documents yourself: OpenSpec's own workflow creates `proposal.md`, the delta specs,
-     `design.md` when the change needs one, and `tasks.md`.
-     **In a product workspace** the OpenSpec commands live in the home repo: run every `openspec`
-     command inside the repo that changes (`cd <repo>` first), never in the home repo.
+   - With OpenSpec, for each repo: **you run the OpenSpec steps yourself**, following
+     `references/openspec.md` (read it only in OpenSpec mode). The person types no command. Plan the
+     producer first; plan a consumer only after the producer's plan is approved, and point it at the
+     producer's specs (and its `design.md`, if it has one) for the API instead of restating it. OpenSpec's
+     own instructions decide the documents: `proposal.md`, the delta specs, `design.md` when the change
+     needs one, and `tasks.md`. Run every `openspec` command inside the repo that changes (`cd <repo>`
+     first), never in the home repo.
    - Without OpenSpec (small or normal story, in that repo): write one document,
      `docs/stories/<story-id>/plan.md`, from `references/plan.template.md`, and wait for approval before
      changing any code.
@@ -189,5 +187,5 @@ first and needs a yes before code. Log every such request in the pack's "Changes
 End your reply with this block, filled in:
 - **What changed:** the change folders and `context.md` files created, as links, per repo.
 - **Checks:** the code map queries run per repo, and anything you could not find.
-- **Next:** the exact next command per repo, in order (for example "in report-service:
-  `/opsx-propose 48213-add-report-export`, choose continue"), then the design review, then `/opsx-apply`.
+- **Next:** what happens next per repo, in order (for example "report-service: I write the OpenSpec change
+  48213-add-report-export, then the plan review, then you approve").

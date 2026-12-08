@@ -9,7 +9,7 @@
 ## Spec
 - OpenSpec change: `openspec/changes/<change-id>/`
 - [ ] The plan (OpenSpec proposal, specs, design if any, tasks; or `plan.md`) was reviewed before implementation, including the fresh-eyes design review
-- [ ] `/opsx-verify` (or a manual scenario walk-through) done
+- [ ] OpenSpec change verified against its scenarios (or a manual walk-through) done
 
 ## AI context (same-PR rule)
 Did this PR change a command, convention, trap, contract or integration?

@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0-alpha.3 (December 2026): the agent runs OpenSpec itself
+
+**Changed**
+- In OpenSpec mode nobody types `/opsx-propose`, `/opsx-apply` or `/opsx-archive` any more. `ctx-dev` (and
+  `ctx-story-start`) run OpenSpec through OpenSpec's own skills when installed (2.x), the 1.x prompt files, or
+  the CLI directly (`openspec new change`, `status --json`, `instructions <artifact> --json`, `validate`,
+  `instructions apply --json`, `archive -y`). New `ctx-story-start/references/openspec.md`, read only in
+  OpenSpec mode. Archiving still waits for the person's word after the PR is approved.
+- `ctx-story-finish` verifies with `openspec validate` plus a scenario walk-through; onboarding, the AGENTS.md
+  template, the story pack and the PR template no longer list commands for the person to type.
+- Checked against OpenSpec 2.3.0.
+
 ## 3.0.0-alpha.2 (December 2026): clearer agent names
 
 **Changed**

@@ -39,11 +39,13 @@ Keep a short to-do list in the chat and tick it as you go. Stop where it says **
 6. **Plan** in the chosen mode, following `ctx-story-start` steps 8 to 10:
    - **light:** the plan in the chat (what changes, the tests, the acceptance checks), no files;
    - **TDD:** `docs/stories/<id>/plan.md` from its template, tests listed first for each task;
-   - **OpenSpec:** one change per repo that changes, with the same change id.
+   - **OpenSpec:** one change per repo that changes, with the same change id. You run OpenSpec yourself
+     (`ctx-story-start` `references/openspec.md`): the person never types an OpenSpec command.
    Then the `ctx-plan-reviewer` agent reviews the plan as a subagent (TDD and OpenSpec). Show its findings.
    **(you approve the plan)**. Then create the branch the way step 2 decided, after asking (never push).
 7. **Build, tests first.** Task by task: write the test, run it and see it fail, write the code, run the
-   tests. Services before the screens that call them. In OpenSpec mode, `/opsx-apply` does this.
+   tests. Services before the screens that call them. In OpenSpec mode, follow the apply part of `references/openspec.md`,
+   ticking each task in `tasks.md`.
 8. **Check in parallel** as subagents: `ctx-reviewer` and `ctx-security` on the branch. Fix what
    they find that the person agrees with; list the rest.
 9. **Finish** with `ctx-story-finish`: tests per acceptance check, context updated, pull request title and

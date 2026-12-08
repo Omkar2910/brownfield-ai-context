@@ -29,8 +29,8 @@ echo "2. All tools, MCP, Graphify"
 mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
 for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-plan-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
-grep -q "/opsx:propose" "$T/b/.claude/skills/ctx-story-start/SKILL.md" && ok "Claude command names" || bad "Claude command names"
-grep -q "/opsx-propose" "$T/b/.github/skills/ctx-story-start/SKILL.md" && ok "Copilot command names" || bad "Copilot command names"
+[ -f "$T/b/.claude/skills/ctx-story-start/references/openspec.md" ] && [ -f "$T/b/.github/skills/ctx-story-start/references/openspec.md" ] && ok "OpenSpec driver installed for each tool" || bad "OpenSpec driver installed for each tool"
+! grep -rq "/opsx" "$T/b/.github/skills/ctx-story-start" "$T/b/.claude/skills/ctx-story-start" && ok "no OpenSpec command left for the person to type" || bad "an OpenSpec command is still left for the person"
 
 echo "3. Upgrade from 1.6.1 and migrate"
 if git -C "$KIT" rev-parse -q --verify d1bfa69 >/dev/null; then

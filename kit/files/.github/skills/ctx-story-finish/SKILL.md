@@ -1,6 +1,6 @@
 ---
 name: ctx-story-finish
-description: Finish a story before opening a pull request - run tests, check every scenario has a test, verify against the OpenSpec change, check and refresh context, save what was learned about the area, and draft the PR description. Use when asked to "finish the story", "wrap up", "prepare the PR" or after /opsx-apply completes.
+description: Finish a story before opening a pull request - run tests, check every scenario has a test, verify against the OpenSpec change, check and refresh context, save what was learned about the area, and draft the PR description. Use when asked to "finish the story", "wrap up", "prepare the PR" or after the build is done.
 ---
 
 # Story finish
@@ -22,10 +22,9 @@ links the other PRs and says which must merge first.
 3. **Impact.** If the code map exists, run `graphify update .` and then `graphify affected "<ClassName>"`
    for each class this change modified. For each dependent, confirm it is covered by a test or not
    affected. Add an "Impact" list to the PR description.
-4. **Verify.** If `/opsx-verify` was already run for this change after the last code edit, use its
-   report. Otherwise, if the command is installed, ask the user to run it now (it checks the code against
-   the requirements, scenarios and `design.md` if there is one). Without it, go through each scenario in the change's
-   delta specs and state where the code and a test cover it.
+4. **Verify.** Run `openspec validate <change-id>` in the repo, then go through each requirement and
+   scenario in the change's delta specs (and `design.md` if there is one) and state where the code and a test
+   cover it. If OpenSpec's verify skill is installed (`openspec-verify-change`), you may follow it instead.
 5. **Context.** Run `node .ai-kit/context-tools.cjs check --base <base>` (in a product workspace, the
    home repo's copy with `--repo <repo>`), where `<base>` is
    the branch this PR targets (run `git branch -r` if unsure; for example `origin/main` or
@@ -68,7 +67,8 @@ links the other PRs and says which must merge first.
    needs this code before it is merged, otherwise from the usual base branch) and its plan. The user decides how to commit,
    push and open the PR. If the user asks you to do it, use the terminal for git and the Azure DevOps
    tool (if connected) for the pull request, and show each command before running it.
-9. **Archive.** With OpenSpec, once reviewers have approved the PR, run `/opsx-archive <change-id>` and
+9. **Archive.** With OpenSpec, once reviewers have approved the PR and the person says so, run
+   `openspec archive <change-id> -y` in that repo (see `ctx-story-start` `references/openspec.md`) and
    push it as the last commit of the same PR, so the specs in `openspec/specs/` change together with the
    code (no second PR to the main branch). If the team prefers archiving after merge, do that instead.
 10. **Learn, with guardrails** (`learning` in `.ai-kit/workflow.json`; `off` skips this). Look back over the
@@ -85,4 +85,4 @@ End your reply with this block, filled in:
 - **Checks:** tests (passed / failed), scenarios without a test, verify result, `context-tools check`
   (errors, warnings), dependents checked.
 - **Next:** the user's own steps: review the diff, commit, push, open the PR with the drafted description;
-  after approval, `/opsx-archive <change-id>` as the last commit. For a multi-repo story, which repo is next.
+  after approval, ask me to archive the OpenSpec change as the last commit. For a multi-repo story, which repo is next.
