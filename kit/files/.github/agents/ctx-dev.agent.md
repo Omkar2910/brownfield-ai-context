@@ -23,7 +23,7 @@ Keep a short to-do list in the chat and tick it as you go. Stop where it says **
    state, linked items. Group linked items. Ask which to do and in what order (follow `ctx-story-start` step 2
    for related stories; never take one the person did not choose). A Bug goes to the bug path (step 3b).
 2. **Delivery choices, once for the set** (skip any `workflow.json` already settles):
-   - several stories: **one branch and pull request per story** (the DX default) or **one branch for the set**;
+   - several stories: **one branch and pull request per story** (the recommended default) or **one branch for the set**;
    - base branch (suggest the repo's default branch);
    - planning mode, after step 3's sizing: **light**, **TDD** or **OpenSpec** (recommendation below).
 3. **Size each story** with `ctx-story-start` steps 3 and 5 (search, then tiny, small or normal), and

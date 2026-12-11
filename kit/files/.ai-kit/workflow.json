@@ -5,7 +5,7 @@
   "planning": "ask",
   "_planning": "ask: the agent sizes each story and recommends one | light: a short plan in the chat, then code | tdd: plan.md with the tests listed first, no OpenSpec | openspec: an OpenSpec change per repo",
   "branching": "ask",
-  "_branching": "for several linked stories: ask | per-story (one branch and pull request each, the DX default) | one-branch (one branch and pull request for the set). Names always come from .ai-kit/conventions.json",
+  "_branching": "for several linked stories: ask | per-story (one branch and pull request each, the recommended default) | one-branch (one branch and pull request for the set). Names always come from .ai-kit/conventions.json",
   "baseBranch": "",
   "_baseBranch": "the branch work starts from, for example develop. Empty: the agent asks once and suggests the repo's default branch",
   "grill": "normal",
