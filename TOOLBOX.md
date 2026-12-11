@@ -23,7 +23,7 @@ just less well.
 | 5. Read the story | Work item text and acceptance criteria | Azure DevOps MCP server *(optional)*, or paste it | Optional |
 | 6. Gather task context | Relevant files, dependents, rules, traps — nothing else | `/ctx-story-start` + Graphify `query_graph` / `affected` | Core (+ Graphify) |
 | 7. Explore risky parts | Understand the area before planning | `/opsx-explore` + Graphify `shortest_path` | Recommended |
-| 8. Agree the plan | Proposal, spec scenarios, design (if needed), test-first tasks, fresh-eyes review — **approved by a person** | `/opsx-propose`, then the `ctx-design-reviewer` agent (or `plan.md` from `/ctx-story-start`) | Core |
+| 8. Agree the plan | Proposal, spec scenarios, design (if needed), test-first tasks, fresh-eyes review — **approved by a person** | `/opsx-propose`, then the `ctx-plan-reviewer` agent (or `plan.md` from `/ctx-story-start`) | Core |
 | 9. Build | Code in slices, tests first; hooks flag context lines that may now be wrong | `/opsx-apply` + agent hooks | Core |
 | 10. Test the UI | Click through the Angular screen the story changed | VS Code browser tools or Playwright MCP *(optional)* | Optional |
 | 11. Check | Tests for every scenario passing, impact of changes, spec and design coverage, context freshness | `/ctx-story-finish` + `/opsx-verify` + Graphify `affected` + `context-tools check` | Core |
@@ -33,7 +33,7 @@ just less well.
 | 14b. Keep what the story taught | Area page in `docs/context/` when understanding the area took a lot of tracing | `/ctx-story-finish` step 6 | When it applies |
 | 15. Learn | Agent mistakes and repeated review comments become rules | `/ctx-learn` | Core |
 | **Every sprint / quarter** | | | |
-| 16. Upkeep | Digest, prune, review against the code map | `ctx-steward` agent | Core |
+| 16. Upkeep | Digest, prune, review against the code map | `ctx-context` agent | Core |
 
 ---
 
@@ -46,8 +46,8 @@ just less well.
 | **An agent: GitHub Copilot, Claude Code or OpenAI Codex** | The agent | Your editor or terminal | Any model; use your strongest for planning (step 8). `--tool` picks the folders each one reads |
 | **AGENTS.md + scoped instructions + docs/context** | Lasting context | Repo | Created by `/ctx-create` |
 | **Kit skills** | `ctx-create` (quick and deep), `ctx-assess`, `ctx-story-start`, `ctx-story-finish`, `ctx-update`, `ctx-learn`, `ctx-onboard`; each ends with What changed · Checks · Next | `.github/skills/` (Claude Code `.claude/skills/`, Codex `.agents/skills/`) | Call by name; agents often skip skills they are not told to use |
-| **ctx-steward agent** | Maintains context files only | `.github/agents/` | Sprint and quarter upkeep |
-| **ctx-design-reviewer agent** | Fresh-eyes, read-only review of the plan before code | `.github/agents/` | Starts with no memory of the chat that wrote the plan |
+| **ctx-context agent** | Maintains context files only | `.github/agents/` | Sprint and quarter upkeep |
+| **ctx-plan-reviewer agent** | Fresh-eyes, read-only review of the plan before code | `.github/agents/` | Starts with no memory of the chat that wrote the plan |
 | **Agent hooks** | Session-start note, post-edit reminders, one check before finishing | `.github/hooks/`, `.claude/settings.json` | Preview in VS Code; `doctor` shows whether they run; git hook and PR check cover the gap |
 | **Git hooks** | Block commits with broken context; refresh the code map | `.githooks/` | Work for every developer, with or without an agent |
 | **context-tools.cjs** | `check`, `status`, `doctor`, `readiness`, `pages-for`, `migrate`, `schema-import`, `review`, `ci`, `mcp` | `.ai-kit/` | Node, no dependencies |

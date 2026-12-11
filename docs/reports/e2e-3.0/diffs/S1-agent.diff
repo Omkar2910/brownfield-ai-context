@@ -1,0 +1,227 @@
+diff --git a/docs/context/known-traps.md b/docs/context/known-traps.md
+index a07fcb999..5e4348edf 100644
+--- a/docs/context/known-traps.md
++++ b/docs/context/known-traps.md
+@@ -35,3 +35,7 @@ Code that looks wrong but is deliberate, and mistakes reviewers keep correcting.
+    with `ApiGlobalErrorResponse.loanIsLocked` (`error.msg.loan.locked`); before that, the write runs an inline
+    COB first. A lock with an error stays on purpose until the loan is fixed (`LoanAccountLock`,
+    `m_loan_account_locks`). Source: `fineract-doc/src/docs/en/chapters/architecture/loan-locking.adoc`.
++9. **A delinquency range with no maximum age is open-ended.** `DelinquencyRange.maximumAgeDays` null means
++   "minimum age and more"; a bucket may hold at most one, and it must sort last by `minimumAgeDays`, because
++   `DelinquencyWritePlatformServiceImpl.isOverlapped` compares sorted neighbours only. Ages are inclusive at both
++   ends (`1-30` and `30+` overlap). Unboxing a null maximum caused FINERACT-3404's NPE.
+diff --git a/fineract-loan/src/main/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImpl.java b/fineract-loan/src/main/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImpl.java
+index 312590050..2463b56d9 100644
+--- a/fineract-loan/src/main/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImpl.java
++++ b/fineract-loan/src/main/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImpl.java
+@@ -506,9 +506,13 @@ public class DelinquencyWritePlatformServiceImpl implements DelinquencyWritePlat
+     }
+ 
+     private boolean isOverlapped(DelinquencyRange o1, DelinquencyRange o2) {
+-        if (o2.getMaximumAgeDays() != null) { // Max Age undefined - Last one
++        // ranges are sorted by minimum age (o1.min <= o2.min): an open-ended o1 has no upper limit, so it covers o2
++        if (o1.getMaximumAgeDays() == null) {
++            return true;
++        }
++        if (o2.getMaximumAgeDays() != null) {
+             return Math.max(o1.getMinimumAgeDays(), o2.getMinimumAgeDays()) <= Math.min(o1.getMaximumAgeDays(), o2.getMaximumAgeDays());
+-        } else {
++        } else { // Max Age undefined - Last one
+             return Math.max(o1.getMinimumAgeDays(), o2.getMinimumAgeDays()) <= Math.min(o1.getMaximumAgeDays(), o2.getMinimumAgeDays());
+         }
+     }
+diff --git a/fineract-loan/src/test/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImplRangeOverlapTest.java b/fineract-loan/src/test/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImplRangeOverlapTest.java
+new file mode 100644
+index 000000000..29ff30d7e
+--- /dev/null
++++ b/fineract-loan/src/test/java/org/apache/fineract/portfolio/delinquency/service/DelinquencyWritePlatformServiceImplRangeOverlapTest.java
+@@ -0,0 +1,189 @@
++/**
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++package org.apache.fineract.portfolio.delinquency.service;
++
++import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.ArgumentMatchers.anyIterable;
++import static org.mockito.Mockito.when;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.stream.Stream;
++import org.apache.fineract.infrastructure.core.api.JsonCommand;
++import org.apache.fineract.infrastructure.event.business.service.BusinessEventNotifierService;
++import org.apache.fineract.portfolio.delinquency.data.DelinquencyBucketData;
++import org.apache.fineract.portfolio.delinquency.data.DelinquencyRangeData;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyBucket;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyBucketMappingsRepository;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyBucketRepository;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyBucketType;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyMinimumPaymentPeriodAndRuleRepository;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyRange;
++import org.apache.fineract.portfolio.delinquency.domain.DelinquencyRangeRepository;
++import org.apache.fineract.portfolio.delinquency.domain.LoanDelinquencyActionRepository;
++import org.apache.fineract.portfolio.delinquency.domain.LoanDelinquencyTagHistoryRepository;
++import org.apache.fineract.portfolio.delinquency.domain.LoanInstallmentDelinquencyTagRepository;
++import org.apache.fineract.portfolio.delinquency.exception.DelinquencyBucketAgesOverlapedException;
++import org.apache.fineract.portfolio.delinquency.helper.DelinquencyEffectivePauseHelper;
++import org.apache.fineract.portfolio.delinquency.validator.DelinquencyActionParseAndValidator;
++import org.apache.fineract.portfolio.delinquency.validator.DelinquencyBucketParseAndValidator;
++import org.apache.fineract.portfolio.delinquency.validator.DelinquencyRangeParseAndValidator;
++import org.apache.fineract.portfolio.loanaccount.domain.LoanRepositoryWrapper;
++import org.apache.fineract.portfolio.loanproduct.domain.LoanProductRepository;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.extension.ExtendWith;
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.Arguments;
++import org.junit.jupiter.params.provider.MethodSource;
++import org.mockito.Mock;
++import org.mockito.junit.jupiter.MockitoExtension;
++
++/**
++ * FINERACT-3404: the overlap check of a delinquency bucket's ranges must handle open-ended ranges (no maximum age).
++ */
++@ExtendWith(MockitoExtension.class)
++class DelinquencyWritePlatformServiceImplRangeOverlapTest {
++
++    @Mock
++    private DelinquencyBucketParseAndValidator dataValidatorBucket;
++    @Mock
++    private DelinquencyRangeParseAndValidator dataValidatorRange;
++    @Mock
++    private DelinquencyRangeRepository repositoryRange;
++    @Mock
++    private DelinquencyBucketRepository repositoryBucket;
++    @Mock
++    private DelinquencyBucketMappingsRepository repositoryBucketMappings;
++    @Mock
++    private LoanDelinquencyTagHistoryRepository loanDelinquencyTagRepository;
++    @Mock
++    private LoanRepositoryWrapper loanRepository;
++    @Mock
++    private LoanProductRepository loanProductRepository;
++    @Mock
++    private LoanDelinquencyDomainService loanDelinquencyDomainService;
++    @Mock
++    private LoanInstallmentDelinquencyTagRepository loanInstallmentDelinquencyTagRepository;
++    @Mock
++    private DelinquencyReadPlatformService delinquencyReadPlatformService;
++    @Mock
++    private LoanDelinquencyActionRepository loanDelinquencyActionRepository;
++    @Mock
++    private DelinquencyActionParseAndValidator delinquencyActionParseAndValidator;
++    @Mock
++    private DelinquencyEffectivePauseHelper delinquencyEffectivePauseHelper;
++    @Mock
++    private BusinessEventNotifierService businessEventNotifierService;
++    @Mock
++    private DelinquencyMinimumPaymentPeriodAndRuleRepository delinquencyMinimumPaymentPeriodAndRuleRepository;
++    @Mock
++    private JsonCommand command;
++
++    private DelinquencyWritePlatformServiceImpl underTest;
++
++    @BeforeEach
++    void setUp() {
++        DelinquencyWritePlatformServiceHelper helper = new DelinquencyWritePlatformServiceHelper(businessEventNotifierService,
++                loanDelinquencyTagRepository, repositoryRange, loanInstallmentDelinquencyTagRepository);
++        underTest = new DelinquencyWritePlatformServiceImpl(dataValidatorBucket, dataValidatorRange, repositoryRange, repositoryBucket,
++                repositoryBucketMappings, loanDelinquencyTagRepository, loanRepository, loanProductRepository, loanDelinquencyDomainService,
++                loanInstallmentDelinquencyTagRepository, delinquencyReadPlatformService, loanDelinquencyActionRepository,
++                delinquencyActionParseAndValidator, delinquencyEffectivePauseHelper, businessEventNotifierService, helper,
++                delinquencyMinimumPaymentPeriodAndRuleRepository, List.of());
++    }
++
++    @Test
++    void createBucketWithTwoOpenEndedRangesIsRejectedAsOverlap() {
++        givenBucketWithRanges(range(1L, "90+", 90, null), range(2L, "120+", 120, null));
++
++        DelinquencyBucketAgesOverlapedException exception = assertThrows(DelinquencyBucketAgesOverlapedException.class,
++                () -> underTest.createDelinquencyBucket(command));
++        assertEquals("error.msg.loan.delinquency.bucket.ages.overlaped", exception.getGlobalisationMessageCode());
++    }
++
++    @Test
++    void createBucketWithOpenEndedRangeBelowAClosedRangeIsRejectedAsOverlap() {
++        givenBucketWithRanges(range(1L, "90+", 90, null), range(2L, "100-120", 100, 120));
++
++        DelinquencyBucketAgesOverlapedException exception = assertThrows(DelinquencyBucketAgesOverlapedException.class,
++                () -> underTest.createDelinquencyBucket(command));
++        assertEquals("error.msg.loan.delinquency.bucket.ages.overlaped", exception.getGlobalisationMessageCode());
++    }
++
++    @Test
++    void createBucketWithOpenEndedRangeLastIsAccepted() {
++        givenBucketWithRanges(range(1L, "1-30", 1, 30), range(2L, "31-60", 31, 60), range(3L, "61+", 61, null));
++
++        assertDoesNotThrow(() -> underTest.createDelinquencyBucket(command));
++    }
++
++    @Test
++    void updateBucketWithOpenEndedRangeBelowAClosedRangeIsRejectedAsOverlap() {
++        DelinquencyBucket existingBucket = new DelinquencyBucket();
++        existingBucket.setId(10L);
++        existingBucket.setName("FINERACT-3404 bucket");
++        existingBucket.setBucketType(DelinquencyBucketType.REGULAR);
++        when(repositoryBucket.getReferenceById(10L)).thenReturn(existingBucket);
++        givenBucketWithRanges(range(1L, "90+", 90, null), range(2L, "100-120", 100, 120));
++
++        DelinquencyBucketAgesOverlapedException exception = assertThrows(DelinquencyBucketAgesOverlapedException.class,
++                () -> underTest.updateDelinquencyBucket(10L, command));
++        assertEquals("error.msg.loan.delinquency.bucket.ages.overlaped", exception.getGlobalisationMessageCode());
++    }
++
++    static Stream<Arguments> rangeOrderings() {
++        return Stream.of(Arguments.of("tie on minimum, closed first", List.of(range(1L, "1-30", 1, 30), range(2L, "1+", 1, null)), true),
++                Arguments.of("tie on minimum, open-ended first", List.of(range(1L, "1+", 1, null), range(2L, "1-30", 1, 30)), true),
++                Arguments.of("adjacent closed and open-ended", List.of(range(1L, "1-30", 1, 30), range(2L, "31+", 31, null)), false));
++    }
++
++    @ParameterizedTest(name = "{0}")
++    @MethodSource("rangeOrderings")
++    void createBucketChecksOverlapForEveryOrdering(String description, List<DelinquencyRange> ranges, boolean expectOverlap) {
++        givenBucketWithRanges(ranges.toArray(new DelinquencyRange[0]));
++
++        if (expectOverlap) {
++            assertThrows(DelinquencyBucketAgesOverlapedException.class, () -> underTest.createDelinquencyBucket(command));
++        } else {
++            assertDoesNotThrow(() -> underTest.createDelinquencyBucket(command));
++        }
++    }
++
++    private void givenBucketWithRanges(DelinquencyRange... ranges) {
++        List<DelinquencyRangeData> rangeData = new ArrayList<>();
++        List<DelinquencyRange> rangeEntities = new ArrayList<>();
++        for (DelinquencyRange range : ranges) {
++            rangeData.add(DelinquencyRangeData.reference(range.getId()));
++            rangeEntities.add(range);
++        }
++        DelinquencyBucketData data = new DelinquencyBucketData(null, "FINERACT-3404 bucket", rangeData, DelinquencyBucketType.REGULAR,
++                null);
++        when(dataValidatorBucket.validateAndParseUpdate(command)).thenReturn(data);
++        when(repositoryRange.findAllById(anyIterable())).thenReturn(rangeEntities);
++    }
++
++    private static DelinquencyRange range(Long id, String classification, Integer minimumAgeDays, Integer maximumAgeDays) {
++        DelinquencyRange range = DelinquencyRange.instance(classification, minimumAgeDays, maximumAgeDays);
++        range.setId(id);
++        return range;
++    }
++}

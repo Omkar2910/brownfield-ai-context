@@ -49,7 +49,7 @@ them and tells you what to merge by hand. `--upgrade` also replaces the files th
 optional: run `openspec init` first so the installer can add the story workflow.
 
 ## Naming: the `ctx-` prefix
-Every skill and agent the kit installs is named `ctx-…` (`/ctx-story-start`, `/ctx-deep`, `ctx-steward`). Type
+Every skill and agent the kit installs is named `ctx-…` (`/ctx-story-start`, `/ctx-deep`, `ctx-context`). Type
 `/ctx` in the chat to see them all. The prefix keeps them apart from the agents' own built-in commands (Claude
 Code, for example, has its own `code-review`) and from your team's skills.
 
@@ -64,8 +64,8 @@ team's own skill or agent names with `ctx-`; anything else is left alone.
 | `files/.ai-kit/ci/` | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | (generated) | `.ai-kit/kit.json` | Kit version, tools, org rules carried (with their fingerprints). No address unless you pass `--source <url>` (for example your internal copy of the kit) |
 | `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
-| `files/.github/agents/ctx-steward.agent.md` | `.github/agents/`, `.claude/agents/ctx-steward.md` | Agent that edits context files only (a guard hook enforces it) |
-| `files/.github/agents/ctx-design-reviewer.agent.md` | `.github/agents/`, `.claude/agents/ctx-design-reviewer.md`, Codex: `.agents/skills/ctx-design-review/` | Fresh-eyes, read-only review of a story's plan before code |
+| `files/.github/agents/ctx-context.agent.md` | `.github/agents/`, `.claude/agents/ctx-context.md` | Agent that edits context files only (a guard hook enforces it) |
+| `files/.github/agents/ctx-plan-reviewer.agent.md` | `.github/agents/`, `.claude/agents/ctx-plan-reviewer.md`, Codex: `.agents/skills/ctx-design-review/` | Fresh-eyes, read-only review of a story's plan before code |
 | `files/.github/hooks/ai-context.json` | `.github/hooks/` (Copilot) | Copilot hooks: session start, after edit, before finishing |
 | `optional/claude-code-settings.json` | merged into `.claude/settings.json` (Claude Code) | The same hooks in Claude Code's format |
 | `files/.githooks/pre-commit` | `.githooks/` + `git config core.hooksPath .githooks` | Refuses commits with broken anchors (every tool) |
@@ -126,7 +126,7 @@ The kit uses OpenSpec's **default** documents (proposal, specs, a design when ne
 a short block to `openspec/config.yaml`: read `AGENTS.md` first, write each test before its code, update
 context lines before archiving. Kit 2.0 used a custom "story-tdd" schema; `--upgrade` switches a repo back
 to `schema: spec-driven` and leaves `openspec/schemas/story-tdd/` for changes already started with it.
-After the change's documents exist, `/ctx-story-start` asks the `ctx-design-reviewer` agent for a fresh-eyes review.
+After the change's documents exist, `/ctx-story-start` asks the `ctx-plan-reviewer` agent for a fresh-eyes review.
 
 ## The context tool
 

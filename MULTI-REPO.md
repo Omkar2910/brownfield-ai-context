@@ -259,7 +259,7 @@ dependency is added to the catalog in the same PR that introduces it.
 | Monthly (5 min) | `context-tools usage`: pages agents never opened; merge, shorten or delete them | Product tech lead |
 | A story changes a cross-repo flow or contract | `pages-for` names the product page; a linked PR in the home repo updates it | Story author |
 | Each kit release | One upgrade in the home repo | Product tech lead |
-| Quarterly | `ctx-steward quarterly-review` in each repo; review the catalog for drift | Tech leads |
+| Quarterly | `ctx-context quarterly-review` in each repo; review the catalog for drift | Tech leads |
 
 Ownership: put the home repo under CODEOWNERS (or branch policies in Azure Repos): platform rules → platform
 team; catalog and initiatives → product tech leads; `contracts/` → updated only by the sync, never by hand.

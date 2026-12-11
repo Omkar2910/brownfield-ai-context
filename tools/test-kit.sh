@@ -27,10 +27,10 @@ out=$(cd "$T/a" && node $CT doctor); has "$out" "session-start: last run" "docto
 
 echo "2. All tools, MCP, Graphify"
 mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
-for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-design-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
+for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-plan-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
-grep -q "/opsx:propose" "$T/b/.claude/skills/ctx-story-start/SKILL.md" && ok "Claude command names" || bad "Claude command names"
-grep -q "/opsx-propose" "$T/b/.github/skills/ctx-story-start/SKILL.md" && ok "Copilot command names" || bad "Copilot command names"
+[ -f "$T/b/.claude/skills/ctx-story-start/references/openspec.md" ] && [ -f "$T/b/.github/skills/ctx-story-start/references/openspec.md" ] && ok "OpenSpec driver installed for each tool" || bad "OpenSpec driver installed for each tool"
+! grep -rq "/opsx" "$T/b/.github/skills/ctx-story-start" "$T/b/.claude/skills/ctx-story-start" && ok "no OpenSpec command left for the person to type" || bad "an OpenSpec command is still left for the person"
 
 echo "3. Upgrade from 1.6.1 and migrate"
 if git -C "$KIT" rev-parse -q --verify d1bfa69 >/dev/null; then
@@ -230,7 +230,7 @@ echo "15. Product pages in stories, page reads, branch and PR convention"
 P="$T/prod"; mkdir -p "$P"; mkrepo "$P/orders"; mkdir -p "$P/orders/src"; echo x > "$P/orders/src/Svc.java"; git -C "$P/orders" add -A; git -C "$P/orders" commit -qm code --no-verify
 node "$KIT/kit/setup.mjs" apply --root "$P" --setup workspace --tools claude,copilot --product-context yes --yes >/dev/null 2>&1
 [ "$(cat "$P/product-context/CLAUDE.md" 2>/dev/null)" = "@AGENTS.md" ] && ok "home repo gets CLAUDE.md for Claude Code" || bad "home repo gets CLAUDE.md for Claude Code"
-grep -q '"matcher": "Edit|Write|MultiEdit|NotebookEdit|Read|Bash"' "$P/product-context/.claude/settings.json" && ok "Claude Code hook also sees reads and shell commands" || bad "Claude Code hook also sees reads and shell commands"
+grep -q '"matcher": "Edit|Write|MultiEdit|NotebookEdit"' "$P/product-context/.claude/settings.json" && ok "Claude Code after-edit hook runs on edits only (fast)" || bad "Claude Code after-edit hook runs on edits only (fast)"
 mkdir -p "$P/product-context/context/flows"; printf '# Flow\n1. orders publishes OrderVoided [anchor: orders:src/Svc.java]\n' > "$P/product-context/context/flows/cancel.md"
 HT="$P/product-context/.ai-kit/context-tools.cjs"
 out=$(node "$HT" pages-for src/Svc.java --repo "$P/orders"); has "$out" "../product-context/context/flows/cancel.md" "pages-for lists the product flow page"
@@ -262,12 +262,12 @@ grep -q '"check": "block"' "$S2/.ai-kit/conventions.json" && grep -q '"_source"'
 U="$T/upg"; mkrepo "$U"; node "$KIT/kit/install.mjs" "$U" --tool claude >/dev/null 2>&1
 python3 - "$U/.claude/settings.json" <<'PY'
 import json,sys; p=sys.argv[1]; j=json.load(open(p))
-for e in j['hooks']['PostToolUse']: e['matcher']='Edit|Write|MultiEdit|NotebookEdit'
+for e in j['hooks']['PostToolUse']: e['matcher']='Edit|Write|MultiEdit|NotebookEdit|Read|Bash'
 j['hooks']['PostToolUse'].append({'matcher':'Bash','hooks':[{'type':'command','command':'echo team-hook'}]})
 json.dump(j,open(p,'w'),indent=2)
 PY
 git -C "$U" add -A; git -C "$U" commit -qm kit --no-verify; node "$KIT/kit/install.mjs" "$U" --upgrade >/dev/null 2>&1
-grep -q 'NotebookEdit|Read' "$U/.claude/settings.json" && grep -q 'team-hook' "$U/.claude/settings.json" && ok "upgrade refreshes kit hooks, keeps the team's own" || bad "upgrade refreshes kit hooks, keeps the team's own"
+grep -q '"Edit|Write|MultiEdit|NotebookEdit"' "$U/.claude/settings.json" && ! grep -q 'NotebookEdit|Read' "$U/.claude/settings.json" && grep -q 'team-hook' "$U/.claude/settings.json" && ok "upgrade refreshes kit hooks, keeps the team's own" || bad "upgrade refreshes kit hooks, keeps the team's own"
 
 echo "16. Names check, product pages from services, schema ownership, data across services"
 N="$T/names"; mkdir -p "$N"
@@ -461,5 +461,28 @@ grep -q "it is not the workspace" "$W/AGENTS.md" 2>/dev/null && grep -q "@AGENTS
 grep -q "hub.mjs claude" "$W/svc-a/CLAUDE.md" && ok "each repo's CLAUDE.md points to the home repo" || bad "member CLAUDE.md"
 mkdir -p "$W/unrelated"; echo keep > "$W/AGENTS.md.bak"; rm "$W/AGENTS.md" "$W/CLAUDE.md"
 (cd "$W" && node "$KIT/kit/install.mjs" svc-a --workspace pc >/dev/null); [ ! -f "$W/AGENTS.md" ] && ok "no note when the folder holds other things" || bad "note written next to unrelated folders"
+
+echo "24. Story agents (3.0)"
+S="$T/agents3"; mkrepo "$S"; $I "$S" --tool all >/dev/null
+for p in .github/agents/ctx-dev.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-dev.md .claude/agents/ctx-security.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-design-review/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
+  [ -e "$S/$p" ] && ok "$p" || bad "$p"; done
+grep -q '^tools: Read, Grep, Glob, Bash$' "$S/.claude/agents/ctx-researcher.md" && ok "Claude tool names for subagents" || bad "Claude tool names for subagents"
+! grep -q 'user-invocable' "$S/.claude/agents/ctx-researcher.md" && ok "VS Code-only fields dropped for Claude" || bad "VS Code-only fields dropped for Claude"
+echo '{"planning":"tdd","team":"kept"}' > "$S/.ai-kit/workflow.json"; git -C "$S" add -A; git -C "$S" commit -qm kit --no-verify
+mkdir -p "$S/.agents/skills/ctx-lead"; echo old > "$S/.github/agents/ctx-steward.agent.md"; echo old > "$S/.claude/agents/ctx-lead.md"; echo old > "$S/.agents/skills/ctx-lead/SKILL.md"; git -C "$S" add -A; git -C "$S" commit -qm old --no-verify
+$I "$S" --upgrade >/dev/null 2>&1; grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "upgrade keeps the team's workflow.json" || bad "upgrade keeps the team's workflow.json"
+[ ! -e "$S/.github/agents/ctx-steward.agent.md" ] && [ ! -e "$S/.claude/agents/ctx-lead.md" ] && [ ! -e "$S/.agents/skills/ctx-lead" ] && [ -f "$S/.github/agents/ctx-context.agent.md" ] && ok "upgrade swaps the old agent names for the new" || bad "upgrade swaps the old agent names"
+out=$(cd "$S" && node $CT doctor); has "$out" "session-start hook runs in" "doctor times each hook"
+echo '{"t":"2026-12-08T00:00:00Z","event":"post-edit","harness":"copilot","error":"boom"}' >> "$S/.git/ai-kit/hook-log.jsonl"
+out=$(cd "$S" && node $CT doctor); has "$out" "hook error.*boom" "doctor shows hook errors from real chats"
+mkdir -p "$S/src/assets/i18n" "$S/docs/context"; echo '{"REPORT.SUMMARY.TITLE":"Rating summary"}' > "$S/src/assets/i18n/en.json"
+printf '| Words people use | Screen |\n| --- | --- |\n| RS screen, rating summary | /reports/:id/summary |\n' > "$S/docs/context/glossary.md"; git -C "$S" add -A; git -C "$S" commit -qm terms --no-verify
+out=$(cd "$S" && node $CT find "fix the rating thing on the summary page"); has "$out" "term map.*glossary.md" "find: vague words reach the term map"
+has "$out" "screen text.*en.json" "find: vague words reach the screen text"
+for p in .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-ui-mapper.md .agents/skills/ctx-ui-mapper/SKILL.md .github/skills/ctx-story-start/references/ui.md .claude/skills/ctx-create/references/pages/design-system.md; do
+  [ -e "$S/$p" ] && ok "UI: $p" || bad "UI: $p"; done
+grep -q '"visualCheck"' "$S/.ai-kit/workflow.json" || grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "workflow.json has UI choices (or the team's own is kept)" || bad "workflow.json UI choices"
+echo '{"name":"ui","dependencies":{"@angular/core":"17"}}' > "$S/package.json"; touch "$S/angular.json"; git -C "$S" add -A; git -C "$S" commit -qm ui --no-verify
+out=$(cd "$S" && node $CT pages); has "$out" "design-system" "pages: a UI repo offers the design-system page"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

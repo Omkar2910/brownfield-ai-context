@@ -11,6 +11,8 @@
  *   doctor                         Is the kit wired up? Hook files, git hook, harness settings, last hook runs.
  *   readiness [--json]             Context readiness score (0-100) over 12 dimensions.
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
+ *   find <words...> [--json]       Where a story's words appear: term map, screen text, routes, endpoints, templates,
+ *                                  context pages and file names, ranked. The start for a vaguely worded story.
  *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
  *                                  missing, draft or reviewed. The menu of /ctx-deep.
  *   next [--json]                  Where the setup stands and the one thing to do next (what to say to the agent).
@@ -33,7 +35,7 @@
  *   post-edit       After the agent edits a file, names any context line anchored to that file.
  *   stop            When the agent tries to finish: if files IT edited this session broke an anchor or touch
  *                   anchored code whose context line it did not revisit, blocks ONCE with the list.
- *   guard           Refuses edits outside context files (used only for the ctx-steward agent).
+ *   guard           Refuses edits outside context files (used only for the ctx-context agent).
  *   Every hook run is logged in <git dir>/ai-kit/hook-log.jsonl (never committed); "doctor" reads it.
  *
  * Options: --repo <dir> (default: git root of the current folder), --format copilot|claude (default: auto).
@@ -73,7 +75,7 @@ const CONTEXT_GLOBS = [
   '.github/instructions/**/*.md', '.claude/rules/**/*.md', 'docs/context/**/*.md',
   'context/**/*.md',
 ];
-// What the ctx-steward agent may edit.
+// What the ctx-context agent may edit.
 const STEWARD_GLOBS = CONTEXT_GLOBS.concat([
   '.github/skills/**', '.claude/skills/**', '.agents/skills/**', '.github/agents/**', '.claude/agents/**',
   'openspec/**', 'CHANGELOG.md', 'docs/context/**',
@@ -751,11 +753,13 @@ function hookSessionStart(input) {
   if (workspaceHome(repo) === repo) {
     const ms = members(repo).filter(m => exists(path.join(m.dir, '.git')));
     const noContext = [];
+    // Cheap per repo (no file listing or anchor check): chat start must stay fast in a product with many repos.
+    // `check` and `doctor` do the full work.
     const parts = ms.map(m => {
-      const ma = analyse(m.dir);
-      if (!ma.agentsMd) noContext.push(m.name);
+      const has = exists(path.join(m.dir, 'AGENTS.md'));
+      if (!has) noContext.push(m.name);
       const act = activeChanges(m.dir);
-      return `${m.name}: ${ma.agentsMd ? `${ma.ctx.contextFiles.length} context files, ${ma.broken.length} broken` : 'no context yet'}${act.length ? `, changes: ${act.join(', ')}` : ''}`;
+      return `${m.name}: ${has ? 'context present' : 'no context yet'}${act.length ? `, changes: ${act.join(', ')}` : ''}`;
     });
     lines.splice(1, 0, `Product workspace (this is the home repo: kit tools and product context). Repos: ${parts.join('; ') || 'none registered'}.`,
       'Each repo keeps its own AGENTS.md, rule files and docs/context; read a repo\'s AGENTS.md before working in it. Run OpenSpec commands inside the repo that changes, never in the home repo.');
@@ -925,7 +929,7 @@ function hookGuard(input) {
   const org = bad.filter(isOrgRule);
   const reason = org.length && org.length === bad.length
     ? `organisation rules change in the org context repo, not here; refused: ${org.join(', ')}`
-    : `ctx-steward may only edit context files (not organisation rules); refused: ${bad.join(', ')}`;
+    : `ctx-context may only edit context files (not organisation rules); refused: ${bad.join(', ')}`;
   if (format === 'copilot') emit({ permissionDecision: 'deny', permissionDecisionReason: reason });
   else emit({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
   return { denied: bad.length };
@@ -1612,12 +1616,13 @@ function cmdPack() {
 // reviewed. /ctx-deep shows this as its menu; next recommends from it.
 const DEEP_PAGES = {
   service: ['architecture', 'domain', 'data', 'api', 'dependencies', 'security', 'testing', 'operations'],
-  ui: ['architecture', 'domain', 'screens', 'api', 'dependencies', 'security', 'testing', 'operations'],
+  ui: ['architecture', 'domain', 'screens', 'design-system', 'api', 'dependencies', 'security', 'testing', 'operations'],
   library: ['architecture', 'domain', 'dependencies', 'testing'],
 };
 const DEEP_WHAT = { architecture: 'modules, entry points, request flow', domain: 'business rules and status lifecycles', data: 'tables: one export per schema, a page per table',
   api: 'endpoints it serves and calls, errors', dependencies: 'services, queues, libraries it relies on', security: 'authentication, permissions, secrets',
-  testing: 'test layers, data, how to run them', operations: 'config, environments, logs, pipelines', screens: 'screens, routes, states' };
+  testing: 'test layers, data, how to run them', operations: 'config, environments, logs, pipelines', screens: 'screens, routes, states',
+  'design-system': 'components, tokens, Figma-to-code map' };
 function repoKind(repo, files) {
   const home = workspaceHome(repo), cat = home && readJson(path.join(home, 'catalog.json'));
   const entry = cat && (cat.repos || []).find(r => path.resolve(home, '..', r.name) === path.resolve(repo) || r.name === path.basename(repo));
@@ -1799,6 +1804,73 @@ function cmdPagesFor() {
     console.log(`${r.file}: ${r.pages.length ? r.pages.join(', ') : 'no context page anchors or names this file'}`);
     r.lines.slice(0, 12).forEach(l => console.log(`  ${l.file}:${l.line}  ${l.mentioned ? '(names it) ' : ''}${l.text}`));
   }
+}
+
+// ---------------------------------------------------------------- find: from a story's words to where the code starts
+// No AI and no index to build: one `git grep` per repo over the places people's words live (the term map and
+// glossary, context pages, screen labels and translation files, routes, endpoint mappings, templates) plus file
+// names, ranked by how many of the words each place holds. The agent reads the top few instead of the repo.
+const STOP_WORDS = new Set('the and for with from that this into when then than have has are was were not but all any can should would will need needs user users page screen data new old fix add show shown make able also only some more like what which thing things stuff issue issues please wrong correct there their them they its it is be to of in on at by an a as or if so do does get set'.split(' '));
+const FIND_KINDS = [
+  [/(^|\/)(context\/term-map|context\/glossary|docs\/context\/glossary)\.md$/, 'term map', 6],
+  [/(^|\/)i18n\/[^/]+\.json$|(^|\/)assets\/.*\.json$|messages[^/]*\.properties$/, 'screen text', 4],
+  [/(routes?|routing|\.module)\.ts$/, 'route', 4],
+  [/(Controller|Resource|Endpoint|Api)\.(java|kt)$|Listener\.(java|kt)$|Job\.(java|kt)$|Scheduler\.(java|kt)$/, 'entry point', 4],
+  [/\.component\.html$/, 'template', 3],
+  [/\.md$/, 'context page', 2],
+];
+function findTokens(words) {
+  const toks = [];
+  for (const w of words.join(' ').toLowerCase().split(/[^a-z0-9]+/)) {
+    const stem = w.length > 4 && !/ss$/.test(w) ? w.replace(/ies$/, 'y').replace(/s$/, '') : w;
+    if (stem.length < 3 || STOP_WORDS.has(w) || STOP_WORDS.has(stem)) continue;
+    if (!toks.includes(stem)) toks.push(stem);
+  }
+  return toks;
+}
+function findIn(repo, toks, label) {
+  const files = listFilesPlain(repo);
+  const kindOf = f => { for (const [re, k, w] of FIND_KINDS) if (re.test(f)) return [k, w]; return ['code', 1]; };
+  const wanted = files.filter(f => !/(^|\/)(node_modules|target|dist|build|graphify-out|openspec\/changes\/archive)\//.test(f) &&
+    (FIND_KINDS.some(([re]) => re.test(f)) && (/\.md$/.test(f) ? isContextFile(f) : true)));
+  const hits = new Map();
+  const add = (file, line, text, n) => {
+    const [kind, w] = kindOf(file);
+    const score = n * n * w;
+    const cur = hits.get(file);
+    if (!cur || score > cur.score) hits.set(file, { repo: label, file, line, text: text.trim().slice(0, 140), kind, score, matched: n });
+  };
+  if (wanted.length) {
+    const out = git(repo, ['grep', '-n', '-i', '-I', '-E', toks.map(escapeRe).join('|'), '--', ...wanted.slice(0, 4000)]);
+    for (const l of (out || '').split('\n')) {
+      const m = /^(.*?):(\d+):(.*)$/.exec(l); if (!m) continue;
+      const low = m[3].toLowerCase(); const n = toks.filter(t => low.includes(t)).length;
+      if (n) add(m[1], Number(m[2]), m[3], n);
+    }
+  }
+  for (const f of files) { // file and class names: OrderSummaryComponent, report-summary.component.ts
+    if (SKIP_CODE_RE.test(f) || TEST_RE.test(f)) continue;
+    const low = path.basename(f).toLowerCase().replace(/[-_.]/g, ''); const n = toks.filter(t => low.includes(t)).length;
+    if (n >= Math.min(2, toks.length)) { const cur = hits.get(f); const score = n * n * 3; if (!cur || score > cur.score) hits.set(f, { repo: label, file: f, line: 0, text: '(file name)', kind: 'file name', score, matched: n }); }
+  }
+  return [...hits.values()];
+}
+function cmdFind() {
+  const repo = resolveRepo({});
+  const words = positional();
+  const toks = findTokens(words);
+  if (!toks.length) { console.log('Usage: node .ai-kit/context-tools.cjs find <words from the story> [--limit 12] [--json]\n  Where a story\'s words appear: term map, screen text, routes, endpoints, templates, context pages, file names.'); process.exitCode = 2; return; }
+  const home = workspaceHome(repo);
+  const roots = home ? [{ dir: home, name: path.basename(home) }, ...members(home).filter(m => exists(path.join(m.dir, '.git')))] : [{ dir: repo, name: path.basename(repo) }];
+  let all = [];
+  for (const r of roots) all = all.concat(findIn(r.dir, toks, roots.length > 1 ? r.name : ''));
+  all.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  const top = all.slice(0, Number(opt('--limit') || 12));
+  if (flag('--json')) { console.log(JSON.stringify({ words: toks, results: top }, null, 2)); return; }
+  console.log(`Where "${toks.join(' ')}" appears (${all.length} place(s), best ${top.length}):`);
+  for (const h of top) console.log(`  ${String(h.matched + '/' + toks.length).padStart(5)}  ${h.kind.padEnd(12)} ${h.repo ? h.repo + '/' : ''}${h.file}${h.line ? ':' + h.line : ''}  ${h.text}`);
+  if (!top.length) console.log('  Nothing found. Ask the person which screen or report they mean, then add the words to the term map.');
+  else console.log('  Read the top few, confirm the entry point with the person if two compete, and add new words to the term map.');
 }
 
 // ---------------------------------------------------------------- DDL reader (.sql schema dumps)
@@ -2556,15 +2628,22 @@ function cmdDoctor() {
   if (/"chat\.useClaudeHooks"\s*:\s*false/.test(vs)) info('vscode', 'chat.useClaudeHooks is false: Local-harness sessions ignore .claude/settings.json');
 
   // Self-test: run the hooks the way an agent would.
-  for (const [ev, payload] of [['session-start', { cwd: repo, sessionId: 'kit-doctor' }], ['post-edit', { cwd: repo, sessionId: 'kit-doctor', toolName: 'editFiles', toolArgs: JSON.stringify({ filePath: 'AGENTS.md' }) }]]) {
+  for (const [ev, payload] of [['session-start', { cwd: repo, sessionId: 'kit-doctor' }], ['post-edit', { cwd: repo, sessionId: 'kit-doctor', toolName: 'editFiles', toolArgs: JSON.stringify({ filePath: 'AGENTS.md' }) }], ['stop', { cwd: repo, sessionId: 'kit-doctor-' + Date.now() }]]) {
+    const t0 = Date.now();
     const r = spawnSync(process.execPath, [__filename, ev, '--repo', repo, '--format', 'copilot', '--self-test'], { input: JSON.stringify(payload), encoding: 'utf8', timeout: 15000 });
-    try { if (r.stdout) JSON.parse(r.stdout); r.status === 0 ? ok('self-test', `${ev} hook runs (${r.stdout ? 'returns JSON' : 'no output needed'})`) : fail('self-test', `${ev} exited with ${r.status}`); }
+    const ms = Date.now() - t0;
+    const slow = ms > 2000 ? ` in ${(ms / 1000).toFixed(1)} s: slow, every chat waits for it (see "Hooks are slow" in the guide)` : ` in ${ms} ms`;
+    try { if (r.stdout) JSON.parse(r.stdout); r.status === 0 ? (ms > 2000 ? warn : ok)('self-test', `${ev} hook runs${slow} (${r.stdout ? 'returns JSON' : 'no output needed'})`) : fail('self-test', `${ev} exited with ${r.status}${r.error ? ` (${r.error.code || r.error.message})` : ''}`); }
     catch { fail('self-test', `${ev} printed something that is not JSON: ${String(r.stdout).slice(0, 80)}`); }
   }
+  // Errors the hooks hit in real chats (logged, never shown to the agent): the last few, newest first.
+  const errs = readHookLog(repo).filter(e => e.error && e.event !== 'self-test').slice(-5).reverse();
+  for (const e of errs) warn('hook error', `${e.event} ${ago(e.t)} (${e.harness}): ${e.error}`);
+  if (!errs.length && readHookLog(repo).length) ok('hook error', 'no errors in the recent hook runs');
 
   // Did any agent actually call the hooks in this clone?
   const last = lastHookRuns(repo);
-  if (Object.keys(last).length) for (const [e, r] of Object.entries(last)) ok('hook runs', `${e}: last run ${ago(r.t)} from ${r.harness}${r.duplicate ? ' (duplicate ignored)' : ''}`);
+  if (Object.keys(last).length) for (const [e, r] of Object.entries(last)) (r.ms > 2000 ? warn : ok)('hook runs', `${e}: last run ${ago(r.t)} from ${r.harness}${r.ms != null ? `, took ${r.ms} ms` : ''}${r.duplicate ? ' (duplicate ignored)' : ''}`);
   else if (hookFiles.length && !isMember) warn('hook runs', 'No agent has called the hooks in this clone yet. If you have used agent chat here, hooks are not running. In VS Code: check the session target (Copilot harness reads .github/hooks), that "chat.useHooks" is on for Local sessions, that your organisation allows hooks, and look in "Developer: Open Agent Debug Logs". In Claude Code: run /hooks.');
 
   // Git hook (the backstop that works with every tool)
@@ -2705,11 +2784,12 @@ function cmdMcp() {
 
 // ---------------------------------------------------------------- main
 const hooks = { 'session-start': hookSessionStart, 'post-edit': hookPostEdit, stop: hookStop, guard: hookGuard };
-const commands = { check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
+const commands = { find: cmdFind, check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
   'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;
+  const t0 = Date.now();
   try {
     input = readStdin();
     if (format === 'auto') format = ('hook_event_name' in input || 'tool_input' in input) ? 'claude' : 'copilot';
@@ -2720,7 +2800,7 @@ else if (hooks[command]) {
     result = { error: String(e && e.message || e).slice(0, 200) };
     if (process.env.CONTEXT_TOOLS_DEBUG) process.stderr.write(String(e && e.stack || e) + '\n');
   }
-  if (repo) logHook(repo, { event: flag('--self-test') ? 'self-test' : command, harness: format, duplicate: duplicate || undefined, ...(result || {}) });
+  if (repo) logHook(repo, { event: flag('--self-test') ? 'self-test' : command, harness: format, ms: Date.now() - t0, duplicate: duplicate || undefined, ...(result || {}) });
   process.exitCode = 0; // a hook must never break the agent
 } else {
   console.log('Usage: node .ai-kit/context-tools.cjs check [--base <ref>] [--staged] [--strict] | status | doctor | readiness [--json]\n' +

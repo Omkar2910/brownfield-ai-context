@@ -269,7 +269,7 @@ scoped rule files and <code>docs/context/architecture.md</code> and <code>known-
 into the chat so it uses them.</p>
 <h3 id="step-3-interview-the-people-who-know-30-min">Step 3 — Interview the people who know (30 min)</h3>
 <p>The skill asks these; get a senior engineer or tech lead to answer:
-1. What do new joiners get wrong in their first month?
+1. Which mistakes have reviewers had to correct more than once in pull requests?
 2. Which platform rules apply (authentication, permissions, logging, error format)?
 3. What looks wrong but is deliberate?
 4. What must never be edited by hand?</p>
@@ -434,12 +434,12 @@ with four layers, from fully automatic to occasional.</p>
 <tbody>
 <tr>
 <td>End of each sprint (15 min)</td>
-<td>Select the <strong>ctx-steward</strong> agent: <code>sprint-digest</code>. Look at agent mistakes noted this sprint; turn repeats into rules.</td>
+<td>Select the <strong>ctx-context</strong> agent: <code>sprint-digest</code>. Look at agent mistakes noted this sprint; turn repeats into rules.</td>
 <td>Tech lead</td>
 </tr>
 <tr>
 <td>Each quarter (1 hour)</td>
-<td><code>ctx-steward</code>: <code>quarterly-review</code> and <code>prune</code>. Re-run two or three past tasks. Delete rules that never mattered.</td>
+<td><code>ctx-context</code>: <code>quarterly-review</code> and <code>prune</code>. Re-run two or three past tasks. Delete rules that never mattered.</td>
 <td>Tech lead + one developer</td>
 </tr>
 </tbody>
@@ -810,7 +810,7 @@ score with a bloated <code>AGENTS.md</code> is a warning sign) and next to the s
 </tr>
 <tr>
 <td>Sprint and quarter upkeep</td>
-<td><code>ctx-steward</code> agent</td>
+<td><code>ctx-context</code> agent</td>
 </tr>
 <tr>
 <td>Notice drift automatically</td>
@@ -826,7 +826,7 @@ score with a bloated <code>AGENTS.md</code> is a warning sign) and next to the s
 </tr>
 <tr>
 <td>A second opinion on the plan</td>
-<td><code>ctx-design-reviewer</code> agent (fresh eyes, read-only)</td>
+<td><code>ctx-plan-reviewer</code> agent (fresh eyes, read-only)</td>
 </tr>
 </tbody>
 </table></div>
@@ -847,9 +847,9 @@ not required; without it, skip the OpenSpec steps and everything above still wor
 - [ ] Check passes (pre-commit or pipeline)</p>
 <p><strong>Every sprint (15 min)</strong>
 - [ ] Agent mistakes noted this sprint → repeated ones become rules (<code>/ctx-learn</code>)
-- [ ] <code>ctx-steward</code>: <code>sprint-digest</code></p>
+- [ ] <code>ctx-context</code>: <code>sprint-digest</code></p>
 <p><strong>Every quarter (1 hour)</strong>
-- [ ] <code>ctx-steward</code>: <code>quarterly-review</code>, then <code>prune</code>
+- [ ] <code>ctx-context</code>: <code>quarterly-review</code>, then <code>prune</code>
 - [ ] Re-run two or three past tasks
 - [ ] Delete rules that never mattered</p>
     <footer>Generated from the Markdown guides in the repository root. The installable kit, templates and research live alongside them. <a class="other" href="index.html">Setup and story workflow →</a> <a class="other" href="pilot.html">Pilot walkthrough →</a> <a class="other" href="toolbox.html">Workflow and toolbox →</a> <a class="other" href="multi-repo.html">Many repos →</a> <a class="other" href="org-level.html">Organisation level →</a> <a class="other" href="external.html">External services →</a> <a class="other" href="architecture.html">Architecture →</a> <a class="other" href="roadmap.html">Roadmap →</a> <a class="other" href="kit-guide.html">Kit user guide →</a></footer>

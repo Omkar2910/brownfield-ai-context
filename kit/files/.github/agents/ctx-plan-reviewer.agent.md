@@ -1,5 +1,5 @@
 ---
-name: ctx-design-reviewer
+name: ctx-plan-reviewer
 description: Fresh-eyes review of a story's plan before any code is written - reads the change's proposal, delta specs, design (if any) and tasks with no memory of the conversation that produced them, checks them against the code and context, and reports gaps. Read-only.
 tools: ['read', 'search']
 ---

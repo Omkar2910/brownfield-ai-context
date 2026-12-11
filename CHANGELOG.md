@@ -1,5 +1,108 @@
 # Changelog
 
+## 3.0.0 (December 2026): story agents, released
+
+First release of the 3.0 line on main. It holds everything in 3.0.0-alpha.1 to alpha.4 below and 2.9.2, plus:
+
+**Changed**
+- Docs and installed kit text are company- and vendor-neutral: "the recommended default" and "the work-type naming
+  convention" replace names of one PR-metrics tool.
+- Docs are versioned by folder: `docs/design/DESIGN-3.0.md` (moved from the root), `docs/reports/e2e-3.0/` (the
+  end-to-end test on Apache Fineract and Mifos web-app: five stories scored against the merged fixes), and
+  `docs/video/3.0/` (a 2-minute video script, slides, file cards and sample images).
+- The maintainer's private working notes and presentation material moved out of this repo.
+
+**Known gaps** (from the end-to-end test; planned for 3.1): too many questions per story, two review formats,
+ctx-security cannot write its own report, conventions assume one tracker by default, `find` ranks translation files
+first, `pages-for` exits 2 when nothing matches. See the report.
+
+## 3.0.0-alpha.4 (December 2026): UI stories from Figma or HTML references
+
+**Added**
+- **`ctx-ui-mapper` agent:** reads one screen's design (a Figma frame through the Figma MCP server, a
+  Figma-to-HTML export, or a screenshot) in fresh context and maps it onto the repo's own components, tokens,
+  i18n keys and API fields. Returns a UI spec of at most 60 lines with its gaps. Never copies Figma's generated
+  code.
+- `ctx-story-start/references/ui.md` (read only for UI stories): find the design, map it, grill the gaps, plan a
+  test per state, build with mapped components and tokens only, and an optional visual check of the running
+  screen against the design (needs a browser tool and the app running locally).
+- **Design-system page** (`pages/design-system.md`, offered by `ctx-create` and `ctx-deep` for UI repos):
+  component library, Figma-to-code map, tokens, states, text and accessibility rules, design sources.
+  `context-tools pages` lists it for UI repos.
+- `workflow.json` `ui`: `design` (auto, figma, html, none), `htmlRefs`, `visualCheck` (off, ask, on),
+  `figmaFramework`. Setup question 16. UI checks in `ctx-pr-review`; screen questions in `ctx-grill`.
+
+## 3.0.0-alpha.3 (December 2026): the agent runs OpenSpec itself
+
+**Changed**
+- In OpenSpec mode nobody types `/opsx-propose`, `/opsx-apply` or `/opsx-archive` any more. `ctx-dev` (and
+  `ctx-story-start`) run OpenSpec through OpenSpec's own skills when installed (2.x), the 1.x prompt files, or
+  the CLI directly (`openspec new change`, `status --json`, `instructions <artifact> --json`, `validate`,
+  `instructions apply --json`, `archive -y`). New `ctx-story-start/references/openspec.md`, read only in
+  OpenSpec mode. Archiving still waits for the person's word after the PR is approved.
+- `ctx-story-finish` verifies with `openspec validate` plus a scenario walk-through; onboarding, the AGENTS.md
+  template, the story pack and the PR template no longer list commands for the person to type.
+- Checked against OpenSpec 2.3.0.
+
+## 3.0.0-alpha.2 (December 2026): clearer agent names
+
+**Changed**
+- Agents renamed so the name says the job (agents are nouns, skills are verbs): `ctx-lead` → **`ctx-dev`**,
+  `ctx-pr-reviewer` → **`ctx-reviewer`**, `ctx-security-reviewer` → **`ctx-security`**, `ctx-steward` →
+  **`ctx-context`**, `ctx-design-reviewer` → **`ctx-plan-reviewer`**. `ctx-researcher` is unchanged.
+- `--upgrade` removes the old agent files (and their Codex skills) and installs the new ones.
+
+## 3.0.0-alpha.1 (December 2026): story agents
+
+For trying the story path on real stories before the pilot teams get it.
+
+**Added**
+- **`ctx-dev` agent:** one entry point from work item to a ready pull request. Pulls Azure DevOps items, asks
+  the delivery choices once (branch per story or one branch, base branch), sizes each story and recommends a
+  planning mode, questions it, researches every repo in parallel, plans, builds tests first, runs the reviewers
+  and finishes. Sorts every request made during a story (fits the plan, changes the plan, other work) and logs
+  it. Resumes a story from its pack.
+- **`ctx-researcher`** (read-only, one per repo, run in parallel by ctx-dev), **`ctx-reviewer`** and
+  **`ctx-security`** agents. The security reviewer runs the team's own tools from `workflow.json`
+  (`security.commands`, with an optional fix command it runs only after a yes), then the repo's security rules
+  and a short checklist.
+- **`ctx-grill` skill:** questions a story (or a repo, during context creation) until nothing important is
+  vague: answers from the code first, then asks one question at a time; levels off, light, normal, deep.
+- **`.ai-kit/workflow.json`:** the team's choices: pop-up questions, planning mode (ask, light, TDD,
+  OpenSpec), branching for linked stories, grill level, learning, parallel research, security commands. Setup
+  asks for them (questions 13 to 15). Team-owned: `--upgrade` keeps it.
+- **Planning modes in `/ctx-story-start`:** light, TDD (`plan.md` with tests first, no OpenSpec) or OpenSpec,
+  recommended from the story's size; the person picks. Story pack gains "Decisions" and "Changes during the
+  story".
+- **`/ctx-create` step 0:** confirms the project type, offers quick or thorough with a time estimate for the
+  agent and for review, takes the team's own documents from `docs/context/sources/`, and offers pattern pages
+  (new template), screen pages and health notes (refactoring candidates).
+- **`context-tools find <words>`:** from a story's words to where the code starts. Ranks the term map and
+  glossary, screen text and translation files, routes, endpoint classes, templates, context pages and file
+  names that hold those words, across every repo of a product workspace. One `git grep` per repo, no AI.
+- **Learning guardrails:** `/ctx-story-finish` drafts at most 3 lessons (configurable) from a person's
+  corrections or accepted review findings; each is saved only after a yes. `/ctx-learn` refuses rules from
+  the agent's own guesses and names conflicts with existing rules.
+
+**Changed**
+- **Faster hooks:** Claude Code's after-edit hook runs on edits only (it ran on every read and shell command
+  too). Chat start in a product workspace no longer scans every repo. To log page reads for `usage` again,
+  add `Read|Bash` to the matcher in `.claude/settings.json`.
+- **`doctor`** times each hook (warns above 2 seconds) and lists the last hook errors from real chats, so a
+  failing hook can be diagnosed without sharing logs.
+- Codex: every kit agent except the steward is installed as a skill of the same name.
+
+## 2.9.2 (December 2026)
+
+**Changed** (pilot feedback)
+- **Questions one at a time:** setup and `/ctx-create` ask each question as its own prompt with the agent's
+  question tool (Claude Code's `AskUserQuestion`, VS Code's ask-questions tool when offered), the recommended
+  or proposed answer first. Without a question tool they still ask in one numbered message.
+- **Clearer `/ctx-create` questions:** "what do new joiners get wrong" is now "which mistakes have reviewers had
+  to correct more than once", and every question offers what the agent already found in the code to confirm.
+- **Context for several repos in parallel:** setup and `/ctx-create` gather facts for each repo in a read-only
+  subagent at the same time when the tool supports subagents, then ask the questions once for all repos.
+
 ## 2.9.1 (November 2026)
 
 **Fixed**

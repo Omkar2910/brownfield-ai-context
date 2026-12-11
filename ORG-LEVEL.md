@@ -50,7 +50,7 @@ The copy is what the kit implements:
   `off`, `warn` or `block`.
 - `context-tools check` warns when the copies are older than the local clone of the org repo, or were edited
   in the repo. The session-start note tells the agent which org rules it carries.
-- The agent is told not to edit org rules, and the ctx-steward agent is blocked from editing them.
+- The agent is told not to edit org rules, and the ctx-context agent is blocked from editing them.
 - `install.mjs <repo> --upgrade` re-syncs from the recorded path: new rules are added, changed ones replaced,
   withdrawn ones removed.
 

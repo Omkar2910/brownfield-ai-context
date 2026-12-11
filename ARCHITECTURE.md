@@ -1,6 +1,6 @@
 # AI Context Kit: Architecture
 
-Kit 2.9.1 · December 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+Kit 3.0.0 · December 2026. The 3.0 story agents are described in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md). For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
 
 ![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](docs/images/architecture-one-page.png)

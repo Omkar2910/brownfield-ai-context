@@ -99,7 +99,7 @@ into the chat so it uses them.
 
 ### Step 3 — Interview the people who know (30 min)
 The skill asks these; get a senior engineer or tech lead to answer:
-1. What do new joiners get wrong in their first month?
+1. Which mistakes have reviewers had to correct more than once in pull requests?
 2. Which platform rules apply (authentication, permissions, logging, error format)?
 3. What looks wrong but is deliberate?
 4. What must never be edited by hand?
@@ -176,8 +176,8 @@ with four layers, from fully automatic to occasional.
 ### Layer 3 — On a schedule (minutes per sprint, an hour per quarter)
 | When | What | Who |
 | --- | --- | --- |
-| End of each sprint (15 min) | Select the **ctx-steward** agent: `sprint-digest`. Look at agent mistakes noted this sprint; turn repeats into rules. | Tech lead |
-| Each quarter (1 hour) | `ctx-steward`: `quarterly-review` and `prune`. Re-run two or three past tasks. Delete rules that never mattered. | Tech lead + one developer |
+| End of each sprint (15 min) | Select the **ctx-context** agent: `sprint-digest`. Look at agent mistakes noted this sprint; turn repeats into rules. | Tech lead |
+| Each quarter (1 hour) | `ctx-context`: `quarterly-review` and `prune`. Re-run two or three past tasks. Delete rules that never mattered. | Tech lead + one developer |
 
 ### Layer 4 — Ownership
 | File | Owner | Rule |
@@ -385,11 +385,11 @@ score with a bloated `AGENTS.md` is a warning sign) and next to the story log's 
 | See that the checks run | `context-tools.cjs doctor`, the final block of every skill |
 | Learn from mistakes | `/ctx-learn` skill |
 | Tour for new joiners | `/ctx-onboard` skill |
-| Sprint and quarter upkeep | `ctx-steward` agent |
+| Sprint and quarter upkeep | `ctx-context` agent |
 | Notice drift automatically | Agent hooks, git pre-commit hook, the pull request check (`context-tools.cjs ci`) |
 | Structure and impact without writing it down | Graphify code map (`--graphify`), refreshed by git hooks |
 | Same-PR rule | Pull request template |
-| A second opinion on the plan | `ctx-design-reviewer` agent (fresh eyes, read-only) |
+| A second opinion on the plan | `ctx-plan-reviewer` agent (fresh eyes, read-only) |
 
 Install it with `node kit/install.mjs <your-repo>` (see [GUIDE.md](GUIDE.md), Section 3). OpenSpec is
 not required; without it, skip the OpenSpec steps and everything above still works.
@@ -413,9 +413,9 @@ not required; without it, skip the OpenSpec steps and everything above still wor
 
 **Every sprint (15 min)**
 - [ ] Agent mistakes noted this sprint → repeated ones become rules (`/ctx-learn`)
-- [ ] `ctx-steward`: `sprint-digest`
+- [ ] `ctx-context`: `sprint-digest`
 
 **Every quarter (1 hour)**
-- [ ] `ctx-steward`: `quarterly-review`, then `prune`
+- [ ] `ctx-context`: `quarterly-review`, then `prune`
 - [ ] Re-run two or three past tasks
 - [ ] Delete rules that never mattered

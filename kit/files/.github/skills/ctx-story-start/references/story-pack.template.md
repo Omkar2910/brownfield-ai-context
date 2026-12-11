@@ -50,9 +50,19 @@ Files more than one story changes: <file, linked> (stories 1 and 2; merge in thi
 ## Related stories (not in this run)
 - <id> <title> — <state, assigned to; why it was left out>
 
+## Decisions
+<!-- From ctx-grill: question | answer | from (person, code `<file>`, page) -->
+| Question | Answer | From |
+| --- | --- | --- |
+
+## Changes during the story
+<!-- Requests made while building: when | what was asked | fits the plan / changes the plan / other work | what was done -->
+| When | Asked | Kind | Done |
+| --- | --- | --- | --- |
+
 ## Open questions
 1. <question> — <who can answer>
 
 ## Next steps
-1. In <service-repo>: `/opsx-propose <change-id>` → choose **continue** → review the plan.
-2. After approval, in <ui-repo>: `/opsx-propose <change-id>`, using the service's `design.md` for the API.
+1. In <service-repo>: the agent writes the OpenSpec change <change-id> → plan review → you approve.
+2. Then in <ui-repo>: the same, using the service's `design.md` for the API.

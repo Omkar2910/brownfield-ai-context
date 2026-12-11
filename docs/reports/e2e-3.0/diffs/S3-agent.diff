@@ -1,0 +1,807 @@
+diff --git a/docs/context/known-traps.md b/docs/context/known-traps.md
+index a07fcb999..146e8a015 100644
+--- a/docs/context/known-traps.md
++++ b/docs/context/known-traps.md
+@@ -35,3 +35,8 @@ Code that looks wrong but is deliberate, and mistakes reviewers keep correcting.
+    with `ApiGlobalErrorResponse.loanIsLocked` (`error.msg.loan.locked`); before that, the write runs an inline
+    COB first. A lock with an error stays on purpose until the loan is fixed (`LoanAccountLock`,
+    `m_loan_account_locks`). Source: `fineract-doc/src/docs/en/chapters/architecture/loan-locking.adoc`.
++9. **`CommandDispatcher.dispatch` checks no permission.** Behind a REST resource, `ApiAuthorizationRules` checks
++   it first; code that dispatches outside one (the bulk import handlers `GroupImportHandler`, `CenterImportHandler`,
++   `OfficeImportHandler`, `StaffImportHandler`) must check the create permission itself with
++   `AppUser.hasNotPermissionForAnyOf("ALL_FUNCTIONS", "CREATE_<ENTITY>")` before dispatching. Without it any
++   authenticated user could create groups, centers and meetings by import (FINERACT-3242).
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/ImportHandlerUtils.java b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/ImportHandlerUtils.java
+index 108e43984..a77bf7655 100644
+--- a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/ImportHandlerUtils.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/ImportHandlerUtils.java
+@@ -100,6 +100,31 @@ public final class ImportHandlerUtils {
+         return Count.instance(0, errorCount);
+     }
+ 
++    /**
++     * Marks every unimported row in {@code sheet} as failed for a user who may not create its entity, for a sheet whose
++     * rows can stop half way: a row whose entity an earlier run created ("Meeting failed") keeps its status and id,
++     * every other row gets "Creation failed". All of them get {@code authorizationMessage} in {@code failureCol} and
++     * count as errors, so the error count matches the Total Records of the import report. Row cells are not read or
++     * mapped. Unlike the overload without {@code failureCol}, it writes no report header and leaves the status column
++     * width as it is: the caller writes its own report headers.
++     */
++    public static Count rejectUnauthorizedRows(final Sheet sheet, final int statusCol, final int failureCol,
++            final String authorizationMessage, final GlobalEntityType entityType) {
++        final int noOfEntries = BulkImportTemplateLayout.of(entityType).countRows(sheet);
++        int errorCount = 0;
++        for (int rowIndex = 1; rowIndex <= noOfEntries; rowIndex++) {
++            final Row row = sheet.getRow(rowIndex);
++            if (isNotImported(row, statusCol)) {
++                errorCount++;
++                if (!TemplatePopulateImportConstants.STATUS_MEETING_FAILED.equals(readAsString(statusCol, row))) {
++                    writeErrorMessage(sheet, rowIndex, TemplatePopulateImportConstants.STATUS_CREATION_FAILED, statusCol);
++                }
++                row.createCell(failureCol).setCellValue(authorizationMessage);
++            }
++        }
++        return Count.instance(0, errorCount);
++    }
++
+     public static Integer getNumberOfRows(Sheet sheet, int primaryColumn) {
+         Integer noOfEntries = 0;
+         // getLastRowNum and getPhysicalNumberOfRows showing false values
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandler.java b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandler.java
+index 0089f5ed1..84e915b27 100644
+--- a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandler.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandler.java
+@@ -40,6 +40,8 @@ import org.apache.fineract.infrastructure.core.data.CommandProcessingResultBuild
+ import org.apache.fineract.infrastructure.core.data.EnumOptionData;
+ import org.apache.fineract.infrastructure.core.serialization.JsonParserHelper;
+ import org.apache.fineract.infrastructure.core.service.DateUtils;
++import org.apache.fineract.infrastructure.security.exception.NoAuthorizationException;
++import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+ import org.apache.fineract.portfolio.calendar.command.CalendarCreateCommand;
+ import org.apache.fineract.portfolio.calendar.data.CalendarCreateRequest;
+ import org.apache.fineract.portfolio.calendar.data.CalendarCreateResponse;
+@@ -48,6 +50,7 @@ import org.apache.fineract.portfolio.calendar.domain.CalendarEntityType;
+ import org.apache.fineract.portfolio.group.command.CenterCreateCommand;
+ import org.apache.fineract.portfolio.group.data.CenterCreateRequest;
+ import org.apache.fineract.portfolio.group.data.GroupCreateResponse;
++import org.apache.fineract.useradministration.domain.AppUser;
+ import org.apache.poi.ss.usermodel.Cell;
+ import org.apache.poi.ss.usermodel.IndexedColors;
+ import org.apache.poi.ss.usermodel.Row;
+@@ -63,21 +66,35 @@ public class CenterImportHandler implements ImportHandler {
+ 
+     public static final String EMPTY_STR = "";
+     private static final Logger LOG = LoggerFactory.getLogger(CenterImportHandler.class);
++    static final String NO_AUTHORITY_TO_CREATE_CENTERS = "User has no authority to create centers";
++    static final String NO_AUTHORITY_TO_CREATE_MEETINGS = "User has no authority to create meetings";
+     private final CommandDispatcher dispatcher;
++    private final PlatformSecurityContext context;
+ 
+     @Autowired
+-    public CenterImportHandler(final CommandDispatcher dispatcher) {
++    public CenterImportHandler(final CommandDispatcher dispatcher, final PlatformSecurityContext context) {
+         this.dispatcher = dispatcher;
++        this.context = context;
+     }
+ 
+     @Override
+     public Count process(final Workbook workbook, final String locale, final String dateFormat) {
++        // the dispatcher checks no permission, so the import checks the ones the API checks (FINERACT-3242)
++        final AppUser user = this.context.authenticatedUser();
++        if (user.hasNotPermissionForAnyOf("ALL_FUNCTIONS", "CREATE_CENTER")) {
++            final Sheet centerSheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++            final Count count = ImportHandlerUtils.rejectUnauthorizedRows(centerSheet, CenterConstants.STATUS_COL,
++                    CenterConstants.FAILURE_COL, NO_AUTHORITY_TO_CREATE_CENTERS, GlobalEntityType.CENTERS);
++            setReportHeaders(centerSheet);
++            return count;
++        }
++        final boolean canCreateMeetings = !user.hasNotPermissionForAnyOf("ALL_FUNCTIONS", "CREATE_CALENDAR");
+         List<CenterRow> centers = new ArrayList<>();
+         List<CalendarData> meetings = new ArrayList<>();
+         List<String> statuses = new ArrayList<>();
+         AtomicInteger errorCount = new AtomicInteger();
+         readExcelFile(workbook, centers, meetings, statuses, locale, dateFormat, errorCount);
+-        return importEntity(workbook, centers, meetings, statuses, dateFormat, errorCount.get());
++        return importEntity(workbook, centers, meetings, statuses, dateFormat, errorCount.get(), canCreateMeetings);
+     }
+ 
+     private void readExcelFile(final Workbook workbook, final List<CenterRow> centers, final List<CalendarData> meetings,
+@@ -171,7 +188,7 @@ public class CenterImportHandler implements ImportHandler {
+     }
+ 
+     private Count importEntity(final Workbook workbook, final List<CenterRow> centers, final List<CalendarData> meetings,
+-            final List<String> statuses, final String dateFormat, final int readErrorCount) {
++            final List<String> statuses, final String dateFormat, final int readErrorCount, final boolean canCreateMeetings) {
+         int errorCount = readErrorCount;
+         Sheet centerSheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
+         int progressLevel = 0;
+@@ -198,6 +215,9 @@ public class CenterImportHandler implements ImportHandler {
+                 }
+ 
+                 if (meetings.get(i) != null) {
++                    if (!canCreateMeetings) {
++                        throw new NoAuthorizationException(NO_AUTHORITY_TO_CREATE_MEETINGS);
++                    }
+                     progressLevel = importCenterMeeting(meetings, Objects.requireNonNull(result), i, dateFormat);
+                 }
+                 successCount++;
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandler.java b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandler.java
+index ad26f0191..4fddbab9c 100644
+--- a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandler.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandler.java
+@@ -40,6 +40,8 @@ import org.apache.fineract.infrastructure.core.data.CommandProcessingResultBuild
+ import org.apache.fineract.infrastructure.core.data.EnumOptionData;
+ import org.apache.fineract.infrastructure.core.serialization.JsonParserHelper;
+ import org.apache.fineract.infrastructure.core.service.DateUtils;
++import org.apache.fineract.infrastructure.security.exception.NoAuthorizationException;
++import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
+ import org.apache.fineract.portfolio.calendar.command.CalendarCreateCommand;
+ import org.apache.fineract.portfolio.calendar.data.CalendarCreateRequest;
+ import org.apache.fineract.portfolio.calendar.data.CalendarCreateResponse;
+@@ -50,6 +52,7 @@ import org.apache.fineract.portfolio.group.command.GroupCreateCommand;
+ import org.apache.fineract.portfolio.group.data.GroupCreateRequest;
+ import org.apache.fineract.portfolio.group.data.GroupCreateResponse;
+ import org.apache.fineract.portfolio.group.data.GroupGeneralData;
++import org.apache.fineract.useradministration.domain.AppUser;
+ import org.apache.poi.ss.usermodel.Cell;
+ import org.apache.poi.ss.usermodel.IndexedColors;
+ import org.apache.poi.ss.usermodel.Row;
+@@ -65,22 +68,37 @@ public class GroupImportHandler implements ImportHandler {
+ 
+     private static final Logger LOG = LoggerFactory.getLogger(GroupImportHandler.class);
+ 
++    static final String NO_AUTHORITY_TO_CREATE_GROUPS = "User has no authority to create groups";
++    static final String NO_AUTHORITY_TO_CREATE_MEETINGS = "User has no authority to create meetings";
++
+     private final CommandDispatcher dispatcher;
++    private final PlatformSecurityContext context;
+ 
+     @Autowired
+-    public GroupImportHandler(final CommandDispatcher dispatcher) {
++    public GroupImportHandler(final CommandDispatcher dispatcher, final PlatformSecurityContext context) {
+         this.dispatcher = dispatcher;
++        this.context = context;
+     }
+ 
+     @Override
+     public Count process(final Workbook workbook, final String locale, final String dateFormat) {
++        // the dispatcher checks no permission, so the import checks the ones the API checks (FINERACT-3242)
++        final AppUser user = this.context.authenticatedUser();
++        if (user.hasNotPermissionForAnyOf("ALL_FUNCTIONS", "CREATE_GROUP")) {
++            final Sheet groupSheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++            final Count count = ImportHandlerUtils.rejectUnauthorizedRows(groupSheet, GroupConstants.STATUS_COL, GroupConstants.FAILURE_COL,
++                    NO_AUTHORITY_TO_CREATE_GROUPS, GlobalEntityType.GROUPS);
++            setReportHeaders(groupSheet);
++            return count;
++        }
++        final boolean canCreateMeetings = !user.hasNotPermissionForAnyOf("ALL_FUNCTIONS", "CREATE_CALENDAR");
+ 
+         List<GroupGeneralData> groups = new ArrayList<>();
+         List<CalendarData> meetings = new ArrayList<>();
+         List<String> statuses = new ArrayList<>();
+         AtomicInteger errorCount = new AtomicInteger();
+         readExcelFile(workbook, groups, meetings, statuses, locale, dateFormat, errorCount);
+-        return importEntity(workbook, groups, meetings, statuses, dateFormat, errorCount.get());
++        return importEntity(workbook, groups, meetings, statuses, dateFormat, errorCount.get(), canCreateMeetings);
+     }
+ 
+     private void readExcelFile(final Workbook workbook, final List<GroupGeneralData> groups, final List<CalendarData> meetings,
+@@ -176,7 +194,7 @@ public class GroupImportHandler implements ImportHandler {
+     }
+ 
+     private Count importEntity(final Workbook workbook, final List<GroupGeneralData> groups, final List<CalendarData> meetings,
+-            final List<String> statuses, final String dateFormat, final int readErrorCount) {
++            final List<String> statuses, final String dateFormat, final int readErrorCount, final boolean canCreateMeetings) {
+         int errorCount = readErrorCount;
+         Sheet groupSheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
+         int successCount = 0;
+@@ -203,6 +221,9 @@ public class GroupImportHandler implements ImportHandler {
+                 }
+ 
+                 if (meetings.get(i) != null && groups.get(i).getCenterId() == null) {
++                    if (!canCreateMeetings) {
++                        throw new NoAuthorizationException(NO_AUTHORITY_TO_CREATE_MEETINGS);
++                    }
+                     progressLevel = importGroupMeeting(meetings, Objects.requireNonNull(result), i, dateFormat);
+                 }
+ 
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationRules.java b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationRules.java
+index c087aa156..7a2e6474c 100644
+--- a/fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationRules.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationRules.java
+@@ -50,7 +50,9 @@ public final class ApiAuthorizationRules {
+ 
+     /**
+      * The id of a group or center in {@code POST /groups/{id}} and {@code POST /centers/{id}}. {@code uploadtemplate}
+-     * is the bulk import upload, which is authorized per row by its import handler.
++     * is the bulk import upload, which is authorized by its import handler: {@code GroupImportHandler} and
++     * {@code CenterImportHandler} dispatch through {@code CommandDispatcher}, which checks no permission, so they check
++     * the create permissions themselves.
+      */
+     private static final String GROUPING_ID = "{id:(?!uploadtemplate$).+}";
+ 
+diff --git a/fineract-provider/src/test/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandlerPermissionTest.java b/fineract-provider/src/test/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandlerPermissionTest.java
+new file mode 100644
+index 000000000..c928f5963
+--- /dev/null
++++ b/fineract-provider/src/test/java/org/apache/fineract/infrastructure/bulkimport/importhandler/center/CenterImportHandlerPermissionTest.java
+@@ -0,0 +1,270 @@
++/**
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++package org.apache.fineract.infrastructure.bulkimport.importhandler.center;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.times;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++import java.time.LocalDate;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.function.Supplier;
++import org.apache.fineract.command.core.CommandDispatcher;
++import org.apache.fineract.infrastructure.bulkimport.constants.CenterConstants;
++import org.apache.fineract.infrastructure.bulkimport.constants.TemplatePopulateImportConstants;
++import org.apache.fineract.infrastructure.bulkimport.data.Count;
++import org.apache.fineract.infrastructure.businessdate.domain.BusinessDateType;
++import org.apache.fineract.infrastructure.core.domain.FineractPlatformTenant;
++import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
++import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
++import org.apache.fineract.portfolio.calendar.command.CalendarCreateCommand;
++import org.apache.fineract.portfolio.calendar.data.CalendarCreateResponse;
++import org.apache.fineract.portfolio.group.command.CenterCreateCommand;
++import org.apache.fineract.portfolio.group.data.GroupCreateResponse;
++import org.apache.fineract.useradministration.domain.AppUser;
++import org.apache.fineract.useradministration.domain.Permission;
++import org.apache.fineract.useradministration.domain.Role;
++import org.apache.poi.hssf.usermodel.HSSFWorkbook;
++import org.apache.poi.ss.usermodel.Row;
++import org.apache.poi.ss.usermodel.Sheet;
++import org.apache.poi.ss.usermodel.Workbook;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.security.core.userdetails.User;
++
++/**
++ * FINERACT-3242: the center import must check the same permissions as creating a center and its collection meeting
++ * through the API (CREATE_CENTER, CREATE_CALENDAR, or ALL_FUNCTIONS).
++ */
++class CenterImportHandlerPermissionTest {
++
++    private static final String HEAD_OFFICE = "Head Office";
++    private static final long CREATED_CENTER_ID = 42L;
++
++    @BeforeEach
++    void setUp() {
++        ThreadLocalContextUtil.setTenant(new FineractPlatformTenant(1L, "default", "Default", "UTC", null));
++        ThreadLocalContextUtil.setBusinessDates(new HashMap<>(Map.of(BusinessDateType.BUSINESS_DATE, LocalDate.of(2026, 11, 28))));
++    }
++
++    @AfterEach
++    void tearDown() {
++        ThreadLocalContextUtil.reset();
++    }
++
++    @Test
++    void userWithoutCreateCenterPermissionFailsEveryRowAndDispatchesNothing() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingCenters();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "CENTER", "READ"));
++
++        try (Workbook workbook = centerWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++            addCenter(sheet, 1, false);
++            addCenter(sheet, 2, true);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++            assertThat(status(sheet, 2)).isEqualTo(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++            assertThat(failure(sheet, 1)).isEqualTo("User has no authority to create centers");
++            assertThat(failure(sheet, 2)).isEqualTo("User has no authority to create centers");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(2);
++            verifyNoInteractions(dispatcher);
++        }
++    }
++
++    @Test
++    void userWithoutCreateCenterPermissionKeepsRowsAnEarlierRunCreated() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingCenters();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "CENTER", "READ"));
++
++        try (Workbook workbook = centerWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++            addImportedCenter(sheet, 1);
++            addCenter(sheet, 2, true);
++            sheet.getRow(2).createCell(CenterConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            sheet.getRow(2).createCell(CenterConstants.CENTER_ID_COL).setCellValue(CREATED_CENTER_ID);
++            addCenter(sheet, 3, false);
++            sheet.getRow(3).createCell(CenterConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_CELL_IMPORTED);
++            assertThat(status(sheet, 2)).isEqualTo(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            assertThat(centerId(sheet, 2)).isEqualTo(CREATED_CENTER_ID);
++            assertThat(failure(sheet, 2)).isEqualTo("User has no authority to create centers");
++            assertThat(status(sheet, 3)).isEqualTo(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++            assertThat(failure(sheet, 3)).isEqualTo("User has no authority to create centers");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(2);
++            verifyNoInteractions(dispatcher);
++        }
++    }
++
++    @Test
++    void userWithoutCreateCalendarPermissionGetsCenterButMeetingFails() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingCenters();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "CENTER", "CREATE"));
++
++        try (Workbook workbook = centerWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++            addCenter(sheet, 1, true);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            verify(dispatcher, times(1)).dispatch(any(CenterCreateCommand.class));
++            verify(dispatcher, never()).dispatch(any(CalendarCreateCommand.class));
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            assertThat(centerId(sheet, 1)).isEqualTo(CREATED_CENTER_ID);
++            assertThat(failure(sheet, 1)).isEqualTo("User has no authority to create meetings");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(1);
++        }
++    }
++
++    @Test
++    void reuploadedMeetingFailedRowWithoutCreateCalendarPermissionKeepsCenterIdAndDispatchesNothing() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingCenters();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "CENTER", "CREATE"));
++
++        try (Workbook workbook = centerWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++            addCenter(sheet, 1, true);
++            sheet.getRow(1).createCell(CenterConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            sheet.getRow(1).createCell(CenterConstants.CENTER_ID_COL).setCellValue(CREATED_CENTER_ID);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            verifyNoInteractions(dispatcher);
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            assertThat(centerId(sheet, 1)).isEqualTo(CREATED_CENTER_ID);
++            assertThat(failure(sheet, 1)).isEqualTo("User has no authority to create meetings");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(1);
++        }
++    }
++
++    @Test
++    void userWithCreateCenterAndCreateCalendarImportsCenterAndMeeting() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingCenters();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "CENTER", "CREATE"),
++                new Permission("portfolio", "CALENDAR", "CREATE"));
++
++        try (Workbook workbook = centerWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++            addCenter(sheet, 1, true);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            verify(dispatcher, times(1)).dispatch(any(CenterCreateCommand.class));
++            verify(dispatcher, times(1)).dispatch(any(CalendarCreateCommand.class));
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_CELL_IMPORTED);
++            assertThat(count.getSuccessCount()).isEqualTo(1);
++            assertThat(count.getErrorCount()).isZero();
++        }
++    }
++
++    private static CenterImportHandler handler(CommandDispatcher dispatcher, PlatformSecurityContext context) {
++        return new CenterImportHandler(dispatcher, context);
++    }
++
++    @SuppressWarnings({ "unchecked", "rawtypes" })
++    private static CommandDispatcher dispatcherCreatingCenters() {
++        CommandDispatcher dispatcher = mock(CommandDispatcher.class);
++        when(dispatcher.dispatch(any())).thenAnswer(invocation -> {
++            if (invocation.getArgument(0) instanceof CalendarCreateCommand) {
++                return (Supplier) CalendarCreateResponse::new;
++            }
++            return (Supplier) () -> GroupCreateResponse.builder().resourceId(CREATED_CENTER_ID).officeId(1L).groupId(CREATED_CENTER_ID)
++                    .build();
++        });
++        return dispatcher;
++    }
++
++    private static PlatformSecurityContext contextFor(Permission... permissions) {
++        Role role = new Role("test-role", "test role");
++        for (Permission permission : permissions) {
++            role.updatePermission(permission, true);
++        }
++        User springUser = new User("importer", "pass", List.of());
++        AppUser user = new AppUser(null, springUser, new HashSet<>(Set.of(role)), "importer@example.org", "Import", "User", null, false,
++                false);
++        PlatformSecurityContext context = mock(PlatformSecurityContext.class);
++        when(context.authenticatedUser()).thenReturn(user);
++        return context;
++    }
++
++    private static Workbook centerWorkbook() {
++        Workbook workbook = new HSSFWorkbook();
++        // the handler resolves the office and staff names of every row against these sheets of the same workbook
++        Sheet officeSheet = workbook.createSheet(TemplatePopulateImportConstants.OFFICE_SHEET_NAME);
++        Row office = officeSheet.createRow(1);
++        office.createCell(0).setCellValue(1);
++        office.createCell(1).setCellValue(HEAD_OFFICE);
++        workbook.createSheet(TemplatePopulateImportConstants.STAFF_SHEET_NAME);
++
++        Sheet sheet = workbook.createSheet(TemplatePopulateImportConstants.CENTER_SHEET_NAME);
++        Row header = sheet.createRow(0);
++        header.createCell(CenterConstants.CENTER_NAME_COL).setCellValue("Center Name*");
++        header.createCell(CenterConstants.STATUS_COL).setCellValue("Status");
++        return workbook;
++    }
++
++    private static void addImportedCenter(Sheet sheet, int rowIndex) {
++        addCenter(sheet, rowIndex, false);
++        sheet.getRow(rowIndex).createCell(CenterConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_CELL_IMPORTED);
++    }
++
++    private static void addCenter(Sheet sheet, int rowIndex, boolean withMeeting) {
++        Row row = sheet.createRow(rowIndex);
++        row.createCell(CenterConstants.CENTER_NAME_COL).setCellValue("Center" + rowIndex);
++        row.createCell(CenterConstants.OFFICE_NAME_COL).setCellValue(HEAD_OFFICE);
++        row.createCell(CenterConstants.SUBMITTED_ON_DATE_COL).setCellValue(LocalDate.of(2024, 1, 15));
++        if (withMeeting) {
++            row.createCell(CenterConstants.MEETING_START_DATE_COL).setCellValue(LocalDate.of(2024, 1, 22));
++            row.createCell(CenterConstants.IS_REPEATING_COL).setCellValue(true);
++            row.createCell(CenterConstants.FREQUENCY_COL).setCellValue(TemplatePopulateImportConstants.FREQUENCY_WEEKLY);
++            row.createCell(CenterConstants.INTERVAL_COL).setCellValue(1);
++            row.createCell(CenterConstants.REPEATS_ON_DAY_COL).setCellValue(TemplatePopulateImportConstants.MONDAY);
++        }
++    }
++
++    private static String status(Sheet sheet, int rowIndex) {
++        return sheet.getRow(rowIndex).getCell(CenterConstants.STATUS_COL).getStringCellValue();
++    }
++
++    private static String failure(Sheet sheet, int rowIndex) {
++        return sheet.getRow(rowIndex).getCell(CenterConstants.FAILURE_COL).getStringCellValue();
++    }
++
++    private static long centerId(Sheet sheet, int rowIndex) {
++        return (long) sheet.getRow(rowIndex).getCell(CenterConstants.CENTER_ID_COL).getNumericCellValue();
++    }
++}
+diff --git a/fineract-provider/src/test/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandlerPermissionTest.java b/fineract-provider/src/test/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandlerPermissionTest.java
+new file mode 100644
+index 000000000..ffd33b1e4
+--- /dev/null
++++ b/fineract-provider/src/test/java/org/apache/fineract/infrastructure/bulkimport/importhandler/group/GroupImportHandlerPermissionTest.java
+@@ -0,0 +1,270 @@
++/**
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++package org.apache.fineract.infrastructure.bulkimport.importhandler.group;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.times;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++import java.time.LocalDate;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.function.Supplier;
++import org.apache.fineract.command.core.CommandDispatcher;
++import org.apache.fineract.infrastructure.bulkimport.constants.GroupConstants;
++import org.apache.fineract.infrastructure.bulkimport.constants.TemplatePopulateImportConstants;
++import org.apache.fineract.infrastructure.bulkimport.data.Count;
++import org.apache.fineract.infrastructure.businessdate.domain.BusinessDateType;
++import org.apache.fineract.infrastructure.core.domain.FineractPlatformTenant;
++import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
++import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
++import org.apache.fineract.portfolio.calendar.command.CalendarCreateCommand;
++import org.apache.fineract.portfolio.calendar.data.CalendarCreateResponse;
++import org.apache.fineract.portfolio.group.command.GroupCreateCommand;
++import org.apache.fineract.portfolio.group.data.GroupCreateResponse;
++import org.apache.fineract.useradministration.domain.AppUser;
++import org.apache.fineract.useradministration.domain.Permission;
++import org.apache.fineract.useradministration.domain.Role;
++import org.apache.poi.hssf.usermodel.HSSFWorkbook;
++import org.apache.poi.ss.usermodel.Row;
++import org.apache.poi.ss.usermodel.Sheet;
++import org.apache.poi.ss.usermodel.Workbook;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.security.core.userdetails.User;
++
++/**
++ * FINERACT-3242: the group import must check the same permissions as creating a group and its collection meeting
++ * through the API (CREATE_GROUP, CREATE_CALENDAR, or ALL_FUNCTIONS).
++ */
++class GroupImportHandlerPermissionTest {
++
++    private static final String HEAD_OFFICE = "Head Office";
++    private static final long CREATED_GROUP_ID = 42L;
++
++    @BeforeEach
++    void setUp() {
++        ThreadLocalContextUtil.setTenant(new FineractPlatformTenant(1L, "default", "Default", "UTC", null));
++        ThreadLocalContextUtil.setBusinessDates(new HashMap<>(Map.of(BusinessDateType.BUSINESS_DATE, LocalDate.of(2026, 11, 28))));
++    }
++
++    @AfterEach
++    void tearDown() {
++        ThreadLocalContextUtil.reset();
++    }
++
++    @Test
++    void userWithoutCreateGroupPermissionFailsEveryRowAndDispatchesNothing() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingGroups();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "GROUP", "READ"));
++
++        try (Workbook workbook = groupWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++            addGroup(sheet, 1, false);
++            addGroup(sheet, 2, true);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++            assertThat(status(sheet, 2)).isEqualTo(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++            assertThat(failure(sheet, 1)).isEqualTo("User has no authority to create groups");
++            assertThat(failure(sheet, 2)).isEqualTo("User has no authority to create groups");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(2);
++            verifyNoInteractions(dispatcher);
++        }
++    }
++
++    @Test
++    void userWithoutCreateGroupPermissionKeepsRowsAnEarlierRunCreated() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingGroups();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "GROUP", "READ"));
++
++        try (Workbook workbook = groupWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++            addImportedGroup(sheet, 1);
++            addGroup(sheet, 2, true);
++            sheet.getRow(2).createCell(GroupConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            sheet.getRow(2).createCell(GroupConstants.GROUP_ID_COL).setCellValue(CREATED_GROUP_ID);
++            addGroup(sheet, 3, false);
++            sheet.getRow(3).createCell(GroupConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_CELL_IMPORTED);
++            assertThat(status(sheet, 2)).isEqualTo(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            assertThat(groupId(sheet, 2)).isEqualTo(CREATED_GROUP_ID);
++            assertThat(failure(sheet, 2)).isEqualTo("User has no authority to create groups");
++            assertThat(status(sheet, 3)).isEqualTo(TemplatePopulateImportConstants.STATUS_CREATION_FAILED);
++            assertThat(failure(sheet, 3)).isEqualTo("User has no authority to create groups");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(2);
++            verifyNoInteractions(dispatcher);
++        }
++    }
++
++    @Test
++    void userWithoutCreateCalendarPermissionGetsGroupButMeetingFails() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingGroups();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "GROUP", "CREATE"));
++
++        try (Workbook workbook = groupWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++            addGroup(sheet, 1, true);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            verify(dispatcher, times(1)).dispatch(any(GroupCreateCommand.class));
++            verify(dispatcher, never()).dispatch(any(CalendarCreateCommand.class));
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            assertThat(groupId(sheet, 1)).isEqualTo(CREATED_GROUP_ID);
++            assertThat(failure(sheet, 1)).isEqualTo("User has no authority to create meetings");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(1);
++        }
++    }
++
++    @Test
++    void reuploadedMeetingFailedRowWithoutCreateCalendarPermissionKeepsGroupIdAndDispatchesNothing() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingGroups();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "GROUP", "CREATE"));
++
++        try (Workbook workbook = groupWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++            addGroup(sheet, 1, true);
++            sheet.getRow(1).createCell(GroupConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            sheet.getRow(1).createCell(GroupConstants.GROUP_ID_COL).setCellValue(CREATED_GROUP_ID);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            verifyNoInteractions(dispatcher);
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_MEETING_FAILED);
++            assertThat(groupId(sheet, 1)).isEqualTo(CREATED_GROUP_ID);
++            assertThat(failure(sheet, 1)).isEqualTo("User has no authority to create meetings");
++            assertThat(count.getSuccessCount()).isZero();
++            assertThat(count.getErrorCount()).isEqualTo(1);
++        }
++    }
++
++    @Test
++    void userWithCreateGroupAndCreateCalendarImportsGroupAndMeeting() throws Exception {
++        CommandDispatcher dispatcher = dispatcherCreatingGroups();
++        PlatformSecurityContext context = contextFor(new Permission("portfolio_group", "GROUP", "CREATE"),
++                new Permission("portfolio", "CALENDAR", "CREATE"));
++
++        try (Workbook workbook = groupWorkbook()) {
++            Sheet sheet = workbook.getSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++            addGroup(sheet, 1, true);
++
++            Count count = handler(dispatcher, context).process(workbook, "en", "dd MMMM yyyy");
++
++            verify(dispatcher, times(1)).dispatch(any(GroupCreateCommand.class));
++            verify(dispatcher, times(1)).dispatch(any(CalendarCreateCommand.class));
++            assertThat(status(sheet, 1)).isEqualTo(TemplatePopulateImportConstants.STATUS_CELL_IMPORTED);
++            assertThat(count.getSuccessCount()).isEqualTo(1);
++            assertThat(count.getErrorCount()).isZero();
++        }
++    }
++
++    private static GroupImportHandler handler(CommandDispatcher dispatcher, PlatformSecurityContext context) {
++        return new GroupImportHandler(dispatcher, context);
++    }
++
++    @SuppressWarnings({ "unchecked", "rawtypes" })
++    private static CommandDispatcher dispatcherCreatingGroups() {
++        CommandDispatcher dispatcher = mock(CommandDispatcher.class);
++        when(dispatcher.dispatch(any())).thenAnswer(invocation -> {
++            if (invocation.getArgument(0) instanceof CalendarCreateCommand) {
++                return (Supplier) CalendarCreateResponse::new;
++            }
++            return (Supplier) () -> GroupCreateResponse.builder().resourceId(CREATED_GROUP_ID).officeId(1L).groupId(CREATED_GROUP_ID)
++                    .build();
++        });
++        return dispatcher;
++    }
++
++    private static PlatformSecurityContext contextFor(Permission... permissions) {
++        Role role = new Role("test-role", "test role");
++        for (Permission permission : permissions) {
++            role.updatePermission(permission, true);
++        }
++        User springUser = new User("importer", "pass", List.of());
++        AppUser user = new AppUser(null, springUser, new HashSet<>(Set.of(role)), "importer@example.org", "Import", "User", null, false,
++                false);
++        PlatformSecurityContext context = mock(PlatformSecurityContext.class);
++        when(context.authenticatedUser()).thenReturn(user);
++        return context;
++    }
++
++    private static Workbook groupWorkbook() {
++        Workbook workbook = new HSSFWorkbook();
++        // the handler resolves the office and staff names of every row against these sheets of the same workbook
++        Sheet officeSheet = workbook.createSheet(TemplatePopulateImportConstants.OFFICE_SHEET_NAME);
++        Row office = officeSheet.createRow(1);
++        office.createCell(0).setCellValue(1);
++        office.createCell(1).setCellValue(HEAD_OFFICE);
++        workbook.createSheet(TemplatePopulateImportConstants.STAFF_SHEET_NAME);
++
++        Sheet sheet = workbook.createSheet(TemplatePopulateImportConstants.GROUP_SHEET_NAME);
++        Row header = sheet.createRow(0);
++        header.createCell(GroupConstants.NAME_COL).setCellValue("Group Name*");
++        header.createCell(GroupConstants.STATUS_COL).setCellValue("Status");
++        return workbook;
++    }
++
++    private static void addImportedGroup(Sheet sheet, int rowIndex) {
++        addGroup(sheet, rowIndex, false);
++        sheet.getRow(rowIndex).createCell(GroupConstants.STATUS_COL).setCellValue(TemplatePopulateImportConstants.STATUS_CELL_IMPORTED);
++    }
++
++    private static void addGroup(Sheet sheet, int rowIndex, boolean withMeeting) {
++        Row row = sheet.createRow(rowIndex);
++        row.createCell(GroupConstants.NAME_COL).setCellValue("Group" + rowIndex);
++        row.createCell(GroupConstants.OFFICE_NAME_COL).setCellValue(HEAD_OFFICE);
++        row.createCell(GroupConstants.SUBMITTED_ON_DATE_COL).setCellValue(LocalDate.of(2024, 1, 15));
++        if (withMeeting) {
++            row.createCell(GroupConstants.MEETING_START_DATE_COL).setCellValue(LocalDate.of(2024, 1, 22));
++            row.createCell(GroupConstants.IS_REPEATING_COL).setCellValue(true);
++            row.createCell(GroupConstants.FREQUENCY_COL).setCellValue(TemplatePopulateImportConstants.FREQUENCY_WEEKLY);
++            row.createCell(GroupConstants.INTERVAL_COL).setCellValue(1);
++            row.createCell(GroupConstants.REPEATS_ON_DAY_COL).setCellValue(TemplatePopulateImportConstants.MONDAY);
++        }
++    }
++
++    private static String status(Sheet sheet, int rowIndex) {
++        return sheet.getRow(rowIndex).getCell(GroupConstants.STATUS_COL).getStringCellValue();
++    }
++
++    private static String failure(Sheet sheet, int rowIndex) {
++        return sheet.getRow(rowIndex).getCell(GroupConstants.FAILURE_COL).getStringCellValue();
++    }
++
++    private static long groupId(Sheet sheet, int rowIndex) {
++        return (long) sheet.getRow(rowIndex).getCell(GroupConstants.GROUP_ID_COL).getNumericCellValue();
++    }
++}
+diff --git a/fineract-provider/src/test/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationCoverageTest.java b/fineract-provider/src/test/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationCoverageTest.java
+index 89591fdf2..e5630f92a 100644
+--- a/fineract-provider/src/test/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationCoverageTest.java
++++ b/fineract-provider/src/test/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationCoverageTest.java
+@@ -90,6 +90,7 @@ class ApiAuthorizationCoverageTest {
+     private static final String OWN_DATA = "only the data of the authenticated user";
+     private static final String IMPORT_TEMPLATE = "bulk import template download: BulkImportWorkbookPopulatorServiceImpl checks the read permissions of the data in the workbook";
+     private static final String IMPORT_UPLOAD = "bulk import upload: the import handler submits every row through logCommandSource, which checks the command permission";
++    private static final String IMPORT_UPLOAD_DISPATCHER = "bulk import upload: the import handler dispatches through CommandDispatcher, which checks no permission, so the handler checks the create permissions itself";
+     private static final String LOAN_POINT_IN_TIME = "LoansPointInTimeApiDelegate checks READ_LOAN";
+     private static final String SAVINGS_TRANSACTION_SEARCH = "SavingsAccountTransactionsSearchServiceImpl checks READ_SAVINGSACCOUNT";
+     private static final String DATATABLE_READ = "DatatableReadServiceImpl checks or filters by the READ_<datatable> permission";
+@@ -123,16 +124,17 @@ class ApiAuthorizationCoverageTest {
+             Map.entry("GET /api/v1/savingsaccounts/transactions/downloadtemplate", IMPORT_TEMPLATE),
+             Map.entry("GET /api/v1/users/downloadtemplate", IMPORT_TEMPLATE),
+             Map.entry("POST /api/v1/accounts/{type}/uploadtemplate", IMPORT_UPLOAD),
+-            Map.entry("POST /api/v1/centers/uploadtemplate", IMPORT_UPLOAD),
++            Map.entry("POST /api/v1/centers/uploadtemplate", IMPORT_UPLOAD_DISPATCHER),
+             Map.entry("POST /api/v1/clients/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/fixeddepositaccounts/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/fixeddepositaccounts/transaction/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/glaccounts/uploadtemplate", IMPORT_UPLOAD),
+-            Map.entry("POST /api/v1/groups/uploadtemplate", IMPORT_UPLOAD),
++            Map.entry("POST /api/v1/groups/uploadtemplate", IMPORT_UPLOAD_DISPATCHER),
+             Map.entry("POST /api/v1/loans/{loanId}/guarantors/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/journalentries/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/loans/repayments/uploadtemplate", IMPORT_UPLOAD),
+-            Map.entry("POST /api/v1/loans/uploadtemplate", IMPORT_UPLOAD), Map.entry("POST /api/v1/offices/uploadtemplate", IMPORT_UPLOAD),
++            Map.entry("POST /api/v1/loans/uploadtemplate", IMPORT_UPLOAD),
++            Map.entry("POST /api/v1/offices/uploadtemplate", IMPORT_UPLOAD_DISPATCHER),
+             Map.entry("POST /api/v1/recurringdepositaccounts/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/recurringdepositaccounts/transactions/uploadtemplate", IMPORT_UPLOAD),
+             Map.entry("POST /api/v1/savingsaccounts/uploadtemplate", IMPORT_UPLOAD),

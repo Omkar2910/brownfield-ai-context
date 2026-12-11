@@ -107,7 +107,7 @@ offers to open it).
 | | |
 | --- | --- |
 | **You say** | `/ctx-create`, one repo per chat, services first: orders-service, billing-service, then orders-ui |
-| **You give** | Answers to five questions in one message: what new joiners get wrong, which platform rules apply, what looks wrong but is deliberate, what an agent must never touch, and what kind of repo this is. Your answers are what the code can't say |
+| **You give** | Answers to five questions, asked one at a time with a proposed answer to confirm: which mistakes reviewers keep correcting, which platform rules apply, what looks wrong but is deliberate, what an agent must never touch, and what kind of repo this is. Your answers are what the code can't say |
 | **The agent does** | Reads the code (commands, layout, integrations, conventions, comments that explain why). Writes `AGENTS.md` (about 100 lines at most), 2–4 rule files per layer, `docs/context/architecture.md`, `known-traps.md` and `CLAUDE.md`. Prunes every line that fails the checklist, and names the code each fact is about in backticks |
 | **You review** | Every line, like code. Delete anything generic or wrong. Expect about an hour per repo |
 

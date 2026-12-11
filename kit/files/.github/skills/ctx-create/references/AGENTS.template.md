@@ -29,7 +29,7 @@ Read this file first. Open the files under "Where to look" only when the task ne
 - Area pages for complex flows (added as stories need them): docs/context/<area>.md
 - Current behaviour specs: openspec/specs/
 - Past stories (openspec/changes/archive/, docs/stories/): history only; do not read unless asked.
-- Story workflow: /ctx-story-start → /opsx-propose → review → /opsx-apply → /ctx-story-finish → /opsx-archive
+- Story workflow: the ctx-dev agent ("start story <id>") runs it all, OpenSpec included; or /ctx-story-start → plan → build → /ctx-story-finish
 - A bug: /ctx-bug-start <id> (reproduce with a failing test, root cause, smallest fix, then /ctx-story-finish).
 - Review before a pull request: /ctx-pr-review, in a fresh chat.
 

@@ -54,7 +54,7 @@ Three ideas behind it, all from published studies of coding agents:
  build code map (Graphify)             /opsx-propose       proposal, spec changes, design (if
      │                                        │            needed), tasks: OpenSpec's own documents
  /ctx-create                    YOU REVIEW          ← the most important step
-     │                                 ctx-design-reviewer     fresh-eyes check of the plan
+     │                                 ctx-plan-reviewer     fresh-eyes check of the plan
  review + commit                              │
      │                                 /opsx-apply         agent codes task by task
  doctor: is it all wired up?                  │
@@ -165,8 +165,8 @@ What it adds:
 | `.github/skills/ctx-bug-start/` | Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix |
 | `.github/skills/ctx-pr-review/` | Reviews a branch or pull request against the repo's rules, pages and checks; never approves |
 | `.github/skills/ctx-onboard/` | 15-minute tour for a new team member |
-| `.github/agents/ctx-steward.agent.md` | An agent that only maintains context files |
-| `.github/agents/ctx-design-reviewer.agent.md` | A read-only agent that reviews a story's plan with fresh eyes before code |
+| `.github/agents/ctx-context.agent.md` | An agent that only maintains context files |
+| `.github/agents/ctx-plan-reviewer.agent.md` | A read-only agent that reviews a story's plan with fresh eyes before code |
 | `.ai-kit/context-tools.cjs` | The context tool: check, status, doctor, readiness, and the hooks (one script, no dependencies) |
 | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | `.github/hooks/ai-context.json` | Copilot agent hooks (Claude Code: `.claude/settings.json`) |
@@ -219,7 +219,7 @@ acceptance checks, approach if needed, test-first tasks) and waits for your appr
 2. Open the Chat view, switch to **Agent** mode, and pick your model (for example Claude Sonnet 5.5).
 3. Run **Chat: Open Customizations** from the Command Palette. You should see:
    - **Skills:** `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`, plus the `openspec-*` skills
-   - **Agents:** `ctx-steward`, `ctx-design-reviewer`
+   - **Agents:** `ctx-context`, `ctx-plan-reviewer`
    - **MCP servers:** `graphify` (open the MCP view or run **MCP: List Servers**, start it, and trust it the first time)
    - **Hooks:** `ai-context.json` (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)
 4. Type `/` in the chat box: the skills and the `/opsx-*` commands should appear.
@@ -239,8 +239,8 @@ In agent mode, type:
 /ctx-create
 ```
 
-The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions (what do new joiners get
-wrong, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
+The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions one at a time, each with its own proposed answer to confirm (which mistakes reviewers
+keep correcting, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
 writes `AGENTS.md`, two to four scoped rule files and two pages in `docs/context/`.
 
 **Your job is to review and cut.** For every line ask: *would someone find this in a minute by
@@ -429,7 +429,7 @@ It says the change already exists (`/ctx-story-start` created it): choose **cont
 - `tasks.md`: small, ordered steps, each starting with its test? Does every scenario have a task that tests it, including the denied, empty, large and failure cases?
 - If your team has its own technical design or test-scenario skill, run it now and review its output too.
 
-**Then get a fresh-eyes review.** `/ctx-story-start` asks the `ctx-design-reviewer` agent to read the change with no
+**Then get a fresh-eyes review.** `/ctx-story-start` asks the `ctx-plan-reviewer` agent to read the change with no
 memory of this chat (Claude Code runs it as a subagent; in VS Code pick it in the agent list in a new chat
 and give it the change id; in Codex start a new session and use the `ctx-design-review` skill). It reports
 requirements without a test, files that don't exist, rules the design breaks and missing context updates.
@@ -491,7 +491,7 @@ with the code and you don't need a second PR to a protected main branch. (Teams 
 after merge can; it just means one more small PR.) The story's documents stay there
 (`openspec/changes/archive/<date>-<change-id>/`); link them from the work item or copy them to your wiki if
 your process asks for that.
-At the end of the sprint, select the **ctx-steward** agent and type `sprint-digest`.
+At the end of the sprint, select the **ctx-context** agent and type `sprint-digest`.
 
 ### Rough timeline for a 3–5 day story
 
@@ -597,7 +597,7 @@ is a safe sandbox (made-up services, no company code) if you need to demo withou
 | **AGENTS.md** | A file at the repo root that Copilot (and most other agents) reads on every request |
 | **Instructions file** | A rules file that is loaded only when the agent touches matching files (`applyTo`) |
 | **Skill** | A folder with step-by-step instructions the agent follows when you call `/skill-name` |
-| **Custom agent** | A named agent with its own instructions and limited tools (here: `ctx-steward`) |
+| **Custom agent** | A named agent with its own instructions and limited tools (here: `ctx-context`) |
 | **Hook** | A small script the editor runs at a moment in the agent's work (session start, after an edit, before finishing) |
 | **Fresh-eyes review** | A review by an agent that has not seen the conversation that wrote the plan, so it judges the documents alone |
 | **Code map** | Graphify's local graph of classes, calls and dependencies (`graphify-out/`) |

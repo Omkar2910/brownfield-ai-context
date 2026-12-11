@@ -1,0 +1,1032 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index e569554c..1d642e4a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -50,6 +50,7 @@ Read this file first. Open the files under "Where to look" only when the task ne
+ - Architecture, areas and request flow: docs/context/architecture.md
+ - Known traps (read before changing HTTP, dates, routing, translations or teller cash code):
+   docs/context/known-traps.md
++- Clients and Loans list search (3-character minimum, debounce, hint): docs/context/list-search.md
+ - How this repo builds things: docs/context/patterns/ (feature module, Fineract form submit, translation key)
+ - Turning a Figma frame, HTML export or screenshot into code: docs/context/design-system.md
+ - Rules per area: .claude/rules/ (loaded automatically for matching files)
+diff --git a/docs/context/known-traps.md b/docs/context/known-traps.md
+index 13eb9a97..2ed5ac36 100644
+--- a/docs/context/known-traps.md
++++ b/docs/context/known-traps.md
+@@ -14,9 +14,11 @@ Read before changing HTTP calls, dates, routing, translations, runtime settings
+    not exist; the real files are `src/assets/translations/*.json`. Edit the locale files in
+    `src/assets/translations/` by hand, all 14 of them. (`skills/SKILL.md` still tells you to run the script.)
+    [anchor: package.json]
+-2. **Unit tests do not block CI, on purpose and for now.** `unit-tests.yml` has `continue-on-error: true`
+-   because two tests in `clients.component.spec.ts` fail on `dev`. A red unit-test job will not stop a PR, so
+-   run `npm test` yourself; do not delete or skip those two tests to make it green.
++2. **Unit tests do not block CI, for now.** `unit-tests.yml` has `continue-on-error: true`. Its comment says
++   two tests in `clients.component.spec.ts` fail on `dev`, but that is out of date: neither test it describes
++   is in the file any more, and every test in it passes (checked in WEB-1598, base `ebade21e`). A red
++   unit-test job still will not stop a PR, so run `npm test` yourself, and never delete or skip a failing test
++   to make it green. Making the job block again is a `.github/workflows/` change for the maintainers.
+    [anchor: src/app/clients/clients.component.spec.ts]
+ 3. **URLs are hash-based on purpose** (`useHash: true`). Links and redirects look like `#/clients/1`.
+    `docs/routing.md` describes HTML5 URLs and is out of date. [anchor: src/app/app-routing.module.ts]
+diff --git a/docs/context/list-search.md b/docs/context/list-search.md
+new file mode 100644
+index 00000000..0df09bf2
+--- /dev/null
++++ b/docs/context/list-search.md
+@@ -0,0 +1,73 @@
++---
++type: Area Guide
++status: draft
++dimension: architecture
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Clients and Loans list search: how it works
++
++Written in story WEB-1598. A draft for the area's owner to review.
++
++## Purpose
++
++The search box above the Clients list and the Loans list. Clients searches on the server; Loans filters
++rows already loaded in the browser. Both start only from 3 characters (spaces at the ends not counted).
++
++## Flow
++
++1. Both lists turn the typed text into a search term with `searchTerm()`: trimmed, or `''` below
++   `MIN_SEARCH_LENGTH` (3). `isSearchTooShort()` (1 or 2 characters) drives `showMinLengthHint` and the hint
++   `labels.text.SearchMinLength` with `{{count}}`. [anchor: src/app/core/utils/search-text.ts]
++2. Clients: `ClientsComponent.onSearchInput` (and `onCompositionEnd` after an IME composition) pushes the
++   term to `searchInput$`; after `DEBOUNCE_MS` (500 ms) the subscriber calls `runSearch(term)` only when
++   `term !== filterText`. [anchor: src/app/clients/clients.component.ts]
++3. Clients: Enter calls `search()` and × calls `clearSearch()`; both call `runSearch()` directly, not through
++   `searchInput$`.
++4. Clients: `runSearch` sets `filterText`, resets the paginator or calls `getClients()`, which calls
++   `ClientsService.searchByText(filterText, page, size, sortAttribute, sortDirection)`:
++   `POST /v2/clients/search` with `request.text`. Sorting, paging and the status filter reuse `filterText`.
++5. Loans: `LoansComponent.onSearchInput` pushes `searchTerm(value).toLowerCase()` to `searchInput$`
++   (200 ms debounce, `distinctUntilChanged`); the subscriber sets `filterText` and calls `applyView()`,
++   which filters `allLoans` on `_search` with the office, product, closed-accounts and column filters.
++   No request carries the loan search text. [anchor: src/app/loans/loans.component.ts]
++
++## Rules the code enforces
++
++- A text of 1 or 2 characters, or only spaces, counts as an empty field: the full list. Fewer Fineract
++  requests on large installations (WEB-1598).
++- No request or re-filter when the term equals `filterText` (the full list already shown).
++- Enter on a truly empty field still reloads the full Clients list (`search('')`).
++- The Clients hint sits in an always-rendered `aria-live="polite"` region (`.search-hint-region`); the Loans
++  `<mat-hint>` is announced by Material's own subscript wrapper. Both are placed absolutely so the toolbar
++  does not grow (`_entity-list.scss`, `loans.component.scss`).
++
++## Edge cases and errors
++
++- `environment.preloadClients` decides whether the full Clients list loads on open; with it off, Enter on
++  1 or 2 characters does nothing (today it is always on).
++- A failed Clients request is logged with `console.error` and stops the spinner (`loadClientsPage`); any
++  alert comes from `ErrorHandlerInterceptor`, as for every call.
++
++## Traps
++
++- Clients must not put `distinctUntilChanged` back on `searchInput$`: Enter and × change `filterText`
++  without going through the stream, so it would drop a retyped text as unchanged and leave the list
++  unfiltered under it. The `filterText` check does the job. [anchor: src/app/clients/clients.component.ts]
++- `loans.component.ts` imports `exceljs`, which does not load under Jest: a spec for it mocks `exceljs`.
++  [anchor: src/app/loans/loans.component.spec.ts]
++
++## Tests that cover it
++
++- `src/app/core/utils/search-text.spec.ts`
++- `src/app/clients/clients.component.spec.ts` (describes "debounce search" and "minimum search length")
++- `src/app/loans/loans.component.spec.ts`
++- `src/app/core/utils/translations.spec.ts` (the hint key in every locale)
++
++## Unverified
++
++- The hint's position, the toolbar height, long locales, narrow widths and the dark theme have only been
++  checked in jsdom, not in a browser.
++- Seven client lookups elsewhere (guarantor, account transfer, group members and others) wait for 2
++  characters with their own code; they do not use `searchTerm()`.
+diff --git a/src/app/clients/clients.component.html b/src/app/clients/clients.component.html
+index b86e6e38..82f907a1 100644
+--- a/src/app/clients/clients.component.html
++++ b/src/app/clients/clients.component.html
+@@ -18,11 +18,19 @@
+         type="text"
+         #searchInput
+         placeholder="{{ 'labels.text.SearchByClient' | translate }}"
++        [attr.aria-describedby]="showMinLengthHint ? 'clients-search-hint' : null"
+         (input)="onSearchInput(searchInput.value)"
+         (keydown.enter)="search(searchInput.value)"
+         (compositionstart)="onCompositionStart()"
+         (compositionend)="onCompositionEnd(searchInput.value)"
+       />
++      <span class="search-hint-region" aria-live="polite" aria-atomic="true">
++        @if (showMinLengthHint) {
++          <span id="clients-search-hint" class="search-hint">
++            {{ 'labels.text.SearchMinLength' | translate: { count: minSearchLength } }}
++          </span>
++        }
++      </span>
+       @if (searchInput.value) {
+         <button
+           type="button"
+diff --git a/src/app/clients/clients.component.spec.ts b/src/app/clients/clients.component.spec.ts
+index f4fe95bd..bcb32b80 100644
+--- a/src/app/clients/clients.component.spec.ts
++++ b/src/app/clients/clients.component.spec.ts
+@@ -11,7 +11,7 @@ import { of, Subject, throwError } from 'rxjs';
+ import { ClientsComponent, DEBOUNCE_MS } from './clients.component';
+ import { ClientsService } from './clients.service';
+ import { AuthenticationService } from 'app/core/authentication/authentication.service';
+-import { TranslateModule } from '@ngx-translate/core';
++import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+ import { Router, UrlTree, provideRouter } from '@angular/router';
+ import { FaIconLibrary } from '@fortawesome/angular-fontawesome';
+@@ -601,3 +601,224 @@ describe('ClientsComponent — removed Show Closed Accounts toggle', () => {
+     expect(fixture.nativeElement.querySelector('.list-row')).toBeTruthy();
+   });
+ });
++
++describe('ClientsComponent — minimum search length', () => {
++  let fixture: ComponentFixture<ClientsComponent>;
++  let clientsService: jest.Mocked<ClientsService>;
++
++  const emptyPage = { content: [] as any[], totalElements: 0, numberOfElements: 0 };
++
++  const input = (): HTMLInputElement => fixture.nativeElement.querySelector('.search input');
++  const hint = (): HTMLElement | null => fixture.nativeElement.querySelector('.search-hint');
++
++  /** Types like a user: sets the value and fires the input event the template listens to. */
++  const type = (value: string) => {
++    input().value = value;
++    input().dispatchEvent(new Event('input'));
++    fixture.detectChanges();
++  };
++
++  const pressEnter = () => {
++    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
++    fixture.detectChanges();
++  };
++
++  beforeEach(async () => {
++    jest.useFakeTimers();
++
++    clientsService = {
++      searchByText: jest.fn(() => of(emptyPage))
++    } as any;
++
++    const authService = { getCredentials: jest.fn(() => ({ permissions: ['ALL_FUNCTIONS'] })) } as any;
++
++    await TestBed.configureTestingModule({
++      imports: [
++        ClientsComponent,
++        TranslateModule.forRoot()
++      ],
++      providers: [
++        { provide: ClientsService, useValue: clientsService },
++        { provide: AuthenticationService, useValue: authService },
++        provideAnimationsAsync(),
++        provideRouter([])
++      ]
++    }).compileComponents();
++
++    TestBed.inject(FaIconLibrary).addIcons(faDownload, faPlus, faStop);
++    const translate = TestBed.inject(TranslateService);
++    translate.setTranslation('en', {
++      labels: { text: { SearchMinLength: 'Type at least {{count}} characters to search' } }
++    });
++    translate.use('en');
++
++    fixture = TestBed.createComponent(ClientsComponent);
++    fixture.detectChanges();
++
++    // The full list is shown (preloadClients); start counting from here.
++    clientsService.searchByText.mockClear();
++  });
++
++  afterEach(() => {
++    jest.useRealTimers();
++  });
++
++  it('does not search for 1 or 2 characters', () => {
++    type('a');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('ab');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++  });
++
++  it('does not count spaces at the ends and sends the trimmed text', () => {
++    type(' ab ');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++
++    type('  abc ');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(1);
++    expect(clientsService.searchByText).toHaveBeenCalledWith('abc', 0, expect.any(Number), '', '');
++  });
++
++  it('goes back to the full list with one request when the text drops below 3 characters', () => {
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('am');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(2);
++    expect(clientsService.searchByText).toHaveBeenLastCalledWith('', 0, expect.any(Number), '', '');
++  });
++
++  it('sends no request for a short text while the full list is shown', () => {
++    type('a');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('ab');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('am');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('a');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(2);
++  });
++
++  it('does not search on Enter with 1 or 2 characters and shows the hint', () => {
++    type('ab');
++    pressEnter();
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(hint()?.textContent?.trim()).toBe('Type at least 3 characters to search');
++  });
++
++  it('goes back to the full list with one request on Enter with 1 or 2 characters after a search', () => {
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('am');
++    pressEnter();
++
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(2);
++    expect(clientsService.searchByText).toHaveBeenLastCalledWith('', 0, expect.any(Number), '', '');
++
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(2);
++  });
++
++  it('does not search when an IME composition ends with 1 or 2 characters', () => {
++    input().dispatchEvent(new CompositionEvent('compositionstart'));
++    input().value = 'مر';
++    input().dispatchEvent(new Event('input'));
++    input().dispatchEvent(new CompositionEvent('compositionend'));
++    fixture.detectChanges();
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(hint()).not.toBeNull();
++  });
++
++  it('still loads the full list when Enter is pressed on an empty field', () => {
++    type('');
++    pressEnter();
++
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(1);
++    expect(clientsService.searchByText).toHaveBeenCalledWith('', 0, expect.any(Number), '', '');
++    expect(hint()).toBeNull();
++  });
++
++  it('shows the hint only while 1 or 2 characters are typed', () => {
++    type('ab');
++    expect(hint()?.textContent?.trim()).toBe('Type at least 3 characters to search');
++    expect(hint()?.id).toBe('clients-search-hint');
++    expect(input().getAttribute('aria-describedby')).toBe('clients-search-hint');
++
++    for (const value of [
++      '',
++      '  ',
++      'abc'
++    ]) {
++      type(value);
++      expect(hint()).toBeNull();
++      expect(input().hasAttribute('aria-describedby')).toBe(false);
++    }
++  });
++
++  it('hides the hint when the search is cleared', () => {
++    type('ab');
++    expect(hint()).not.toBeNull();
++
++    (fixture.nativeElement.querySelector('.search-clear') as HTMLButtonElement).click();
++    fixture.detectChanges();
++
++    expect(input().value).toBe('');
++    expect(hint()).toBeNull();
++  });
++
++  it('sends no request on Enter with only spaces while the full list is shown', () => {
++    type('   ');
++    pressEnter();
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(hint()).toBeNull();
++  });
++
++  it('searches again when the same text is typed after Enter with 1 or 2 characters', () => {
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    type('am');
++    pressEnter();
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(3);
++    expect(clientsService.searchByText).toHaveBeenLastCalledWith('amara', 0, expect.any(Number), '', '');
++  });
++
++  it('searches again when the same text is typed after the search was cleared', () => {
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    (fixture.nativeElement.querySelector('.search-clear') as HTMLButtonElement).click();
++    fixture.detectChanges();
++    type('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(3);
++    expect(clientsService.searchByText).toHaveBeenLastCalledWith('amara', 0, expect.any(Number), '', '');
++  });
++
++  it('announces the hint through a polite live region that is always rendered', () => {
++    const region = (): HTMLElement | null => fixture.nativeElement.querySelector('.search [aria-live="polite"]');
++    expect(region()).not.toBeNull();
++    expect(region()?.textContent?.trim()).toBe('');
++
++    type('ab');
++    expect(region()?.contains(hint())).toBe(true);
++    expect(region()?.textContent?.trim()).toBe('Type at least 3 characters to search');
++  });
++});
+diff --git a/src/app/clients/clients.component.ts b/src/app/clients/clients.component.ts
+index 38b7f07b..0154ad6f 100644
+--- a/src/app/clients/clients.component.ts
++++ b/src/app/clients/clients.component.ts
+@@ -21,7 +21,7 @@ import { MatTableDataSource } from '@angular/material/table';
+ 
+ /** rxjs Imports */
+ import { Subject, Subscription, from, of } from 'rxjs';
+-import { debounceTime, distinctUntilChanged, mergeMap, map, catchError } from 'rxjs/operators';
++import { debounceTime, mergeMap, map, catchError } from 'rxjs/operators';
+ 
+ /** Custom Services */
+ import { environment } from '../../environments/environment';
+@@ -32,6 +32,7 @@ import { LegalFormId } from './models/legal-form.enum';
+ import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
+ import { DateFormatPipe } from '../pipes/date-format.pipe';
+ import { nameInitials } from 'app/core/utils/name-initials';
++import { MIN_SEARCH_LENGTH, isSearchTooShort, searchTerm } from 'app/core/utils/search-text';
+ import { PageLoaderComponent } from '../shared/page-loader/page-loader.component';
+ 
+ export const DEBOUNCE_MS = 500;
+@@ -167,6 +168,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
+   currentPage = 0;
+   filterText = '';
+ 
++  /** Fewest characters a search starts with; shown in the hint. */
++  readonly minSearchLength = MIN_SEARCH_LENGTH;
++  /** True while 1 or 2 characters are typed: the hint asks for more and no search runs. */
++  showMinLengthHint = false;
++
+   sortAttribute = '';
+   sortDirection = '';
+ 
+@@ -191,13 +197,13 @@ export class ClientsComponent implements OnInit, OnDestroy {
+   private allRowsQuery: { filterText: string; sortAttribute: string; sortDirection: string } | null = null;
+ 
+   ngOnInit() {
+-    this.searchInput$
+-      .pipe(debounceTime(DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+-      .subscribe((value) => {
+-        if (value !== this.filterText) {
+-          this.search(value);
+-        }
+-      });
++    // No distinctUntilChanged: Enter and × set filterText without going through searchInput$,
++    // so it would drop a retyped text as unchanged. The filterText check below skips repeats.
++    this.searchInput$.pipe(debounceTime(DEBOUNCE_MS), takeUntilDestroyed(this.destroyRef)).subscribe((term) => {
++      if (term !== this.filterText) {
++        this.runSearch(term);
++      }
++    });
+ 
+     if (environment.preloadClients) {
+       this.getClients();
+@@ -209,8 +215,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
+   }
+ 
+   onSearchInput(value: string) {
++    this.showMinLengthHint = isSearchTooShort(value);
+     if (this.isComposing) return;
+-    this.searchInput$.next(value);
++    this.searchInput$.next(searchTerm(value));
+   }
+ 
+   onCompositionStart(): void {
+@@ -219,17 +226,31 @@ export class ClientsComponent implements OnInit, OnDestroy {
+ 
+   onCompositionEnd(value: string): void {
+     this.isComposing = false;
+-    this.searchInput$.next(value);
++    this.showMinLengthHint = isSearchTooShort(value);
++    this.searchInput$.next(searchTerm(value));
+   }
+ 
+   clearSearch(searchInput: HTMLInputElement) {
+     searchInput.value = '';
+-    this.search('');
++    this.showMinLengthHint = false;
++    this.runSearch('');
+   }
+ 
++  /**
++   * Enter: searches now. A text shorter than MIN_SEARCH_LENGTH (or only spaces) counts as empty,
++   * so it goes back to the full list, and sends nothing when that is already shown.
++   * A truly empty field still reloads the full list, as before.
++   */
+   search(value: string) {
++    this.showMinLengthHint = isSearchTooShort(value);
++    const term = searchTerm(value);
++    if (value !== '' && term === '' && this.filterText === '') return;
++    this.runSearch(term);
++  }
++
++  private runSearch(term: string) {
+     this.invalidateAllRows();
+-    this.filterText = value;
++    this.filterText = term;
+     if (this.currentPage !== 0) {
+       this.resetPaginator();
+       return;
+diff --git a/src/app/core/utils/search-text.spec.ts b/src/app/core/utils/search-text.spec.ts
+new file mode 100644
+index 00000000..701ac492
+--- /dev/null
++++ b/src/app/core/utils/search-text.spec.ts
+@@ -0,0 +1,48 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { describe, expect, it } from '@jest/globals';
++import { MIN_SEARCH_LENGTH, isSearchTooShort, searchTerm } from './search-text';
++
++describe('search-text', () => {
++  it('MIN_SEARCH_LENGTH is 3', () => {
++    expect(MIN_SEARCH_LENGTH).toBe(3);
++  });
++
++  it.each([
++    '',
++    '   ',
++    'a',
++    'ab',
++    ' ab '
++  ])("searchTerm returns '' for %j", (value) => {
++    expect(searchTerm(value)).toBe('');
++  });
++
++  it('searchTerm trims and keeps 3+ characters', () => {
++    expect(searchTerm('  abc ')).toBe('abc');
++    expect(searchTerm('مري')).toBe('مري');
++    expect(searchTerm('amara')).toBe('amara');
++  });
++
++  it.each([
++    'a',
++    'ab',
++    ' ab '
++  ])('isSearchTooShort is true for %j', (value) => {
++    expect(isSearchTooShort(value)).toBe(true);
++  });
++
++  it.each([
++    '',
++    '   ',
++    'abc'
++  ])('isSearchTooShort is false for %j', (value) => {
++    expect(isSearchTooShort(value)).toBe(false);
++  });
++});
+diff --git a/src/app/core/utils/search-text.ts b/src/app/core/utils/search-text.ts
+new file mode 100644
+index 00000000..5e054d42
+--- /dev/null
++++ b/src/app/core/utils/search-text.ts
+@@ -0,0 +1,25 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++/** Fewest characters (spaces at the ends not counted) a list search starts with. */
++export const MIN_SEARCH_LENGTH = 3;
++
++/**
++ * The text a list search should use: trimmed, or '' when it is shorter than
++ * MIN_SEARCH_LENGTH, so a too-short text behaves like an empty field.
++ */
++export function searchTerm(value: string): string {
++  const text = (value ?? '').trim();
++  return text.length >= MIN_SEARCH_LENGTH ? text : '';
++}
++
++/** True while the user has typed some, but not enough, characters to search. */
++export function isSearchTooShort(value: string): boolean {
++  const length = (value ?? '').trim().length;
++  return length > 0 && length < MIN_SEARCH_LENGTH;
++}
+diff --git a/src/app/core/utils/translations.spec.ts b/src/app/core/utils/translations.spec.ts
+index e9fd5701..4734b97f 100644
+--- a/src/app/core/utils/translations.spec.ts
++++ b/src/app/core/utils/translations.spec.ts
+@@ -53,4 +53,19 @@ describe('translation completeness', () => {
+     expect(translations.labels.inputs.JSON).toBe('JSON');
+     expect(translations.labels.inputs['Invalid JSON']).toBe(expectedInvalidJsonMessages[locale]);
+   });
++
++  it.each(locales)('%s has the search minimum-length hint with a count parameter', (locale) => {
++    const read = (name: string) =>
++      JSON.parse(readFileSync(join(process.cwd(), 'src/assets/translations', `${name}.json`), 'utf8'));
++    const text = read(locale).labels.text.SearchMinLength;
++    const english = read('en-US').labels.text.SearchMinLength;
++
++    expect(typeof text).toBe('string');
++    expect(text).toContain('{{count}}');
++    if (locale === 'en-US') {
++      expect(text).toBe('Type at least {{count}} characters to search');
++    } else {
++      expect(text).not.toBe(english);
++    }
++  });
+ });
+diff --git a/src/app/loans/loans.component.html b/src/app/loans/loans.component.html
+index 8a5ed8ba..5bfff342 100644
+--- a/src/app/loans/loans.component.html
++++ b/src/app/loans/loans.component.html
+@@ -19,6 +19,9 @@
+           placeholder="{{ 'labels.text.SearchByLoan' | translate }}"
+           (input)="onSearchInput(searchInput.value)"
+         />
++        @if (showMinLengthHint) {
++          <mat-hint>{{ 'labels.text.SearchMinLength' | translate: { count: minSearchLength } }}</mat-hint>
++        }
+         @if (searchInput.value) {
+           <button
+             mat-icon-button
+diff --git a/src/app/loans/loans.component.scss b/src/app/loans/loans.component.scss
+index 73195a50..c2dfcb5b 100644
+--- a/src/app/loans/loans.component.scss
++++ b/src/app/loans/loans.component.scss
+@@ -106,9 +106,28 @@
+ 
+ .search {
+   flex: 1 1 320px;
++  position: relative;
+   max-width: 480px;
+ }
+ 
++/* The minimum-length hint sits under the field, out of the flow, so the toolbar does
++   not grow (subscriptSizing="dynamic" would add a line). One fixed line: a long locale
++   is cut with an ellipsis, not wrapped. */
++.search ::ng-deep .mat-mdc-form-field-subscript-wrapper {
++  position: absolute;
++  top: 100%;
++  left: 0;
++  right: 0;
++}
++
++.search ::ng-deep .mat-mdc-form-field-hint {
++  font-size: 11px;
++  line-height: 14px;
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++
+ .count-badge {
+   display: inline-flex;
+   align-items: center;
+diff --git a/src/app/loans/loans.component.spec.ts b/src/app/loans/loans.component.spec.ts
+new file mode 100644
+index 00000000..a540e1e4
+--- /dev/null
++++ b/src/app/loans/loans.component.spec.ts
+@@ -0,0 +1,156 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { ComponentFixture, TestBed } from '@angular/core/testing';
++import { of } from 'rxjs';
++import { TranslateModule, TranslateService } from '@ngx-translate/core';
++import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
++import { provideRouter } from '@angular/router';
++import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
++import { LoansComponent } from './loans.component';
++import { LoansService } from './loans.service';
++import { Dates } from 'app/core/utils/dates';
++import { Datatables } from 'app/core/utils/datatables';
++import { SettingsService } from 'app/settings/settings.service';
++
++// exceljs's Node entry does not load under Jest; export is not under test here (as in run-report.component.spec.ts).
++jest.mock('exceljs', () => ({
++  Workbook: jest.fn()
++}));
++
++/** The Loans list debounces typed search text by 200 ms. */
++const SEARCH_DEBOUNCE_MS = 200;
++
++const activeStatus = { id: 300, code: 'loanStatusType.active', value: 'Active', active: true };
++
++const loans = () => [
++  { id: 1, accountNo: '000000001', clientName: 'Amara Okafor', loanProductName: 'Home Loan', status: activeStatus },
++  { id: 2, accountNo: '000000002', clientName: 'Kofi Mensah', loanProductName: 'Business Loan', status: activeStatus },
++  {
++    id: 3,
++    accountNo: '000000003',
++    clientName: 'Test Client Three',
++    loanProductName: 'Abc Starter',
++    status: activeStatus
++  }
++];
++
++describe('LoansComponent — minimum search length', () => {
++  let component: LoansComponent;
++  let fixture: ComponentFixture<LoansComponent>;
++  let applyView: jest.SpiedFunction<() => void>;
++
++  const input = (): HTMLInputElement => fixture.nativeElement.querySelector('.search input');
++  const hint = (): HTMLElement | null =>
++    fixture.nativeElement.querySelector('.search .mat-mdc-form-field-subscript-wrapper mat-hint');
++
++  /** Types like a user: sets the value and fires the input event the template listens to. */
++  const type = (value: string) => {
++    input().value = value;
++    input().dispatchEvent(new Event('input'));
++    fixture.detectChanges();
++    jest.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
++    fixture.detectChanges();
++  };
++
++  beforeEach(async () => {
++    jest.useFakeTimers();
++    localStorage.clear();
++
++    const loansService = {
++      getLoansPage: jest.fn(() => of({ pageItems: loans(), totalFilteredRecords: 3 })),
++      getOffices: jest.fn(() => of([])),
++      getLoanProducts: jest.fn(() => of([]))
++    };
++
++    await TestBed.configureTestingModule({
++      imports: [
++        LoansComponent,
++        TranslateModule.forRoot()
++      ],
++      providers: [
++        { provide: LoansService, useValue: loansService },
++        { provide: Dates, useValue: { parseDate: jest.fn(), formatDate: jest.fn(() => '') } },
++        { provide: Datatables, useValue: { isJson: jest.fn(() => false), formatJsonValue: jest.fn(() => '') } },
++        { provide: SettingsService, useValue: { dateFormat: 'dd MMMM yyyy' } },
++        provideAnimationsAsync(),
++        provideRouter([])
++      ]
++    }).compileComponents();
++
++    const translate = TestBed.inject(TranslateService);
++    translate.setTranslation('en', {
++      labels: { text: { SearchMinLength: 'Type at least {{count}} characters to search' } }
++    });
++    translate.use('en');
++
++    fixture = TestBed.createComponent(LoansComponent);
++    component = fixture.componentInstance;
++    fixture.detectChanges();
++
++    // Let the first load finish (timers and animation frames) before counting re-filters.
++    jest.runOnlyPendingTimers();
++    fixture.detectChanges();
++    applyView = jest.spyOn(component as any, 'applyView');
++  });
++
++  afterEach(() => {
++    jest.useRealTimers();
++  });
++
++  it('does not filter the loans for 1 or 2 characters', () => {
++    type('ko');
++
++    expect(component.filterText).toBe('');
++    expect(component.pagedLoans.length).toBe(3);
++  });
++
++  it('filters from the third character on the trimmed, lower-case text', () => {
++    type('  ABC ');
++
++    expect(component.filterText).toBe('abc');
++    expect(component.pagedLoans.map((loan) => loan.id)).toEqual([3]);
++  });
++
++  it('shows all loans again when the text drops below 3 characters', () => {
++    type('kofi');
++    expect(component.pagedLoans.length).toBe(1);
++
++    type('ko');
++
++    expect(component.filterText).toBe('');
++    expect(component.pagedLoans.length).toBe(3);
++  });
++
++  it('does not re-filter while a short text maps to the full list already shown', () => {
++    type('a');
++    type('ab');
++
++    expect(applyView).not.toHaveBeenCalled();
++  });
++
++  it('shows the hint only while 1 or 2 characters are typed', () => {
++    type('ab');
++    expect(hint()?.textContent?.trim()).toBe('Type at least 3 characters to search');
++
++    for (const value of [
++      '',
++      '  ',
++      'abc'
++    ]) {
++      type(value);
++      expect(hint()).toBeNull();
++    }
++  });
++
++  it('announces the hint through a polite live region', () => {
++    type('ab');
++
++    expect(hint()?.closest('[aria-live="polite"]')).not.toBeNull();
++  });
++});
+diff --git a/src/app/loans/loans.component.ts b/src/app/loans/loans.component.ts
+index 080365c8..e56245c3 100644
+--- a/src/app/loans/loans.component.ts
++++ b/src/app/loans/loans.component.ts
+@@ -40,6 +40,7 @@ import { LoansService } from './loans.service';
+ import { AccountNumberComponent } from '../shared/account-number/account-number.component';
+ import { STANDALONE_SHARED_IMPORTS } from 'app/standalone-shared.module';
+ import { nameInitials } from 'app/core/utils/name-initials';
++import { MIN_SEARCH_LENGTH, isSearchTooShort, searchTerm } from 'app/core/utils/search-text';
+ import { Dates } from 'app/core/utils/dates';
+ import { Datatables } from 'app/core/utils/datatables';
+ import { sanitizeCsvValue } from 'app/core/utils/csv.utils';
+@@ -216,6 +217,10 @@ export class LoansComponent implements OnInit {
+   currentPage = 0;
+ 
+   filterText = '';
++  /** Fewest characters a search starts with; shown in the hint. */
++  readonly minSearchLength = MIN_SEARCH_LENGTH;
++  /** True while 1 or 2 characters are typed: the hint asks for more and the list stays unfiltered. */
++  showMinLengthHint = false;
+   showClosedAccounts = false;
+   sortColumn = '';
+   sortDirection: SortDirection = '';
+@@ -436,6 +441,8 @@ export class LoansComponent implements OnInit {
+     this.searchInput$
+       .pipe(debounceTime(200), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+       .subscribe((text: string) => {
++        // A too-short text maps to '': no re-filter when the full list is already shown.
++        if (text === this.filterText) return;
+         this.filterText = text;
+         this.currentPage = 0;
+         this.applyView();
+@@ -515,7 +522,8 @@ export class LoansComponent implements OnInit {
+   }
+ 
+   onSearchInput(value: string) {
+-    this.searchInput$.next(value.trim().toLowerCase());
++    this.showMinLengthHint = isSearchTooShort(value);
++    this.searchInput$.next(searchTerm(value).toLowerCase());
+   }
+ 
+   clearSearch(searchInput: HTMLInputElement) {
+diff --git a/src/assets/styles/_entity-list.scss b/src/assets/styles/_entity-list.scss
+index 0955e0f1..1020379f 100644
+--- a/src/assets/styles/_entity-list.scss
++++ b/src/assets/styles/_entity-list.scss
+@@ -136,6 +136,27 @@
+     box-shadow: 0 0 0 3px rgb(21 101 192 / 12%);
+   }
+ 
++  /* Under the input, out of the flow, so the toolbar height and the
++     icon and clear button (both at top: 50% of .search) do not move.
++     Always rendered: it is the polite live region that announces the hint. */
++  .search-hint-region {
++    position: absolute;
++    top: 100%;
++    left: 0;
++    max-width: 100%;
++  }
++
++  /* One fixed line: a long locale is cut with an ellipsis, not wrapped. */
++  .search-hint {
++    display: block;
++    font-size: 11px;
++    line-height: 14px;
++    color: var(--loan-text-3);
++    white-space: nowrap;
++    overflow: hidden;
++    text-overflow: ellipsis;
++  }
++
+   .search-icon {
+     position: absolute;
+     left: 12px;
+diff --git a/src/assets/translations/az-AZ.json b/src/assets/translations/az-AZ.json
+index a65fe415..4914bb6c 100644
+--- a/src/assets/translations/az-AZ.json
++++ b/src/assets/translations/az-AZ.json
+@@ -6039,6 +6039,7 @@
+       "SearchByClient": "Müştərinin adı, xarici ID-si, mobil nömrəsi üzrə axtar",
+       "SearchByExternalID": "Xarici ID üzrə axtar",
+       "SearchByLoan": "Hesab nömrəsi, borcalan və ya məhsul üzrə axtar",
++      "SearchMinLength": "Axtarış üçün ən azı {{count}} simvol daxil edin",
+       "SearchByName": "Ad üzrə axtar",
+       "Section Buttons": "Bu bölmədə istifadəçi adı, istifadəçinin şəkli, istifadəçi parametrləri və çıxış düyməsi var.",
+       "SelectDate": "Tarix seç",
+diff --git a/src/assets/translations/cs-CS.json b/src/assets/translations/cs-CS.json
+index cf83437a..bd983990 100644
+--- a/src/assets/translations/cs-CS.json
++++ b/src/assets/translations/cs-CS.json
+@@ -6325,6 +6325,7 @@
+       "All Offices (Institution-Wide)": "Všechny kanceláře (v rámci celé instituce)",
+       "No loan was found": "Nebyl nalezen žádný úvěr",
+       "SearchByLoan": "Hledat podle čísla účtu, dlužníka nebo produktu",
++      "SearchMinLength": "Pro vyhledávání zadejte alespoň {{count}} znaky",
+       "Map tiles unavailable": "Mapové dlaždice nejsou dostupné",
+       "Manage exchange rates and currency conversion": "Spravovat směnné kurzy a převod měn",
+       "No exchange rates found": "Nebyly nalezeny žádné směnné kurzy",
+diff --git a/src/assets/translations/de-DE.json b/src/assets/translations/de-DE.json
+index 41f0d343..5c79c1d8 100644
+--- a/src/assets/translations/de-DE.json
++++ b/src/assets/translations/de-DE.json
+@@ -6325,6 +6325,7 @@
+       "All Offices (Institution-Wide)": "Alle Büros (institutionsweit)",
+       "No loan was found": "Es wurde kein Kredit gefunden",
+       "SearchByLoan": "Suche nach Kontonummer, Kreditnehmer oder Produkt",
++      "SearchMinLength": "Geben Sie mindestens {{count}} Zeichen ein, um zu suchen",
+       "Map tiles unavailable": "Kartendaten nicht verfügbar",
+       "Manage exchange rates and currency conversion": "Wechselkurse und Währungsumrechnung verwalten",
+       "No exchange rates found": "Keine Wechselkurse gefunden",
+diff --git a/src/assets/translations/en-US.json b/src/assets/translations/en-US.json
+index f6c0e26a..d2500c8b 100644
+--- a/src/assets/translations/en-US.json
++++ b/src/assets/translations/en-US.json
+@@ -6249,6 +6249,7 @@
+       "SearchByClient": "Search by client name, external Id, mobile",
+       "SearchByExternalID": "Search by ExternalID",
+       "SearchByLoan": "Search by account number, borrower, or product",
++      "SearchMinLength": "Type at least {{count}} characters to search",
+       "SearchByName": "Search by Name",
+       "Section Buttons": "This section contains user name, user photograph, user settings and sign out button.",
+       "SelectDate": "Select date",
+diff --git a/src/assets/translations/es-CL.json b/src/assets/translations/es-CL.json
+index a831a84c..ce0486fe 100644
+--- a/src/assets/translations/es-CL.json
++++ b/src/assets/translations/es-CL.json
+@@ -6339,6 +6339,7 @@
+       "All Offices (Institution-Wide)": "Todas las oficinas (a nivel de institución)",
+       "No loan was found": "No se encontró ningún préstamo",
+       "SearchByLoan": "Buscar por número de cuenta, prestatario o producto",
++      "SearchMinLength": "Escriba al menos {{count}} caracteres para buscar",
+       "Map tiles unavailable": "Los mosaicos del mapa no están disponibles",
+       "Manage exchange rates and currency conversion": "Gestionar tipos de cambio y conversión de moneda",
+       "No exchange rates found": "No se encontraron tipos de cambio",
+diff --git a/src/assets/translations/es-MX.json b/src/assets/translations/es-MX.json
+index e8df34c1..7c03d846 100644
+--- a/src/assets/translations/es-MX.json
++++ b/src/assets/translations/es-MX.json
+@@ -6352,6 +6352,7 @@
+       "All Offices (Institution-Wide)": "Todas las sucursales (a nivel de institución)",
+       "No loan was found": "No se encontró ningún crédito",
+       "SearchByLoan": "Buscar por número de cuenta, prestatario o producto",
++      "SearchMinLength": "Escriba al menos {{count}} caracteres para buscar",
+       "Map tiles unavailable": "Los mosaicos del mapa no están disponibles",
+       "Manage exchange rates and currency conversion": "Gestionar tipos de cambio y conversión de moneda",
+       "No exchange rates found": "No se encontraron tipos de cambio",
+diff --git a/src/assets/translations/fr-FR.json b/src/assets/translations/fr-FR.json
+index d03494b0..5a6bfd2f 100644
+--- a/src/assets/translations/fr-FR.json
++++ b/src/assets/translations/fr-FR.json
+@@ -6323,6 +6323,7 @@
+       "All Offices (Institution-Wide)": "Tous les bureaux (à l'échelle de l'institution)",
+       "No loan was found": "Aucun prêt n'a été trouvé",
+       "SearchByLoan": "Rechercher par numéro de compte, emprunteur ou produit",
++      "SearchMinLength": "Saisissez au moins {{count}} caractères pour rechercher",
+       "Map tiles unavailable": "Tuiles cartographiques indisponibles",
+       "Manage exchange rates and currency conversion": "Gérer les taux de change et la conversion de devise",
+       "No exchange rates found": "Aucun taux de change trouvé",
+diff --git a/src/assets/translations/it-IT.json b/src/assets/translations/it-IT.json
+index 4a31da15..bb6e5d2e 100644
+--- a/src/assets/translations/it-IT.json
++++ b/src/assets/translations/it-IT.json
+@@ -6324,6 +6324,7 @@
+       "All Offices (Institution-Wide)": "Tutti gli uffici (a livello di istituzione)",
+       "No loan was found": "Nessun prestito trovato",
+       "SearchByLoan": "Cerca per numero di conto, mutuatario o prodotto",
++      "SearchMinLength": "Digita almeno {{count}} caratteri per cercare",
+       "Map tiles unavailable": "Tessere della mappa non disponibili",
+       "Manage exchange rates and currency conversion": "Gestisci tassi di cambio e conversione valuta",
+       "No exchange rates found": "Nessun tasso di cambio trovato",
+diff --git a/src/assets/translations/ko-KO.json b/src/assets/translations/ko-KO.json
+index 86df83ce..5074a939 100644
+--- a/src/assets/translations/ko-KO.json
++++ b/src/assets/translations/ko-KO.json
+@@ -6323,6 +6323,7 @@
+       "All Offices (Institution-Wide)": "모든 사무소 (기관 전체)",
+       "No loan was found": "대출을 찾을 수 없습니다",
+       "SearchByLoan": "계좌 번호, 차용인 또는 상품으로 검색",
++      "SearchMinLength": "검색하려면 {{count}}자 이상 입력하세요",
+       "Map tiles unavailable": "지도 타일을 사용할 수 없습니다",
+       "Manage exchange rates and currency conversion": "환율 및 통화 변환 관리",
+       "No exchange rates found": "환율을 찾을 수 없습니다",
+diff --git a/src/assets/translations/lt-LT.json b/src/assets/translations/lt-LT.json
+index bf72453a..5b794f9c 100644
+--- a/src/assets/translations/lt-LT.json
++++ b/src/assets/translations/lt-LT.json
+@@ -6324,6 +6324,7 @@
+       "All Offices (Institution-Wide)": "Visi biurai (visos institucijos mastu)",
+       "No loan was found": "Paskolų nerasta",
+       "SearchByLoan": "Ieškoti pagal sąskaitos numerį, paskolos gavėją ar produktą",
++      "SearchMinLength": "Įveskite bent {{count}} simbolius, kad ieškotumėte",
+       "Map tiles unavailable": "Žemėlapio plytelės nepasiekiamos",
+       "Manage exchange rates and currency conversion": "Tvarkyti valiutų kursus ir valiutos konvertavimą",
+       "No exchange rates found": "Valiutų kursų nerasta",
+diff --git a/src/assets/translations/lv-LV.json b/src/assets/translations/lv-LV.json
+index 2ada62f2..c812d397 100644
+--- a/src/assets/translations/lv-LV.json
++++ b/src/assets/translations/lv-LV.json
+@@ -6324,6 +6324,7 @@
+       "All Offices (Institution-Wide)": "Visi biroji (visas iestādes mērogā)",
+       "No loan was found": "Neviens aizdevums nav atrasts",
+       "SearchByLoan": "Meklēt pēc konta numura, aizņēmēja vai produkta",
++      "SearchMinLength": "Lai meklētu, ievadiet vismaz {{count}} rakstzīmes",
+       "Map tiles unavailable": "Kartes elementi nav pieejami",
+       "Manage exchange rates and currency conversion": "Pārvaldīt valūtas kursus un valūtas konvertēšanu",
+       "No exchange rates found": "Valūtas kursi nav atrasti",
+diff --git a/src/assets/translations/ne-NE.json b/src/assets/translations/ne-NE.json
+index ba2f6c96..6ee0bb40 100644
+--- a/src/assets/translations/ne-NE.json
++++ b/src/assets/translations/ne-NE.json
+@@ -6324,6 +6324,7 @@
+       "All Offices (Institution-Wide)": "सबै कार्यालयहरू (संस्थाव्यापी)",
+       "No loan was found": "कुनै ऋण फेला परेन",
+       "SearchByLoan": "खाता नम्बर, ऋणी, वा उत्पादनद्वारा खोज्नुहोस्",
++      "SearchMinLength": "खोज्न कम्तीमा {{count}} अक्षर टाइप गर्नुहोस्",
+       "Map tiles unavailable": "नक्साका टाइलहरू उपलब्ध छैनन्",
+       "Manage exchange rates and currency conversion": "विनिमय दर र मुद्रा रूपान्तरण व्यवस्थापन गर्नुहोस्",
+       "No exchange rates found": "कुनै विनिमय दर भेटिएन",
+diff --git a/src/assets/translations/pt-PT.json b/src/assets/translations/pt-PT.json
+index 1d4b68f0..3858fc00 100644
+--- a/src/assets/translations/pt-PT.json
++++ b/src/assets/translations/pt-PT.json
+@@ -6324,6 +6324,7 @@
+       "All Offices (Institution-Wide)": "Todos os escritórios (a nível institucional)",
+       "No loan was found": "Nenhum empréstimo foi encontrado",
+       "SearchByLoan": "Pesquisar por número de conta, mutuário ou produto",
++      "SearchMinLength": "Escreva pelo menos {{count}} caracteres para pesquisar",
+       "Map tiles unavailable": "Mosaicos do mapa indisponíveis",
+       "Manage exchange rates and currency conversion": "Gerir taxas de câmbio e conversão de moeda",
+       "No exchange rates found": "Nenhuma taxa de câmbio encontrada",
+diff --git a/src/assets/translations/sw-SW.json b/src/assets/translations/sw-SW.json
+index d7df881b..92c320bd 100644
+--- a/src/assets/translations/sw-SW.json
++++ b/src/assets/translations/sw-SW.json
+@@ -6324,6 +6324,7 @@
+       "All Offices (Institution-Wide)": "Ofisi zote (taasisi nzima)",
+       "No loan was found": "Hakuna mkopo uliopatikana",
+       "SearchByLoan": "Tafuta kwa nambari ya akaunti, mkopaji au bidhaa",
++      "SearchMinLength": "Andika angalau herufi {{count}} ili kutafuta",
+       "Map tiles unavailable": "Vipande vya ramani havipatikani",
+       "Manage exchange rates and currency conversion": "Dhibiti viwango vya ubadilishaji na ubadilishaji wa sarafu",
+       "No exchange rates found": "Hakuna viwango vya ubadilishaji vilivyopatikana",

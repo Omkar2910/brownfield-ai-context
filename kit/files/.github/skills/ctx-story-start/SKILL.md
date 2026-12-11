@@ -1,6 +1,6 @@
 ---
 name: ctx-story-start
-description: Start a user story the spec-driven way - read the story, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, prepare one OpenSpec change per repo that changes, and get a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "plan this story", "do these stories together", "pick up <work item>" or before running /opsx-propose.
+description: Start a user story - read the story, question what is vague, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, plan it in the mode the team chooses (light, TDD or OpenSpec), and get a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "plan this story", "do these stories together", "pick up <work item>" or "plan this with OpenSpec".
 ---
 
 # Story start
@@ -12,6 +12,12 @@ nothing global. The user reads the result in the chat; files are only a copy for
 for answers. Take the most reasonable reading, write every assumption and open question at the top of
 `context.md`, stop after the plan (step 9) and hand the plan back for approval. Never start code on a
 normal-size story without an approved plan.
+
+**Team choices:** read `.ai-kit/workflow.json` (in a product workspace, the home repo's) for how to ask
+questions, the planning mode, branching for several stories and how hard to question the story. `ask` or no
+file: ask the person. With `questions: popup` and a question tool (VS Code's ask-questions tool, Claude Code's
+`AskUserQuestion`), ask each question as its own prompt with options, recommended first.
+The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too.
 
 ## Steps
 1. **See what is open, and what the user asked for.** List the repos in this window (each workspace
@@ -33,6 +39,8 @@ normal-size story without an approved plan.
    says so. With no person in the chat, take just the named story and list the others in the pack. Without a
    work item tool you cannot see links: if the user names several ids or pastes several stories, treat them
    the same way. More than one story chosen: follow "Several stories" below.
+   **Then question it:** follow the `ctx-grill` skill at the team's `grill` level before searching further.
+   Its answers go in the pack's "Decisions" table and steer steps 3 to 5.
 3. **Find what it touches, in every repo.** Search each repo the story could involve, not just the
    first one that answers.
    - **Repos with a code map:** run the map's command line against that repo's own map, so the answer
@@ -52,6 +60,8 @@ normal-size story without an approved plan.
      product hub is open, run `node <hub>/scripts/hub.mjs impact <repo>` for each repo you will change:
      it lists the repos that call or load it, including ones that are not open.
    Keep 3–8 files per repo that matter, and the dependents that may need tests.
+   - **A screen changes:** follow `references/ui.md` (read it only for UI stories): find the design, map it
+     with `ctx-ui-mapper`, and add its UI spec to the pack.
 4. **Collect relevant knowledge only,** from each repo that changes. Start with one command per repo,
    passing every file you kept in step 3:
    `node .ai-kit/context-tools.cjs pages-for <file> <file> ...`
@@ -86,6 +96,11 @@ normal-size story without an approved plan.
    - **Small** (one repo, one layer or a small slice): one OpenSpec change (or one `plan.md`).
    - **Normal** (several layers, an API or data change, or more than one repo): one OpenSpec change
      **in each repo that changes**, all with the same change id.
+   **Planning mode.** Unless `workflow.json` fixes it, recommend one and let the person pick:
+   **light** (tiny: plan in the chat, failing test, fix), **TDD** (small, or the team prefers no OpenSpec:
+   `plan.md` from `references/plan.template.md` with each task's test first), **OpenSpec** (normal: an API or
+   data change, several layers or several repos). Say the reason in one line, for example "one service
+   method and its test: TDD is enough". The person can always choose a heavier or lighter mode.
    Order the repos producers first: database and services before the UIs that call them. Put every repo
    in one of three groups: **changes**, **read only** (needed for a contract or an example, gets no
    change folder), **connected but not open** (calls or is called by a repo that changes).
@@ -122,25 +137,23 @@ normal-size story without an approved plan.
      "no OpenSpec" because one repo lacks it.
    - Then add one line to the chat per repo: the clickable path of each `context.md` you wrote.
 9. **Hand over, one repo at a time, in the order from step 5.**
-   - With OpenSpec, for each repo: the user runs `/opsx-propose <change-id>` and names the repo
-     ("in report-service"), because in a window with several repos the commands and the terminal
-     otherwise default to the first folder. When propose says the change exists, choose **continue**.
-     Plan the producer first; plan a consumer only after the producer's plan is approved, and point it at
-     the producer's specs (and its `design.md`, if it has one) for the API instead of restating it. Do not
-     write the change documents yourself: OpenSpec's own workflow creates `proposal.md`, the delta specs,
-     `design.md` when the change needs one, and `tasks.md`.
-     **In a product workspace** the OpenSpec commands live in the home repo: run every `openspec`
-     command inside the repo that changes (`cd <repo>` first), never in the home repo.
+   - With OpenSpec, for each repo: **you run the OpenSpec steps yourself**, following
+     `references/openspec.md` (read it only in OpenSpec mode). The person types no command. Plan the
+     producer first; plan a consumer only after the producer's plan is approved, and point it at the
+     producer's specs (and its `design.md`, if it has one) for the API instead of restating it. OpenSpec's
+     own instructions decide the documents: `proposal.md`, the delta specs, `design.md` when the change
+     needs one, and `tasks.md`. Run every `openspec` command inside the repo that changes (`cd <repo>`
+     first), never in the home repo.
    - Without OpenSpec (small or normal story, in that repo): write one document,
      `docs/stories/<story-id>/plan.md`, from `references/plan.template.md`, and wait for approval before
      changing any code.
    - If the team has its own skill for a technical design or test scenarios in its house format, run it
      now, after the plan exists, and save its output next to the plan.
 10. **Fresh-eyes review of the plan** (small and normal stories). Once the change's documents exist in a
-   repo (or `plan.md` without OpenSpec), ask the `ctx-design-reviewer` agent to review them before any code is
+   repo (or `plan.md` without OpenSpec), ask the `ctx-plan-reviewer` agent to review them before any code is
    written. It starts with no memory of this chat, so a plan that only makes sense to
    the person who wrote it gets caught. Run it as a subagent if your tool supports that (for example
-   "run the ctx-design-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
+   "run the ctx-plan-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
    with that agent and gives it the change id. Show its findings; the user decides what to change.
 
 ## Several stories
@@ -153,8 +166,14 @@ shared.
 - Then steps 6–10 for each story, in that order: one pack, one change folder (or `plan.md`) and one plan
   review per story. Small stories can all be planned now; each is built, finished with `/ctx-story-finish`
   and raised as its own pull request before the next one starts.
-- Create only the first story's branch now. Each later branch is created when its turn comes: from the
-  earlier story's branch if it needs that code before it is merged, otherwise from the usual base branch.
+- **Branching** (`branching` in `workflow.json`, or ask): **per-story** (the recommended default: one branch and pull
+  request each, names from `.ai-kit/conventions.json`) or **one-branch** (the whole set on one branch and one
+  pull request, named after the first story, every work item linked in the description). Recommend
+  per-story when the stories could be released or reverted separately; one-branch when they only make sense
+  together.
+- Per-story: create only the first story's branch now. Each later branch is created when its turn comes: from
+  the earlier story's branch if it needs that code before it is merged, otherwise from the usual base branch.
+  One-branch: create it once; each story still gets its own plan and its own commits.
 - Every pack in the set gets the "Story set" section from the template: the stories, the order, the shared
   files, and which ones are done.
 
@@ -163,11 +182,12 @@ Later in the same chat, a request that is not part of this story (a bug found on
 or refactor): say so in one line, and ask which the user wants: add it to the plan (it belongs to this
 story), park the story (write in its `context.md` or `plan.md` where it stopped and what is next) and do the
 other work on its own branch (`/ctx-bug-start` for a bug), or note it for later. Never mix two pieces of work
-in one pull request.
+in one pull request. A request that changes the plan (new behaviour, another screen or repo) updates the plan
+first and needs a yes before code. Log every such request in the pack's "Changes during the story" table.
 
 ## Finish
 End your reply with this block, filled in:
 - **What changed:** the change folders and `context.md` files created, as links, per repo.
 - **Checks:** the code map queries run per repo, and anything you could not find.
-- **Next:** the exact next command per repo, in order (for example "in report-service:
-  `/opsx-propose 48213-add-report-export`, choose continue"), then the design review, then `/opsx-apply`.
+- **Next:** what happens next per repo, in order (for example "report-service: I write the OpenSpec change
+  48213-add-report-export, then the plan review, then you approve").

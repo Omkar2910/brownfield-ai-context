@@ -19,9 +19,10 @@ Give a 15-minute guided tour. Ask the person's role first (developer, QA, BA) an
    in docs/context/data/, area pages for complex flows), openspec/specs/ (current behaviour),
    openspec/changes/ (work in progress), and the skills folder. Open one example of each. Run
    `node .ai-kit/context-tools.cjs status` to show the numbers.
-5. **How we build a story.** /ctx-story-start (sizes the story) → /opsx-propose (proposal, specs,
-   technical design, test plan, test-first tasks) → fresh-eyes design review → review → /opsx-apply → /ctx-story-finish → pull request
-   → /opsx-archive once the PR is approved. Tiny fixes skip the change folder: failing test, fix, finish.
+5. **How we build a story.** The `ctx-dev` agent ("start story <id>") sizes the story, asks its questions,
+   writes the plan (in OpenSpec mode it runs OpenSpec itself: proposal, specs, design, test-first tasks), gets a
+   fresh-eyes plan review and your approval, builds tests first, reviews, and drafts the PR; the OpenSpec change
+   is archived once the PR is approved. Tiny fixes skip the change folder: failing test, fix, finish.
    A bug: /ctx-bug-start (reproduce with a failing test, root cause, fix, finish). Before a pull request:
    /ctx-pr-review in a new chat.
 6. **Worked examples.** List the most recent folders in openspec/changes/archive/ and walk through one:

@@ -24,9 +24,11 @@ table: each repo, what kind it is, whether the kit is there (and its version), w
 anything that matters (uncommitted changes, its own pipeline, an older kit). Then say in one sentence what you
 think they want: a first setup, adding repos, an upgrade, or a check.
 
-## 2. Ask, in one message
-Use the agent's question picker if it has one; otherwise a numbered list. Mark the recommended answer. Take the
-defaults from the scan's "Suggested" line.
+## 2. Ask, one question at a time
+Ask with the agent's question tool when it has one (Claude Code: `AskUserQuestion`; VS Code: the ask-questions
+tool when it is offered): one question per prompt, the options as choices, the recommended one first and marked.
+Skip a question the scan already answers (say what you took from it) and ask only what changes the plan. Without a
+question tool, ask in one message as a numbered list. Take the defaults from the scan's "Suggested" line.
 
 1. **What to do:** set up or update (recommended) · only check what is there · upgrade only.
 2. **Setup:** one home repo for the product (recommended for two or more repos: tools once, a product picture,
@@ -55,6 +57,20 @@ defaults from the scan's "Suggested" line.
     files (the home repo's `context/external/<name>/sources/`, or `docs/context/external/<name>/sources/` in
     a single repo); they can also attach them in the chat.
 
+13. **How stories run** (written to `.ai-kit/workflow.json`; the person can change it later): questions as
+    pop-ups (recommended) or a list · planning mode: let the agent recommend per story (recommended), always
+    light, always TDD, always OpenSpec · several linked stories: ask each time (recommended), a branch per story
+    (the recommended default), one branch for the set · base branch · how hard to question a story: light, normal
+    (recommended), deep · learning: propose lessons for a yes at the end of a story (recommended) or off.
+14. **Security tools:** does the team have its own scanner or fix tool with a command line? Record its command
+    in `workflow.json` `security.commands` (or leave it empty; the security reviewer then uses its checklist).
+15. **Branch and PR naming:** the work-type naming convention in `.ai-kit/conventions.json` (recommended), or the team's own
+    patterns (edit the `branch` and `title` of each type there).
+16. **UI designs** (only if a repo is a UI): where designs come from: Figma (is the Figma MCP server connected in
+    VS Code or Claude Code? It needs a Dev or Full seat), Figma-to-HTML exports (which folder), screenshots on
+    the work item, or none. Check the result against the design after the build: ask each time (recommended),
+    always, never. Written to `workflow.json` `ui`; then offer the design-system page (`/ctx-deep design-system`).
+
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.
 
@@ -82,10 +98,14 @@ one at a time, in this order:
    repo's `catalog.json` from the code (HTTP clients and their base URLs, `angular.json` and module federation
    for UIs, `pom.xml` artifact names, what each repo's README says). Show the proposed entries; write them
    after a yes; run `node scripts/hub.mjs map`.
-1. **Context, one repo at a time, services first,** then the in-depth pages chosen in 10b (`/ctx-deep`). Skills installed a minute ago may not be loaded in this
+1. **Context, services first,** then the in-depth pages chosen in 10b (`/ctx-deep`). Skills installed a minute ago may not be loaded in this
    chat. Read the skill and follow it yourself: `<home or repo>/.github/skills/ctx-create/SKILL.md` (or the
-   `.claude/skills` / `.agents/skills` copy). In a workspace, work inside that repo's folder. For more than one
-   repo, suggest a new chat per repo: it keeps each one fast (in VS Code, "Developer: Reload Window" first).
+   `.claude/skills` / `.agents/skills` copy). In a workspace, work inside that repo's folder. **More than one
+   repo:** if your tool can run subagents (Claude Code, VS Code), do step 1 of `ctx-create` (gather facts) for
+   all of them in parallel, one read-only subagent per repo, each returning a short list of facts and the
+   questions it could not answer from the code. Then ask the person once for all repos, and draft each repo's
+   files after the answers. Without subagents, suggest a new chat per repo: it keeps each one fast (in VS Code,
+   "Developer: Reload Window" first).
 2. **Database pages** (if the repos have migrations): run `node .ai-kit/context-tools.cjs schemas` in the home
    repo (or the repo). Show who owns each schema, ask the person to confirm or correct it, record it
    (`schemas --write`; `"confirmed": true` for each one they confirmed). Show the export commands it prints,
@@ -100,12 +120,18 @@ one at a time, in this order:
 4. **Pull request check in an existing pipeline** (if chosen): open the snippet the plan names in `<kit>/kit/snippets/`, find
    the repo's pull request pipeline (the scan lists the pipeline files), and show exactly where the job or
    steps go. Edit the file only after the person says yes to the diff.
+4b. **Story workflow file:** write the answers to questions 13 to 15 into `.ai-kit/workflow.json` (and
+   `conventions.json` if they changed it) in the home repo (or each repo), showing the diff first.
 5. **Commit:** list the repos to commit on a branch, with a suggested message. Do not commit.
 
 ## Upgrades
 When the scan shows an older kit: say the versions (for example 2.1.0 → 2.2.0), read `<kit>/CHANGELOG.md` for the
 versions in between, and tell the person in three to five bullets what is new and anything they must do. Then
 plan and run with `--upgrade yes`. The plan adds the follow-up steps itself (page format, table pages).
+Upgrading keeps everything the team wrote (`AGENTS.md`, rule files, `docs/context`, `workflow.json`,
+`conventions.json`): there is no need to delete the old kit first. From 2.x to 3.0, ask questions 13 to 15 after
+the upgrade, then offer `/ctx-update` in each repo so existing pages are checked against today's code and the
+new choices (pattern pages, screen pages) can be added with `/ctx-create`'s step 0 or `/ctx-deep`.
 
 ## Requests after setup
 | The person says | You do |

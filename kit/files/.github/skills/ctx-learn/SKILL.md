@@ -7,6 +7,12 @@ description: Turn a mistake, review comment, incident or repeated question into 
 
 Goal: fix a gap in the context once, for everyone, without bloating it.
 
+**Guardrails:** a rule comes from a person's correction, an accepted review finding or an incident, never
+from the agent's own guess. A person approves each one before it is saved. One case is not a pattern: if it
+happened once and may be a one-off, ask whether it is a rule or an exception. A new rule that contradicts an
+existing one replaces it only after the person says which is right. Every rule names the code it is about, so
+the check flags it when that code goes, and a rule nobody can explain is removed in the next prune.
+
 ## Steps
 1. **Understand what happened.** From the user's message or the recent conversation: what was done, what
    was right instead, and why. If the reason is unclear, ask; a rule without a reason is often misapplied.

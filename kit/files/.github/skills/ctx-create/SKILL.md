@@ -12,6 +12,29 @@ come after, with `/ctx-deep` (its menu lets the user pick which). If the user as
 Studies of coding agents found long generated context files make agents slower and often less accurate,
 so most of the quick job is deciding what to leave out. Show the user the result of each step.
 
+## 0. Agree the job first (popups, one question each)
+Look at the repo for a minute (build files, folder layout, file count), then ask, with your proposed answer
+first:
+1. **What kind of project this is**, as you read it: Spring Boot service, Angular micro-frontend shell or
+   remote, shared library, batch or integration job; UI-heavy or API-heavy. The person confirms or corrects.
+2. **How deep:** **quick** (this skill: `AGENTS.md`, rule files, architecture, traps) or **thorough** (quick,
+   then deeper questions with `ctx-grill` at `deep`, pattern pages, and `/ctx-deep` for data, API and one page
+   per screen or area). Give the time for this repo: count its source files and say, for example, "about 800
+   files: quick takes the agent about 30 minutes and you about 30 minutes to review; thorough takes about 3
+   hours of agent time over several sittings and 2 to 3 hours of review, mostly by the owner". Double it above
+   about 3,000 files. Review time is real work: unreviewed pages count little in the readiness score.
+3. **Your own files:** do they have documents the kit should learn from: design documents, wiki exports, UI
+   flow write-ups, architecture or business diagrams, a list of screens? Ask them to put them in
+   `docs/context/sources/` (any format, kept as they are). You read them as a source; every line you keep
+   must be confirmed in today's code.
+4. **Extras** (pick any): **pattern pages** (how this repo builds its common things, each with one real
+   example to copy), **screen pages** (UI-heavy repos: one page per screen with its route, component, the APIs
+   it calls, its states and the words users use for it; these feed the term map that resolves vague
+   stories), **design-system page** (UI repos: the component library, a Figma-to-code map, tokens, states and
+   text rules, from `references/pages/design-system.md`; what turns a Figma frame or HTML export into this repo's
+   code), **health notes** (where the code departs from its own usual pattern, as candidates for
+   refactoring: a draft page, never loaded by default).
+
 ## 1. Gather facts (write nothing yet)
 - Build, test, lint and run commands: build files (pom.xml, build.gradle, package.json, angular.json) and
   pipeline files. Run the test command once if it is quick, to confirm it works.
@@ -26,15 +49,36 @@ so most of the quick job is deciding what to leave out. Show the user the result
 - Conventions the code follows consistently, and traps: comments with WHY / HACK / NOTE / TODO, generated
   code, timeouts, size limits, caches, time zones.
 
-## 2. Ask the user (one message, then wait)
-1. What do new joiners usually get wrong in their first month here?
-2. Which platform or architecture rules apply (authentication, permissions, logging, error format)?
-3. Is there anything that looks wrong but is deliberate?
-4. Which files or folders should an agent never change?
-5. What kind of repo is this: micro-frontend shell or remote, backend service, or shared library? Is there
-   a product context hub (for example `../product-context/`)?
+## 2. Ask the user, one question at a time
+Ask with your question tool if you have one (Claude Code: `AskUserQuestion`; VS Code: the ask-questions tool
+when it is offered), one question per prompt. For each, first propose the answer you found in step 1 as a
+choice to confirm, then "something else". Skip a question the code already answers clearly, and say so.
+Without a question tool, ask all of them in one numbered message and wait.
+1. Which mistakes have reviewers had to correct more than once in pull requests here? (For example: a missing
+   permission check, an edited released migration, a date in the wrong time zone.)
+2. Which platform rules must every change follow: authentication, permissions, logging, error format? Offer
+   the ones you saw in the code.
+3. Is there code that looks wrong but is deliberate? Name any odd spot you found (a hard-coded value, a
+   workaround comment) and ask if it is one.
+4. Which files or folders must an agent never change? Offer what you found: generated code, released
+   migrations, vendored libraries.
+5. What kind of repo is this: micro-frontend shell or remote, backend service, or shared library? Offer your
+   guess from the build files. Is there a product context hub (for example `../product-context/`)?
+
+**Several repos at once** (a product workspace, or the person named several): if your tool can run subagents,
+do step 1 for every repo in parallel, one read-only subagent per repo, each returning its facts and its
+proposed answers. Ask the questions once for all repos (one prompt per question, the repos side by side), then
+draft each repo in turn.
 
 ## 3. Draft the files (templates in `references/`)
+- **Pattern pages** (if chosen): for each thing this repo builds the same way three or more times (a REST
+  endpoint with its service and repository, an MFE feature module, a message listener, a scheduled job), write
+  `docs/context/patterns/<name>.md` from `references/pages/pattern.md`: when to use it, the steps, the one
+  example file to copy (named in backticks, so the check warns when it moves), and the mistakes reviewers
+  catch. Point the matching rule file at it ("new endpoints follow `docs/context/patterns/rest-endpoint.md`").
+- **Health notes** (if chosen): `docs/context/health-notes.md`, `status: draft`: each place the code departs
+  from its own usual pattern, with the file and why it matters. Facts only, no generic best-practice advice;
+  not linked from `AGENTS.md`, so it is read only when someone plans a refactoring.
 - `AGENTS.md` from `AGENTS.template.md`: about 100 lines, never more than 150. What the repo is (2 lines),
   commands, non-obvious rules, and a short "Where to look" index (agents read AGENTS.md reliably, other
   files only when told where they are).

@@ -9,7 +9,7 @@ keeps the parts that matter in plain files any agent can read:
 - a **Graphify** code map it can query;
 - **OpenSpec** (its default workflow) to agree on the plan before code, with a fresh-eyes review of every
   plan and tasks written test-first;
-- reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-steward** agent, and **checks** (git hook, pull request check, agent
+- reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-context** agent, and **checks** (git hook, pull request check, agent
   hooks) that keep the context true, plus a readiness score that measures it.
 
 ## Start here
@@ -17,6 +17,9 @@ keeps the parts that matter in plain files any agent can read:
 | I want to… | Open |
 | --- | --- |
 | Use the kit: both setups, every skill, a story start to finish in each agent | **[kit/GUIDE.md](kit/GUIDE.md)** (web page: [docs/kit-guide.html](docs/kit-guide.html)) |
+| Run stories and bugs with the kit 3.0 agents (ctx-dev, reviewers, OpenSpec, UI stories) | **[STORY-AGENTS.md](STORY-AGENTS.md)**; full design in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md) |
+| See how kit 3.0 did on real open-source code, story by story | [docs/reports/e2e-3.0/REPORT.md](docs/reports/e2e-3.0/REPORT.md) |
+| Make a short video about the kit | [docs/video/3.0/](docs/video/3.0/VIDEO-SCRIPT.md): script, slides and sample images |
 | Set it up in one repo and run a story, step by step, in plain English | **[GUIDE.md](GUIDE.md)** (web page: [docs/index.html](docs/index.html)) |
 | Understand how to create, use and maintain context for any task, with or without OpenSpec | **[CONTEXT-GUIDE.md](CONTEXT-GUIDE.md)** (web page: [docs/context.html](docs/context.html)) |
 | See every tool (core, recommended, optional), Graphify in depth, and which workflow fits which task | **[TOOLBOX.md](TOOLBOX.md)** (web page: [docs/toolbox.html](docs/toolbox.html)) |
@@ -64,11 +67,14 @@ templates/          story log and presentation outline
 demo-kit/           sandbox: two made-up services and a shared context repo
 docs/*.html         the guides as web pages
 docs/research/      playbook, FAQ, research update, sources
+docs/design/        technical design per version (DESIGN-3.0.md)
+docs/reports/       end-to-end test reports per version (e2e-3.0/)
+docs/video/         video script and images per version (3.0/)
 ```
 
 ## Status
 
-Kit 2.7.0. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
+Kit 3.0.0. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
 Agent hooks are preview features in VS Code; the git hook, the pull request check and the skills work without
 them, and `context-tools.cjs doctor` shows whether they run. The MCP server is a preview.
 Last updated November 2026. MIT licence.

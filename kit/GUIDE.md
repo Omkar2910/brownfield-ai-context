@@ -231,7 +231,7 @@ written `/opsx:propose` instead of `/opsx-propose`.
 | `/ctx-cross-repo-story` (workspace) | A story across several repos | One plan that links each repo's change |
 | `/ctx-setup` | Adding a repo or an agent, the pull request check, an upgrade, "is it working?" | The setup agent: it asks, shows the plan, runs it after your yes |
 
-Two helper agents: **ctx-steward** (can only edit knowledge files) and **ctx-design-reviewer** (reviews a
+Two helper agents: **ctx-context** (can only edit knowledge files) and **ctx-plan-reviewer** (reviews a
 plan with no memory of the chat that wrote it, and changes nothing).
 
 **Every skill ends with the same three lines,** so you always see what happened:
@@ -248,7 +248,7 @@ few words: `48213-add-report-export`.
 | --- | --- | --- | --- |
 | 1. Start | `/ctx-story-start 48213` | The agent reads the work item (or asks you to paste it), finds the repos and files it touches, pulls the context lines that anchor or name those files (in a workspace also the product flow pages), sizes it, and proposes the branch name from your naming convention | Answer at most one question; say yes or no to creating the branch |
 | 2. Plan | `/opsx-propose 48213-add-report-export` (say which repo; services before UIs) | OpenSpec writes the proposal, the specs (scenarios), a design if the change needs one, and the tasks. Without OpenSpec, the agent writes one `plan.md` | Read it |
-| 3. Fresh-eyes review | Run the `ctx-design-reviewer` agent on the change | A table of gaps: scenarios without a test, files that don't exist, rules broken, context to update | Decide what to fix |
+| 3. Fresh-eyes review | Run the `ctx-plan-reviewer` agent on the change | A table of gaps: scenarios without a test, files that don't exist, rules broken, context to update | Decide what to fix |
 | 4. **Approve** | — | — | **Approve the plan, or ask for changes. Nothing is coded before this.** |
 | 5. Build | `/opsx-apply` | The agent writes each test first, sees it fail, then writes the code, a slice at a time | Review each slice |
 | 6. Finish | `/ctx-story-finish` | Tests run, every scenario has a test, impact checked, `/opsx-verify`, context updated, pull request title and text drafted with the work item link | Review the diff |
@@ -297,7 +297,7 @@ scenarios in its house format, run it after step 2 and keep its output next to t
 | After a database migration | The commit check says the migration changed but the schema file did not | Once the migration has run on your local or development database, export the DDL again over `docs/context/data/schema.sql` and run `schema-import` (only the generated part of each table page changes) |
 | You have checked a page against the code | — | In your own terminal: `node .ai-kit/context-tools.cjs review <page or folder> --by <your name>` (sets it reviewed; an agent cannot run it) |
 | A new repo joins the workspace | The home repo's session note says "no context yet" | `/ctx-create` for it, then `/ctx-product update` |
-| Each sprint or quarter | — | Run the ctx-steward agent in "sprint-digest" or "quarterly-review" mode, about 30 minutes |
+| Each sprint or quarter | — | Run the ctx-context agent in "sprint-digest" or "quarterly-review" mode, about 30 minutes |
 
 To see whether the hooks actually run, use `node .ai-kit/context-tools.cjs doctor`. It shows when each
 hook last ran. Hook notes go to the agent, not to you, so "I don't see anything" is normal.

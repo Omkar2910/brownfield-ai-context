@@ -35,6 +35,10 @@ colleague to), on the branch.
      the product flow), the API contract file updated, the product flow updated in a home-repo pull request.
    - **Services you do not own:** the pack's rules are kept (permissions, what to do when it fails, limits).
    - **Security:** permission checks, input validation, secrets, personal data in logs.
+   - **UI** (a changed screen): only components and tokens from `docs/context/design-system.md` (no hex or
+     stray pixel values, no new icon package, no hard-coded text); every state tested (loading, empty, error,
+     no permission); new i18n keys present; accessibility rules from that page; the UI spec's gaps were
+     answered, not guessed.
    - **Context:** pages that name the changed code are updated or still true; an area that needed a lot of
      tracing and has no page.
    - **Hygiene:** error format and logging per the platform rules, dead code, unrelated changes mixed in.

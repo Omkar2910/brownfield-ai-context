@@ -3,6 +3,8 @@
 <!-- Used when the repo has no OpenSpec. One file, the same parts OpenSpec would produce, kept short.
      Delete any section that does not apply. -->
 
+Mode: <!-- light | TDD | OpenSpec, and why in one line -->
+
 ## Why
 <!-- One or two lines: the problem or need. -->
 
