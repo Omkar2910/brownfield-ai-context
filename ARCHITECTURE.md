@@ -3,9 +3,7 @@
 Kit 2.9.1 · December 2026. For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
 
-![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](presentation/3-one-page/v1-cards.png)
-
-For presentations and reviews: everything is in [presentation/](presentation/README.md): a detailed presenter's guide, management decks, one-page overviews and the diagrams, as images and editable draw.io files.
+![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](docs/images/architecture-one-page.png)
 
 ## Summary
 
