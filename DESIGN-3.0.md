@@ -141,7 +141,7 @@ Agents search first and read only what the search names. No step reads a whole c
 ### How well it works today
 
 - **Measured:** the script's behaviour is covered by tests (221 pass, including `find` reaching the term map and the screen text from a vague sentence).
-- **Not measured yet:** how often `find` names the right entry point on CRISIL code, and the tokens a real story uses. This is the main thing the pilot has to measure. The risk is on the vague-wording side: `find` is literal, after removing plurals and stop words. A word that appears in no term map, label or file name finds nothing. The agent then asks rather than guesses, and the answer goes into the term map so it works next time.
+- **Not measured yet:** how often `find` names the right entry point on real pilot code, and the tokens a real story uses. This is the main thing the pilot has to measure. The risk is on the vague-wording side: `find` is literal, after removing plurals and stop words. A word that appears in no term map, label or file name finds nothing. The agent then asks rather than guesses, and the answer goes into the term map so it works next time.
 - **Where it would beat reading:** a product with 40 context pages is roughly 40,000 to 80,000 tokens to read whole. `find` plus `pages-for` print tens of lines, and the agent then reads 2 to 5 pages. These are estimates from page sizes, not measurements.
 - **Hooks** add small, bounded text. `session-start` is a few lines of context health. `post-edit` names the context lines for the file just edited. `stop` blocks once, only when an anchored line was not revisited. `doctor` times each hook and warns above 2 seconds.
 
@@ -270,7 +270,7 @@ In OpenSpec mode `ctx-dev` runs every OpenSpec step itself, following `ctx-story
 | Step | What happens | Skill or agent | Person | Output |
 | --- | --- | --- | --- | --- |
 | 1 Pull | Reads the named items, or the person's items in the current sprint, through an Azure DevOps MCP server. Without one, the person pastes the stories. Shows id, type, title, state and linked items. Related stories are offered, never taken. | `ctx-dev`, `ctx-story-start` 1 to 2 | Chooses which and in what order | Story list |
-| 2 Delivery choices | Asked once for the set, skipped where `workflow.json` already decides: one branch per story (DX default) or one for the set, and the base branch | `ctx-dev` | Answers | Choices in the pack |
+| 2 Delivery choices | Asked once for the set, skipped where `workflow.json` already decides: one branch per story (the recommended default) or one for the set, and the base branch | `ctx-dev` | Answers | Choices in the pack |
 | 3 Size | Searches, then tiny (1 to 2 files, no API, data or permission change), small (one repo, one layer) or normal (several layers, API or data, several repos). Recommends light, TDD or OpenSpec with a one-line reason. A Bug goes to `ctx-bug-start` instead. | `ctx-story-start` 3, 5 | Picks the mode | Mode |
 | 4 Grill | Checks 7 kinds of gap: words, where, behaviour (errors, empty and large data, existing records), who (roles), data (fields, owner, migration), contracts, done (how it is checked, what is out of scope). Answers from code first ("I took X from `file`"), then asks the rest one at a time: up to 3 at `light`, 7 at `normal`, until nothing important is open at `deep`. | `ctx-grill` | Answers | "Decisions" table, open questions with who should answer, draft term-map rows |
 | 5 Research | One `ctx-researcher` per repo, up to 4 at once: `find`, then graphify or grep, then `pages-for`. Each returns at most 40 lines, which `ctx-dev` merges. | `ctx-researcher` × N | Answers what the researchers could not | Story pack (under about 150 lines in the chat; `context.md` or `docs/stories/<id>/`) |
@@ -289,7 +289,7 @@ In OpenSpec mode `ctx-dev` runs every OpenSpec step itself, following `ctx-story
 
 ### Staying on track
 
-Every request made during a story is sorted out loud into one of three. **Fits the plan:** do it. **Changes the plan:** update the plan, say what moved, and get a yes before writing code. **Other work** (a bug found on the way, an unrelated refactor): park the story with a note of where it stopped, do the work on its own branch, or note it for later. Every request is logged in the story pack's "Changes during the story" table (when, what, which kind, what was done). The rule is never two pieces of work in one PR, because the DX tool measures PRs by work item.
+Every request made during a story is sorted out loud into one of three. **Fits the plan:** do it. **Changes the plan:** update the plan, say what moved, and get a yes before writing code. **Other work** (a bug found on the way, an unrelated refactor): park the story with a note of where it stopped, do the work on its own branch, or note it for later. Every request is logged in the story pack's "Changes during the story" table (when, what, which kind, what was done). The rule is never two pieces of work in one PR, because PR metrics are usually counted by work item.
 
 ### Resume and unattended runs
 
@@ -337,7 +337,7 @@ The agent takes the first source available. `ui.design` in `workflow.json` can f
 - Design output is the largest input in a UI story. A frame's code plus a screenshot can run to thousands of tokens. That is why it stays in the mapper's fresh context, and only the 60-line spec reaches the main chat. Figma's own advice is the same: call `get_metadata` first, then `get_design_context` on the parts you need. The screenshot costs the most.
 - The visual check is a model's visual judgement, not a pixel diff. It needs the app running locally and a browser tool. Without them, it lists the checks for the person to do by eye.
 - The mapping is only as good as the design-system page. Without a Figma-to-code map, the mapper searches the component folder by name, and every unmatched element becomes a question.
-- Not measured yet: how often the mapper picks the right component on CRISIL screens. Add one UI story to the pilot.
+- Not measured yet: how often the mapper picks the right component on real pilot screens. Add one UI story to the pilot.
 
 ## Token cost and whether each step is needed
 
@@ -373,7 +373,7 @@ Team choices live in two team-owned files, which setup writes from its answers a
 | --- | --- | --- | --- |
 | `questions` | `popup`, `list` | `popup` | One question per pop-up, options first. `list` asks them all in one numbered message. |
 | `planning` | `ask`, `light`, `tdd`, `openspec` | `ask` | `ask`: the agent sizes each story and recommends a mode. A fixed value forces that mode for every story. |
-| `branching` | `ask`, `per-story`, `one-branch` | `ask` | Linked stories get one branch and PR each (the DX default), or one for the set |
+| `branching` | `ask`, `per-story`, `one-branch` | `ask` | Linked stories get one branch and PR each (the recommended default), or one for the set |
 | `baseBranch` | a branch name | empty: ask once | Where work starts, for example `develop` |
 | `grill` | `off`, `light`, `normal`, `deep` | `normal` | Up to 3 questions, up to 7, or until nothing important is open |
 | `learning.mode`, `learning.maxPerStory` | `off`, `propose`; a number | `propose`, 3 | Lessons are drafted from people's corrections, and each needs a yes |
@@ -381,7 +381,7 @@ Team choices live in two team-owned files, which setup writes from its answers a
 | `security.commands` | list of `{name, run, fix}` | empty: checklist only | Your internal scanner: `run` gets `{files}`, and the optional `fix` gets `{file}` and runs only after a yes |
 | **`runToEnd`** (proposed, not built) | `off`, `commit` | **`off`** | After plan approval, build, review and make a local commit without stopping. It never pushes. **Opt-in and off by default until you decide.** |
 
-### `.ai-kit/conventions.json`: names (the DX convention)
+### `.ai-kit/conventions.json`: names (the work-type naming convention)
 
 | Key | Effect |
 | --- | --- |
@@ -428,7 +428,7 @@ The public kits are general-purpose workflows for one developer and one repo. No
 
 | Project | What it is | What we took | What we left, and why |
 | --- | --- | --- | --- |
-| [superpowers](https://cdn.jsdelivr.net/gh/obra/superpowers@main/README.md) (obra, MIT) | Skills for a strict flow: brainstorming, worktrees, writing plans as 2 to 5 minute tasks, subagent-driven development with a review after each task, red-green TDD, code review, finishing a branch. It reports agents working "a couple hours at a time" without drifting from the plan. | Questioning before planning (our `ctx-grill`). Tests first, with the test seen failing. Fresh-context review. One entry point that drives the flow. The per-task builder subagent is the proposed next step. | Deleting code written before its test is too strict for brownfield code with no tests. Worktrees are left out because the DX branch convention and Azure DevOps links matter more here. Its plans hold complete code, which our plans leave to the build step. |
+| [superpowers](https://cdn.jsdelivr.net/gh/obra/superpowers@main/README.md) (obra, MIT) | Skills for a strict flow: brainstorming, worktrees, writing plans as 2 to 5 minute tasks, subagent-driven development with a review after each task, red-green TDD, code review, finishing a branch. It reports agents working "a couple hours at a time" without drifting from the plan. | Questioning before planning (our `ctx-grill`). Tests first, with the test seen failing. Fresh-context review. One entry point that drives the flow. The per-task builder subagent is the proposed next step. | Deleting code written before its test is too strict for brownfield code with no tests. Worktrees are left out because the work-type branch convention and Azure DevOps links matter more here. Its plans hold complete code, which our plans leave to the build step. |
 | [ECC](https://github.com/affaan-m/ECC) (everything-claude-code, MIT, v2.2.3) | 72 agents, 328 skills, 99 commands, hook profiles, continuous learning ("instincts"), AgentShield config scan, `/context-budget`, minimal, core and full install profiles | Learning as drafts a person approves (our `learning: propose`, at most 3 per story). The idea of a context budget (our `check` budget and `doctor` hook timings). Install choices (setup questions instead of profiles). | Size: most of it is general advice that adds tokens. Its learning saves patterns automatically, while ours needs a yes for each one. |
 | [OpenSpec](https://ssojet.com/blog/best-spec-driven-development-tools.md) (MIT) | Change-based specs: propose, apply, archive, with `specs/` and `changes/` folders | Used as is, for normal-size stories. Optional since 3.0. | The custom schema was dropped for OpenSpec's defaults. The agent runs it through OpenSpec's own skills or its CLI, so the person never types its commands. |
 | GitHub Spec Kit, Kiro, Tessl ([overview](https://ssojet.com/blog/best-spec-driven-development-tools.md)) | Spec Kit: specify, plan, tasks, implement. Kiro: a paid IDE that requires specs first. Tessl: a spec registry. | Nothing directly. Their phases match our light, TDD and OpenSpec modes. | A second spec format would compete with OpenSpec. Kiro is a separate IDE, not Copilot or Claude Code. |
@@ -452,7 +452,7 @@ The public kits are general-purpose workflows for one developer and one repo. No
 
 ### Known gaps
 
-- Not yet run in a live VS Code or Claude Code session on CRISIL code. The 221 tests cover the installer and the script, not agent behaviour.
+- Not yet run in a live VS Code or Claude Code session on real pilot code. The 221 tests cover the installer and the script, not agent behaviour.
 - Pop-up questions depend on each tool's question tool. Where the tool has none, `ctx-dev` falls back to a numbered list.
 - Copilot cloud agents skip editor hooks, so only the commit hook and the PR check run there.
 - The docs (`ROADMAP`, `GUIDE.md`) still say "no agent of our own". They need updating before the PR.

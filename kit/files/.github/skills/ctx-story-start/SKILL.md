@@ -166,7 +166,7 @@ shared.
 - Then steps 6–10 for each story, in that order: one pack, one change folder (or `plan.md`) and one plan
   review per story. Small stories can all be planned now; each is built, finished with `/ctx-story-finish`
   and raised as its own pull request before the next one starts.
-- **Branching** (`branching` in `workflow.json`, or ask): **per-story** (the DX default: one branch and pull
+- **Branching** (`branching` in `workflow.json`, or ask): **per-story** (the recommended default: one branch and pull
   request each, names from `.ai-kit/conventions.json`) or **one-branch** (the whole set on one branch and one
   pull request, named after the first story, every work item linked in the description). Recommend
   per-story when the stories could be released or reverted separately; one-branch when they only make sense

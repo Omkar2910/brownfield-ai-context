@@ -60,11 +60,11 @@ question tool, ask in one message as a numbered list. Take the defaults from the
 13. **How stories run** (written to `.ai-kit/workflow.json`; the person can change it later): questions as
     pop-ups (recommended) or a list · planning mode: let the agent recommend per story (recommended), always
     light, always TDD, always OpenSpec · several linked stories: ask each time (recommended), a branch per story
-    (the DX default), one branch for the set · base branch · how hard to question a story: light, normal
+    (the recommended default), one branch for the set · base branch · how hard to question a story: light, normal
     (recommended), deep · learning: propose lessons for a yes at the end of a story (recommended) or off.
 14. **Security tools:** does the team have its own scanner or fix tool with a command line? Record its command
     in `workflow.json` `security.commands` (or leave it empty; the security reviewer then uses its checklist).
-15. **Branch and PR naming:** the DX convention in `.ai-kit/conventions.json` (recommended), or the team's own
+15. **Branch and PR naming:** the work-type naming convention in `.ai-kit/conventions.json` (recommended), or the team's own
     patterns (edit the `branch` and `title` of each type there).
 16. **UI designs** (only if a repo is a UI): where designs come from: Figma (is the Figma MCP server connected in
     VS Code or Claude Code? It needs a Dev or Full seat), Figma-to-HTML exports (which folder), screenshots on
