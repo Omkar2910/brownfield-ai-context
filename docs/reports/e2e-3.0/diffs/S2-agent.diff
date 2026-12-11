@@ -1,0 +1,118 @@
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializer.java b/fineract-provider/src/main/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializer.java
+index 73f7e71ec..0942db95e 100644
+--- a/fineract-provider/src/main/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializer.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializer.java
+@@ -979,12 +979,11 @@ public class ShareAccountDataSerializer {
+             if (transaction.isActive() && !transaction.isChargeTransaction()) {
+                 LocalDate purchaseDate = transaction.getPurchasedDate();
+                 LocalDate lockinDate = deriveLockinPeriodDuration(lockinPeriod, periodType, purchaseDate);
+-                if (!DateUtils.isAfter(lockinDate, redeemDate)) {
+-                    if (transaction.isPurchasTransaction()) {
+-                        totalSharesCanBeRedeemed += transaction.getTotalShares();
+-                    } else if (transaction.isRedeemTransaction()) {
+-                        totalSharesCanBeRedeemed -= transaction.getTotalShares();
+-                    }
++                // Only purchases wait out the lock-in; every redemption up to the redeem date is subtracted.
++                if (transaction.isPurchasTransaction() && !DateUtils.isAfter(lockinDate, redeemDate)) {
++                    totalSharesCanBeRedeemed += transaction.getTotalShares();
++                } else if (transaction.isRedeemTransaction() && !DateUtils.isAfter(purchaseDate, redeemDate)) {
++                    totalSharesCanBeRedeemed -= transaction.getTotalShares();
+                 }
+ 
+                 if (!DateUtils.isAfter(purchaseDate, redeemDate)) {
+diff --git a/fineract-provider/src/test/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializerTest.java b/fineract-provider/src/test/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializerTest.java
+index 20449fc78..2d9f5327f 100644
+--- a/fineract-provider/src/test/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializerTest.java
++++ b/fineract-provider/src/test/java/org/apache/fineract/portfolio/shareaccounts/serialization/ShareAccountDataSerializerTest.java
+@@ -34,12 +34,14 @@ import java.time.LocalDate;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.Map;
++import java.util.Set;
+ import org.apache.fineract.infrastructure.businessdate.domain.BusinessDateType;
+ import org.apache.fineract.infrastructure.core.api.JsonCommand;
+ import org.apache.fineract.infrastructure.core.exception.PlatformApiDataValidationException;
+ import org.apache.fineract.infrastructure.core.serialization.FromJsonHelper;
+ import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
+ import org.apache.fineract.portfolio.accounts.constants.ShareAccountApiConstants;
++import org.apache.fineract.portfolio.common.domain.PeriodFrequencyType;
+ import org.apache.fineract.portfolio.shareaccounts.domain.ShareAccount;
+ import org.apache.fineract.portfolio.shareaccounts.domain.ShareAccountStatusType;
+ import org.apache.fineract.portfolio.shareaccounts.domain.ShareAccountTransaction;
+@@ -54,6 +56,7 @@ class ShareAccountDataSerializerTest {
+ 
+     private static final String NOT_GREATER_THAN_ZERO = "validation.msg.sharesaccount.requestedShares.not.greater.than.zero";
+     private static final String CANNOT_BE_BLANK = "validation.msg.sharesaccount.requestedShares.cannot.be.blank";
++    private static final String LOCKED_IN = "validation.msg.sharesaccount.cannot.be.redeemed.due.to.lockinperiod";
+ 
+     private final FromJsonHelper fromJsonHelper = new FromJsonHelper();
+     private final ShareAccountDataSerializer serializer = new ShareAccountDataSerializer(null, fromJsonHelper, null, null, null, null,
+@@ -165,4 +168,68 @@ class ShareAccountDataSerializerTest {
+         assertSingleError(e, NOT_GREATER_THAN_ZERO);
+         verify(account, never()).addAdditionalPurchasedShares(any());
+     }
++
++    // FINERACT-3394: every earlier redemption counts against the shares out of lock-in, not only those older than one
++    // lock-in period.
++    @Test
++    void redeemSharesRejectsLockedInSharesAfterRecentRedemption() {
++        when(account.getLockinPeriodFrequency()).thenReturn(1);
++        when(account.getLockinPeriodFrequencyType()).thenReturn(PeriodFrequencyType.YEARS);
++        when(account.getTotalApprovedShares()).thenReturn(50L);
++        ShareAccountTransaction unlockedPurchase = new ShareAccountTransaction(LocalDate.of(2024, 1, 1), 100L, BigDecimal.TEN);
++        unlockedPurchase.approve();
++        ShareAccountTransaction lockedPurchase = new ShareAccountTransaction(LocalDate.of(2025, 1, 1), 50L, BigDecimal.TEN);
++        lockedPurchase.approve();
++        ShareAccountTransaction earlierRedemption = ShareAccountTransaction.createRedeemTransaction(LocalDate.of(2025, 1, 2), 100L,
++                BigDecimal.TEN);
++        when(account.getShareAccountTransactions()).thenReturn(new HashSet<>(Set.of(unlockedPurchase, lockedPurchase, earlierRedemption)));
++        String json = "{\"requestedDate\":\"03 January 2025\",\"requestedShares\":50,\"dateFormat\":\"dd MMMM yyyy\",\"locale\":\"en\"}";
++
++        PlatformApiDataValidationException e = assertThrows(PlatformApiDataValidationException.class,
++                () -> serializer.validateAndRedeemShares(command(json), account));
++
++        assertSingleError(e, LOCKED_IN);
++        verify(account, never()).addAdditionalPurchasedShares(any());
++    }
++
++    // 100 shares out of lock-in, 50 still locked, 40 redeemed the day before: 60 can be redeemed on 3 January 2025.
++    private void givenRecentRedemptionOfFortyUnlockedShares() {
++        when(account.getLockinPeriodFrequency()).thenReturn(1);
++        when(account.getLockinPeriodFrequencyType()).thenReturn(PeriodFrequencyType.YEARS);
++        when(account.getTotalApprovedShares()).thenReturn(110L);
++        ShareAccountTransaction unlockedPurchase = new ShareAccountTransaction(LocalDate.of(2024, 1, 1), 100L, BigDecimal.TEN);
++        unlockedPurchase.approve();
++        ShareAccountTransaction lockedPurchase = new ShareAccountTransaction(LocalDate.of(2025, 1, 1), 50L, BigDecimal.TEN);
++        lockedPurchase.approve();
++        ShareAccountTransaction earlierRedemption = ShareAccountTransaction.createRedeemTransaction(LocalDate.of(2025, 1, 2), 40L,
++                BigDecimal.TEN);
++        when(account.getShareAccountTransactions()).thenReturn(new HashSet<>(Set.of(unlockedPurchase, lockedPurchase, earlierRedemption)));
++    }
++
++    private static String redeemBody(long requestedShares) {
++        return "{\"requestedDate\":\"03 January 2025\",\"requestedShares\":" + requestedShares
++                + ",\"dateFormat\":\"dd MMMM yyyy\",\"locale\":\"en\"}";
++    }
++
++    @Test
++    void redeemSharesAcceptsAllUnlockedSharesLeftAfterRecentRedemption() {
++        givenRecentRedemptionOfFortyUnlockedShares();
++
++        serializer.validateAndRedeemShares(command(redeemBody(60)), account);
++
++        ArgumentCaptor<ShareAccountTransaction> captor = ArgumentCaptor.forClass(ShareAccountTransaction.class);
++        verify(account).addAdditionalPurchasedShares(captor.capture());
++        assertEquals(60L, captor.getValue().getTotalShares());
++    }
++
++    @Test
++    void redeemSharesRejectsOneShareMoreThanUnlockedAfterRecentRedemption() {
++        givenRecentRedemptionOfFortyUnlockedShares();
++
++        PlatformApiDataValidationException e = assertThrows(PlatformApiDataValidationException.class,
++                () -> serializer.validateAndRedeemShares(command(redeemBody(61)), account));
++
++        assertSingleError(e, LOCKED_IN);
++        verify(account, never()).addAdditionalPurchasedShares(any());
++    }
+ }

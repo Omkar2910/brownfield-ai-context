@@ -1,0 +1,69 @@
+commit bb2cd79395ce7583044eba3882f43ed84c2dcaab
+Author: ctx-e2e <e2e@example.invalid>
+Date:   Tue Dec 8 20:07:27 2026 +0000
+
+    Install ctx kit 3.0.0-alpha.4 (test harness)
+
+ .ai-kit/ci/azure-pipelines.yml                     |   30 +
+ .ai-kit/ci/github-workflow.yml                     |   19 +
+ .ai-kit/context-tools.cjs                          | 2810 ++++++++++++++++++++
+ .ai-kit/conventions.json                           |   59 +
+ .ai-kit/kit.json                                   |    7 +
+ .ai-kit/workflow.json                              |   21 +
+ .azuredevops/pull_request_template.md              |   24 +
+ .claude/agents/ctx-context.md                      |   42 +
+ .claude/agents/ctx-dev.md                          |   92 +
+ .claude/agents/ctx-plan-reviewer.md                |   37 +
+ .claude/agents/ctx-researcher.md                   |   27 +
+ .claude/agents/ctx-reviewer.md                     |   11 +
+ .claude/agents/ctx-security.md                     |   33 +
+ .claude/agents/ctx-ui-mapper.md                    |   35 +
+ .claude/settings.json                              |   38 +
+ .claude/skills/ctx-assess/SKILL.md                 |   55 +
+ .claude/skills/ctx-bug-start/SKILL.md              |   62 +
+ .claude/skills/ctx-create/SKILL.md                 |  121 +
+ .../ctx-create/references/AGENTS.template.md       |   44 +
+ .../skills/ctx-create/references/data-sources.md   |   65 +
+ .../ctx-create/references/instructions-examples.md |   90 +
+ .claude/skills/ctx-create/references/pages/api.md  |   32 +
+ .../ctx-create/references/pages/architecture.md    |   35 +
+ .claude/skills/ctx-create/references/pages/data.md |   44 +
+ .../skills/ctx-create/references/pages/decision.md |   23 +
+ .../ctx-create/references/pages/dependencies.md    |   30 +
+ .../ctx-create/references/pages/design-system.md   |   46 +
+ .../skills/ctx-create/references/pages/domain.md   |   32 +
+ .../skills/ctx-create/references/pages/index.md    |   21 +
+ .../ctx-create/references/pages/operations.md      |   30 +
+ .../skills/ctx-create/references/pages/pattern.md  |   23 +
+ .../ctx-create/references/pages/readiness.md       |   22 +
+ .../skills/ctx-create/references/pages/screens.md  |   24 +
+ .../skills/ctx-create/references/pages/security.md |   29 +
+ .../skills/ctx-create/references/pages/testing.md  |   28 +
+ .../ctx-create/references/prune-checklist.md       |   19 +
+ .claude/skills/ctx-create/references/repo-types.md |   34 +
+ .claude/skills/ctx-deep/SKILL.md                   |  151 ++
+ .claude/skills/ctx-external/SKILL.md               |  136 +
+ .claude/skills/ctx-external/references/README.md   |   29 +
+ .../skills/ctx-external/references/our-usage.md    |   19 +
+ .claude/skills/ctx-external/references/pack.json   |   10 +
+ .claude/skills/ctx-grill/SKILL.md                  |   56 +
+ .claude/skills/ctx-learn/SKILL.md                  |   44 +
+ .claude/skills/ctx-onboard/SKILL.md                |   42 +
+ .claude/skills/ctx-pr-review/SKILL.md              |   64 +
+ .claude/skills/ctx-setup/SKILL.md                  |   23 +
+ .claude/skills/ctx-story-finish/SKILL.md           |   88 +
+ .../references/area-page.template.md               |   39 +
+ .claude/skills/ctx-story-start/SKILL.md            |  193 ++
+ .../skills/ctx-story-start/references/openspec.md  |   41 +
+ .../ctx-story-start/references/plan.template.md    |   29 +
+ .../references/story-pack.template.md              |   68 +
+ .../ctx-story-start/references/ui-spec.template.md |   24 +
+ .claude/skills/ctx-story-start/references/ui.md    |   53 +
+ .claude/skills/ctx-update/SKILL.md                 |   47 +
+ .gitattributes                                     |    1 +
+ .githooks/graph-refresh                            |   14 +
+ .githooks/post-checkout                            |    4 +
+ .githooks/post-commit                              |    4 +
+ .githooks/post-merge                               |    4 +
+ .githooks/pre-commit                               |   17 +
+ 62 files changed, 5394 insertions(+)

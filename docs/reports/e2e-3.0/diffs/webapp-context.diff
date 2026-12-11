@@ -1,0 +1,688 @@
+commit ebade21ea568a2ce72faaab418505eb4db4965af
+Author: ctx-e2e <e2e@example.invalid>
+Date:   Tue Dec 8 20:26:44 2026 +0000
+
+    Context from ctx-create (quick) plus the person's setup answers (test harness)
+
+diff --git a/.ai-kit/conventions.json b/.ai-kit/conventions.json
+index 251f8c74..331590ef 100644
+--- a/.ai-kit/conventions.json
++++ b/.ai-kit/conventions.json
+@@ -1,59 +1,40 @@
+ {
+-  "_about": "Branch and pull request naming, so an engineering-metrics tool can tell what kind of work each pull request is. Team- or org-owned: edit it here, or keep it in the organisation context repo (install.mjs --org copies it). check: off | warn | block (commit and pull request checks). createBranch: ask (the agent asks before creating the branch locally; it never pushes) | never.",
++  "_about": "Branch and pull request naming, so an engineering-metrics tool can tell what kind of work each pull request is. Team- or org-owned: edit it here, or keep it in the organisation context repo (install.mjs --org copies it). check: off | warn | block (commit and pull request checks). createBranch: ask (the agent asks before creating the branch locally; it never pushes) | never. Mifos web-app: every change has a Jira issue WEB-NNNN; pass the number only as {id} (CONTRIBUTING.md).",
+   "check": "warn",
+   "createBranch": "ask",
+   "workItem": {
+-    "foundInField": "Found In",
+-    "maintenanceTag": "Maintenance",
+-    "link": "AB#{id}"
++    "link": "https://mifosforge.jira.com/browse/WEB-{id}"
+   },
+   "types": [
+     {
+-      "type": "feature",
+-      "when": "New capability or enhancement: a User Story or Feature",
+-      "workItemTypes": ["User Story", "Feature", "Product Backlog Item"],
+-      "branch": "feature/{id}-{slug}",
+-      "title": "feat: {id} {summary}",
+-      "category": "Features"
+-    },
+-    {
+-      "type": "hotfix",
+-      "when": "Defect found in production: a Bug whose Found In is Production",
+-      "workItemTypes": ["Bug"],
+-      "foundIn": ["Production"],
+-      "branch": "hotfix/{id}-{slug}",
+-      "title": "hotfix: {id} {summary}",
+-      "category": "Fixes (production)"
+-    },
+-    {
+-      "type": "bugfix",
+-      "when": "Defect found in QA or UAT: a Bug whose Found In is QA or UAT, linked to its story",
+-      "workItemTypes": ["Bug"],
+-      "foundIn": ["QA", "UAT"],
+-      "branch": "bugfix/{id}-{slug}",
+-      "title": "fix: {id} {summary}",
+-      "category": "Fixes"
+-    },
+-    {
+-      "type": "maint",
+-      "when": "Maintenance: security findings, vulnerability and image-scan fixes, upgrades; a Task or Story tagged Maintenance",
+-      "workItemTypes": ["Task", "User Story"],
+-      "tag": "Maintenance",
+-      "branch": "maint/{id}-{slug}",
+-      "title": "maint: {id} {summary}",
+-      "category": "Maintenance"
++      "type": "change",
++      "when": "Any change tied to a WEB Jira issue",
++      "workItemTypes": [
++        "Story",
++        "Bug",
++        "Task",
++        "Improvement"
++      ],
++      "branch": "WEB-{id}-{slug}",
++      "title": "WEB-{id}: {summary}",
++      "category": "Changes"
+     }
+   ],
+   "exempt": {
+-    "branches": ["main", "master", "develop", "feature_*", "release_*"],
+-    "titles": ["promote: *"],
++    "branches": [
++      "main",
++      "master",
++      "develop",
++      "feature_*",
++      "release_*"
++    ],
++    "titles": [
++      "promote: *"
++    ],
+     "note": "Promotion between sprint and release branches needs no work item: keep the branch names, title it promote: <from> to <to>."
+   },
+   "rules": [
+-    "Every pull request is linked to a work item: the work item type says what the work was.",
+-    "Keep sprint and release branch names: the pipeline needs the release prefix.",
+-    "Use the right work item type: a new requirement is a Story; a QA or UAT observation is a Bug.",
+-    "One fix, one work item: pull requests in several repos link to the same Bug.",
+-    "No shorthand titles: the prefix names the type; the rest says what changed."
++    "Every pull request names its WEB Jira issue in the title.",
++    "One commit per pull request (commit-lint workflow)."
+   ]
+-}
++}
+\ No newline at end of file
+diff --git a/.claude/rules/angular-ui.md b/.claude/rules/angular-ui.md
+new file mode 100644
+index 00000000..4fdf9056
+--- /dev/null
++++ b/.claude/rules/angular-ui.md
+@@ -0,0 +1,19 @@
++---
++paths:
++  - 'src/app/**/*.ts'
++  - 'src/app/**/*.html'
++---
++
++# Components and templates
++
++- New components are standalone, `ChangeDetectionStrategy.OnPush`, and import `STANDALONE_SHARED_IMPORTS`
++  from `src/app/standalone-shared.module.ts` plus what they need. Take services with `inject()`.
++- Templates use `@if` and `@for`; do not add `*ngIf` or `*ngFor` (a few old templates still have them).
++- Forms are Reactive (`UntypedFormBuilder` or `FormBuilder` through `inject()`); no `[(ngModel)]` in new code.
++- Every action a user may not be allowed to take carries `*mifosxHasPermission` with Fineract's permission
++  code. The directive shows everything when `environment.productionModeEnableRBAC` is false, so test with it on.
++- Arrays with two or more items go one item per line (`prettier-plugin-multiline-arrays` in `.prettierrc`).
++  Let Prettier format the file; hand-formatted arrays fail `npm run lint`.
++- From a Figma frame, HTML export or screenshot: map it through docs/context/design-system.md first.
++- New screen or area: docs/context/patterns/feature-module.md. A form that posts to Fineract:
++  docs/context/patterns/fineract-form-submit.md.
+diff --git a/.claude/rules/http-and-routing.md b/.claude/rules/http-and-routing.md
+new file mode 100644
+index 00000000..369471c4
+--- /dev/null
++++ b/.claude/rules/http-and-routing.md
+@@ -0,0 +1,19 @@
++---
++paths:
++  - 'src/app/**/*.service.ts'
++  - 'src/app/**/*.resolver.ts'
++  - 'src/app/**/*-routing.module.ts'
++  - 'src/app/**/*.routes.ts'
++  - 'src/app/core/http/**'
++---
++
++# Services, resolvers and routes
++
++- `ApiPrefixInterceptor.intercept` picks the base URL: a path starting `/v1/` goes to
++  `SettingsService.baseServerUrl`, `/actuator/` to `serverHost`, and any URL containing `http:` or `https:`
++  is sent as it is.
++- Use `.skipErrorHandler()` only when the caller shows its own error. A screen that must never show raw
++  server text is listed in `ErrorHandlerInterceptor.processError`; add a new one there (known trap 7).
++- Resolvers are `@Injectable()` classes listed in the routing module's `providers`. Declare a resolver once
++  per route tree: `route-resolver-duplication.spec.ts` fails when a child route repeats a parent's resolver
++  (it doubles the request).
+diff --git a/.claude/rules/runtime-config.md b/.claude/rules/runtime-config.md
+new file mode 100644
+index 00000000..0d000461
+--- /dev/null
++++ b/.claude/rules/runtime-config.md
+@@ -0,0 +1,16 @@
++---
++paths:
++  - 'src/environments/**'
++  - 'src/assets/env.js'
++  - 'src/assets/env.template.js'
++  - 'Dockerfile'
++  - 'docker-compose.yml'
++---
++
++# Runtime settings
++
++- Settings are read at runtime from `window.env`. A new setting (trace `enableCopilot` as the example)
++  touches: `src/assets/env.template.js` (`$MIFOS_...` placeholder), `src/assets/env.js` (local default),
++  `environment.ts` and `environment.prod.ts` (parse it), `docker-compose.yml` and the README table.
++- Booleans arrive as strings from Docker: a default-off switch is `=== 'true' || === true`, a default-on one
++  `!== 'false' && !== false` (`mifosInterbankTransfersEnabled`).
+diff --git a/.claude/rules/translations.md b/.claude/rules/translations.md
+new file mode 100644
+index 00000000..aa009b4a
+--- /dev/null
++++ b/.claude/rules/translations.md
+@@ -0,0 +1,12 @@
++---
++paths:
++  - 'src/assets/translations/**'
++---
++
++# Translation files
++
++- A new or renamed key is translated in each locale file, not copied from `en-US.json`. Follow
++  docs/context/patterns/translation-key.md.
++- Edit these files by hand: `npm run translations:extract` is broken (see docs/context/known-traps.md).
++- `translations.spec.ts` checks that every locale parses and has a few shared keys; it does not check that
++  your new key exists everywhere, so check it yourself.
+diff --git a/.gitignore b/.gitignore
+index 5bf5e479..851c4717 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -73,6 +73,7 @@ src/environments/.env.ts
+ src/environments/.env.ts
+ 
+ docs/*
++!docs/context/
+ !docs/WEB-1350-final-integration.md
+ !docs/WEB-1350-FE07-review.md
+ !docs/WEB-1421-teller-aml.md
+diff --git a/AGENTS.md b/AGENTS.md
+index c1d3ab4d..e569554c 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,53 +1,79 @@
+-# AGENTS.md - Mifos® X Web App Guidelines
+-
+-Welcome, AI Coding Agent! This file provides the necessary context and strict instructions required to successfully assist in the development of the [Mifos® X Web App](https://github.com/openMF/web-app), built alongside the Apache Fineract® platform.
+-
+-Your goal is to ensure high-quality, perfectly formatted Angular code that aligns with our strict contribution workflows.
+-
+-## Repository Structure & Context
+-
+-This is a large-scale financial application. It contains many domain modules (e.g., accounting, clients, loans, savings).
+-
+-- **`src/app/`**: Contains the core application logic. Wait to see how the app is structured before generating entirely new patterns. It uses Angular lazy-loaded modules.
+-- **`src/assets/`**: Contains static assets, i18n translation files (`.json`), and customizable environment templates.
+-- **`src/environments/`**: Contains build-time environment flags.
+-- **`src/theme/`**: Contains global SCSS and Angular Material custom thematic overrides.
+-- **`skills/SKILL.md`**: Contains MUST-FOLLOW procedural constraints for AI UI generation (Material UI, i18n variables, file headers). ALWAYS read this before generating components.
+-- **Domain Context**: Mifos/Fineract handles financial objects. "Clients" have "Savings" and "Loans". "Offices" are branches. "Centers" and "Groups" are for microfinance group-lending methodologies.
+-- **Data Flow**: The UI interacts with Apache Fineract almost exclusively via REST. Expect payload structures to be strictly defined by the Fineract API specification.
+-- **State Management**: The app relies heavily on RxJS Observables and route resolvers to fetch and pass data rather than a unified predictable state container like NgRx.
+-
+-## Environment & Architecture Context
+-
+-- **Framework:** Angular v20, using TypeScript and SCSS.
+-- **UI Component Library:** Angular Material. All visual components must strictly use Angular Material elements (e.g., `<mat-card>`, `<mat-select>`) instead of native HTML where possible.
+-- **Backend:** Apache Fineract®.
+-- **Proxying:** `npm start` uses `proxy.conf.js` to avoid CORS issues during local dev to a remote instance (e.g., `https://demo.mifos.community`). Use `ng serve --proxy-config proxy.localhost.conf.js` when developing against a `localhost:8443` Fineract instance.
+-
+-## Testing & Linting Instructions
+-
+-Always make sure the code meets our quality and styling standards before committing.
+-
+-- **Run Formatting:** Use `npx prettier --write .` before closing any branch. We enforce Prettier formatting.
+-- **Linting:** Run `npm run lint` (which runs `eslint`, `stylelint`, `prettier`, and `htmlhint`). A CI pipeline will block the PR if this fails.
+-- **Tests:** Run Jest unit tests using `npm run test` or `npm run test:watch`. E2E tests are handled by Playwright and Cypress. Run them via `npm run playwright` or `npm run e2e` respectively.
+-- **File Headers:** Always run `npm run headers:check` and `npm run headers:add` to ensure new files have the correct open source license file headers.
+-- **Translations:** Since the app uses `@ngx-translate/core`, if you add new strings in code, ensure you use proper i18n variables. Run `npm run translations:extract` to extract these.
+-
+-## Workflow & PR Instructions
+-
+-We follow a 7-step Contribution Workflow strictly. Do not deviate from it.
+-
+-1. **Branching:** ALWAYS create a new branch from `dev`, never `master` or `main`.
+-2. **Branch Name Convention:** Your branch must follow `WEB-<Jira_ID>-<short-description>`.
+-3. **Commits:** One Feature = One PR. If multiple commits exist, they must be squashed. Use the same naming convention for your commit: `WEB-<Jira_ID>: <Description>`.
+-4. **Visual Evidence:** AI coders creating UI change requests MUST inform the user to take "Before" and "After" screenshots manually as they are required for all PR approvals.
+-5. **Design Aesthetics:** Stick to the 8px grid system. Always leverage SCSS variables defined in `src/main.scss` and `src/theme/mifosx-theme.scss` rather than generating custom classes and explicit pixel values.
+-
+-## File Organization Rules
+-
+-- Source code is strictly managed inside the `src/` folder.
+-- Environment variables exist inside `src/environments/` and `env.sample`. Look at `CONTRIBUTING.md` and `README.md` if encountering variables like $MIFOS_COMPLIANCE_HIDE_CLIENT_DATA.
+-- Re-use the lodash and moment libraries efficiently. Do not install additional JS dependencies for what `lodash` and `moment` can achieve.
+-
+-Please apply these standards rigorously across every file modification you make.
++# Mifos X Web App: agent context
++
++Angular 20 single-page app for Apache Fineract, UI-heavy (about 900 templates). It talks only to Fineract's
++REST API. Lazy NgModules per area (`app-routing.module.ts`), newer code as standalone components.
++
++Read this file first. Open the files under "Where to look" only when the task needs them.
++
++## Commands
++
++- Install: `npm ci`. Its `postinstall` runs `version.js`, which generates `src/environments/.env.ts`;
++  Jest and the build need that file. [anchor: package.json]
++- Run against the demo server: `npm start`; against Fineract on localhost:8443: `npm run start:local`.
++- Unit tests: `npm test` (Jest); CI runs `npm run test:ci`.
++- Lint as CI does: `npm run lint` (ESLint, Stylelint, `prettier . --check` on every file, Markdown included,
++  HTMLHint).
++- Production build as CI does: `npm run build:prod`.
++- E2E (Playwright) needs a running Fineract: `npm run e2e:docker` starts one in Docker and runs the suite.
++
++## Rules that are not obvious from the code
++
++- Call Fineract with relative URLs (`this.http.get('/clients')`) on the injected `HttpClient`, which is
++  `HttpService`. `ApiPrefixInterceptor` adds the server URL and `AuthenticationInterceptor` the tenant and
++  auth headers: never build the server URL or set `Fineract-Platform-TenantId` or `Authorization` yourself.
++- Gate actions with `*mifosxHasPermission` and Fineract's own permission codes (`READ_PROVISIONENTRIES`);
++  `GET /permissions` lists them. An invented code hides the action from everyone, unnoticed while
++  `productionModeEnableRBAC` is off. Reviewers keep correcting this.
++- Dates: a form's default date is `settingsService.businessDate`, never `new Date()`: Fineract may run on
++  a business date that is not today.
++  Send dates as `dateUtils.formatDate(date, settingsService.dateFormat)` with `dateFormat` and `locale`
++  (`settingsService.language.code`) in the payload. Reviewers keep correcting this.
++- User-facing text goes through `| translate`. A new key goes by hand into all 14 files in
++  `src/assets/translations/`, not only `en-US.json`. Reviewers keep correcting this.
++- Errors: `ErrorHandlerInterceptor` alerts on failed calls (translated Fineract message), except the URLs
++  listed in `ErrorHandlerInterceptor.processError`, whose screens show their own errors. For a specific
++  message use `ErrorHandlerService.handleError(error, context)`.
++- A new runtime setting goes through `window.env`: see `.claude/rules/runtime-config.md`.
++- Never edit by hand: `src/environments/.env.ts` (generated), `package-lock.json` (npm and Renovate only),
++  `.github/workflows/`, `.ai-kit/`.
++- `skills/SKILL.md` has the team's UI rules, with two lines out of date: `npm run translations:extract` is
++  broken (see known traps), and `FormBuilder` is taken with `inject()`, not in the constructor.
++
++## Workflow
++
++- Branch from `dev` as `WEB-<id>-<short-description>`; commit and PR title `WEB-<id>: <description>`.
++- One commit per pull request: `commit-lint.yml` fails a PR with more. Squash before pushing.
++- UI changes: ask the person to attach Before and After screenshots; PRs without them are declined.
++
++## Where to look
++
++- Architecture, areas and request flow: docs/context/architecture.md
++- Known traps (read before changing HTTP, dates, routing, translations or teller cash code):
++  docs/context/known-traps.md
++- How this repo builds things: docs/context/patterns/ (feature module, Fineract form submit, translation key)
++- Turning a Figma frame, HTML export or screenshot into code: docs/context/design-system.md
++- Rules per area: .claude/rules/ (loaded automatically for matching files)
++- Fineract API (request and response bodies; do not guess them):
++  https://demo.mifos.community/fineract-provider/api-docs/apiLive.htm
++- Project links for people: llms.txt. Contribution steps: CONTRIBUTING.md
++- Story workflow: the ctx-dev agent ("start story <id>"); or /ctx-story-start → plan → build →
++  /ctx-story-finish
++- A bug: /ctx-bug-start <id> (reproduce with a failing test, root cause, smallest fix, then
++  /ctx-story-finish).
++- Review before a pull request: /ctx-pr-review, in a fresh chat.
++
++## Staying on track
++
++- A request in the middle of a story that is not part of it (a bug found on the way, an unrelated change):
++  say so, and ask whether to add it to the story's plan, park the story and do it on its own branch
++  (/ctx-bug-start for a bug), or note it for later. One pull request, one piece of work.
++
++## Definition of done for agent work
++
++- `npm test` passes for the specs you touched, and new behaviour has a spec. CI does not block on unit
++  tests today (see known traps), so run them yourself.
++- `npm run lint` passes.
++- If you changed a command, convention, trap or contract, update this file or docs/context/ in the same
++  change.
++
++<!-- names: ignore src/environments/.env.ts -->
+diff --git a/CLAUDE.md b/CLAUDE.md
+new file mode 100644
+index 00000000..43c994c2
+--- /dev/null
++++ b/CLAUDE.md
+@@ -0,0 +1 @@
++@AGENTS.md
+diff --git a/docs/context/architecture.md b/docs/context/architecture.md
+new file mode 100644
+index 00000000..e08f655e
+--- /dev/null
++++ b/docs/context/architecture.md
+@@ -0,0 +1,69 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Architecture: Mifos X Web App
++
++## Purpose and boundaries
++
++The staff web front end for Apache Fineract: clients, groups, centers, loans, savings, accounting,
++organisation and system set-up. It holds no business data of its own; every read and write is a Fineract REST
++call. Fineract's API is described in its own docs
++(https://demo.mifos.community/fineract-provider/api-docs/apiLive.htm), not here.
++
++## Modules and layers
++
++| Folder                                     | Responsibility                                                                               | Anchor                                             |
++| ------------------------------------------ | -------------------------------------------------------------------------------------------- | -------------------------------------------------- |
++| `src/app/core`                             | HTTP stack, authentication, shell (toolbar, sidenav, breadcrumb), routing helpers, alerts     | `src/app/core/core.module.ts`                      |
++| `src/app/settings`                         | `SettingsService`: server URL, tenant, language, date format, business date (local storage) | `src/app/settings/settings.service.ts`             |
++| `src/app/shared`, `directives`, `pipes`    | Shared dialogs, form inputs, `m3-ui`, `*mifosxHasPermission`, date and currency pipes        | `src/app/standalone-shared.module.ts`              |
++| One folder per business area (`clients`, `loans`, `organization`, ...) | Lazy-loaded area: routing module, resolvers, service, components     | `src/app/app-routing.module.ts`                    |
++| `src/app/zitadel`                          | Callback page for the Zitadel OIDC sign-in                                                    | `src/app/zitadel/callback/callback.component.ts`   |
++| `src/environments`, `src/assets/env.js`    | Runtime settings from `window.env`                                                           | `src/environments/environment.ts`                  |
++| `src/assets/translations`                  | 14 locale files for `@ngx-translate`                                                         | `src/assets/translations/en-US.json`               |
++| `playwright`                               | E2E suite against a real Fineract, with page objects                                         | `playwright/README.md`                             |
++
++## How a typical request flows
++
++1. The URL is hash-based (`#/clients/1/general`): `RouterModule.forRoot(routes, { useHash: true })`.
++   [anchor: src/app/app-routing.module.ts]
++2. `AppRoutingModule` lazy-loads the area module; its routes sit inside `Route.withShell`, which adds the shell
++   and `AuthenticationGuard`. [anchor: src/app/core/route/route.service.ts]
++3. Route resolvers (for example `GroupViewResolver`) call the area service before the component shows, and the
++   component reads `route.data`. [anchor: src/app/groups/groups-routing.module.ts]
++4. The service calls a relative path (`GroupsService.getGroupData` → `/groups/{id}`) on `HttpClient`, which
++   `CoreModule` provides as `HttpService`.
++5. `AuthenticationInterceptor` adds `Fineract-Platform-TenantId` and `Authorization` (internal URLs only);
++   `ApiPrefixInterceptor` prefixes `SettingsService.serverUrl`; `ErrorHandlerInterceptor` turns a failure into a
++   translated alert through `AlertService`. [anchor: src/app/core/core.module.ts]
++6. Forms post back through the same service, with dates formatted by `Dates.formatDate` and `dateFormat` and
++   `locale` in the body (see patterns/fineract-form-submit.md).
++
++## Integrations
++
++| System                               | Direction | How                                                                            | Anchor                                                |
++| ------------------------------------ | --------- | ------------------------------------------------------------------------------ | ----------------------------------------------------- |
++| Apache Fineract                      | calls     | REST; dev server proxies `/fineract-provider` (`proxy.conf.js`)                | `src/app/core/http/api-prefix.interceptor.ts`         |
++| OAuth2 / OIDC server, Zitadel        | calls     | `angular-oauth2-oidc`; `AuthMode` is `basic`, `oauth2` or `oidc`               | `src/app/core/authentication/oauth.config.ts`         |
++| Interbank transfers, remittances, Copilot MCP, postal lookup | calls | absolute URLs and on/off switches from `window.env` | `src/environments/environment.ts`                     |
++
++Credentials are kept under the storage key `mifosXCredentials` (`AuthenticationService`).
++
++## Most-connected parts
++
++No code map has been built (`graphify` is not installed). From the code: `SettingsService`, `HttpService`,
++`AuthenticationService`, `HasPermissionDirective`, `Dates` and `STANDALONE_SHARED_IMPORTS` are used across
++almost every area.
++
++## Why it is like this
++
++- Hash URLs and `RouteReusableStrategy` are deliberate: see known-traps.md.
++- Older areas are NgModules with routing modules; newer screens are standalone components imported into
++  those modules, and three areas use standalone route files (`loans-list.routes.ts`).
++
++## Unverified
+diff --git a/docs/context/design-system.md b/docs/context/design-system.md
+new file mode 100644
+index 00000000..9d41f65c
+--- /dev/null
++++ b/docs/context/design-system.md
+@@ -0,0 +1,76 @@
++---
++type: Context Page
++status: draft
++dimension: design-system
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Design system and Figma-to-code map: Mifos X Web App
++
++How to turn a design (Figma frame, HTML export, screenshot) into this repo's code. Counts are template files
++using the component, to show what is normal here.
++
++## Component library
++
++- Angular Material 20 (`@angular/material`, `@angular/cdk`) is the component library; there is no in-house
++  library. New components get the common Material parts from `STANDALONE_SHARED_IMPORTS`.
++- `src/app/shared/m3-ui` (`M3ButtonComponent`, `M3IconComponent`) is a small Material 3 wrapper used in one
++  template so far; use the Material directives unless the design or the area already uses it.
++- Shared building blocks live in `src/app/shared` (dialogs, `InputAmountComponent`, tabs, steppers, file
++  upload). Reuse one before writing a new component. [anchor: src/app/shared/shared.module.ts]
++- Icons are Font Awesome (`<fa-icon icon="arrow-left">`, 370 templates); `<mat-icon>` appears in 82. A Font
++  Awesome icon shows only if it is registered in `IconsModule` (`library.addIcons`).
++
++## Figma-to-code map
++
++No Figma library has been named for this repo, so the left column is the kind of element, not a Figma
++component name. A design element with no row is a question for the person, not a new component.
++
++| Design element                  | Our component                      | Selector / import                                          | Notes                                                       |
++| ------------------------------- | ---------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
++| Card or panel                   | Material card                      | `<mat-card>` (414)                                         | Page sections are cards                                     |
++| Button                          | Material button                    | `<button mat-raised-button color="primary">` (673)         | Gate it with `*mifosxHasPermission`                         |
++| Text, number or date field      | Material form field                | `<mat-form-field>` + `matInput`, `matDatepicker` (174)     | Date limits from `settingsService.businessDate`             |
++| Money amount                    | `InputAmountComponent`             | `<mifosx-input-amount>` (24)                               | Inputs `currency`, `inputLabel`, `inputFormControl`         |
++| Drop-down                       | Material select                    | `<mat-select>` (287)                                       | Long lists: `ngx-mat-select-search` (3)                     |
++| Data table                      | Material table                     | `mat-table` (246) + `<mat-paginator>` (114) + `matSort`    |                                                             |
++| Tabs                            | Material tabs                      | `<mat-tab-group>` (13); area views use routed tabs, `mat-tab-nav-bar` (16)         | Routed tabs: see `GroupsViewComponent`                      |
++| Wizard / steps                  | Material stepper                   | `<mat-stepper>` (36)                                       | Product create screens                                      |
++| Confirm or delete pop-up        | `ConfirmationDialogComponent`, `DeleteDialogComponent` | opened with `MatDialog`                | 39 and 107 uses                                             |
++| Toggle, checkbox                | Material                           | `<mat-slide-toggle>` (30), `<mat-checkbox>` (122)          |                                                             |
++| Loading                         | Material spinner                   | `<mat-spinner>` / `<mat-progress-spinner>` (47)            | HTTP calls also drive the global progress bar (`ProgressInterceptor`)                |
++
++## Tokens
++
++| Kind        | Defined in                                                              | Use as                                         | Never                                                |
++| ----------- | ----------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
++| Colour      | `src/assets/styles/_design-tokens.scss` (`--ds-*`), `src/main.scss` (`--md-sys-color-*`) | `var(--ds-text-2)`, `var(--md-sys-color-primary)` | a new hex value (188 component styles still have some) |
++| Brand       | `--brand-primary-*`, set at runtime by `ThemeStorageService`            | through `--md-sys-color-primary`               | hard-coded brand blue                                |
++| Spacing     | `src/assets/styles/_margin.scss`, `_padding.scss` (`m-b-20`, `m-r-10`)   | utility classes                                | see Unverified                                       |
++| Typography  | Material typography from the theme in `src/theme/`                      | Material classes and components                |                                                      |
++| Breakpoints | Tailwind 3 defaults (`tailwind.config.js` sets none)                    | Tailwind utilities in templates                |                                                      |
++
++## Layout, states and text
++
++- Page layout: area routes sit inside `Route.withShell`, which gives the toolbar, side menu and breadcrumb; a
++  screen is the content only.
++- Dark mode: `ThemingService` adds `.dark-theme` to `<body>`; 73 component style files add `.dark-theme` rules.
++  Check a new screen in both.
++- States: a failed call already shows an alert (`ErrorHandlerInterceptor`); actions the user may not take are
++  hidden by `*mifosxHasPermission`.
++- Text: every visible string through `| translate`, keys in all 14 locale files (patterns/translation-key.md).
++
++## Design sources
++
++- Figma: none named.
++- HTML references: none in the repo.
++- Team UI rules for people: `skills/SKILL.md` (see its out-of-date lines in AGENTS.md).
++
++## Unverified
++
++- Spacing: `skills/SKILL.md` and the old AGENTS.md require an 8px grid (`m-b-16`, no `10px` or `15px`), but
++  templates mostly use 5px steps (`m-b-20` in 154 templates, `m-b-10` in 64, `m-b-16` in 10). Which is the
++  rule for new screens? Owner to decide.
++- Empty states have no shared component; how should a new screen show "nothing yet"?
++- Whether `m3-ui` is the future direction for buttons and icons.
+diff --git a/docs/context/known-traps.md b/docs/context/known-traps.md
+new file mode 100644
+index 00000000..13eb9a97
+--- /dev/null
++++ b/docs/context/known-traps.md
+@@ -0,0 +1,40 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Known traps: Mifos X Web App
++
++Read before changing HTTP calls, dates, routing, translations, runtime settings or the teller (cash) screens.
++
++1. **`npm run translations:extract` is broken.** It writes `src/translations/template.json`, a folder that does
++   not exist; the real files are `src/assets/translations/*.json`. Edit the locale files in
++   `src/assets/translations/` by hand, all 14 of them. (`skills/SKILL.md` still tells you to run the script.)
++   [anchor: package.json]
++2. **Unit tests do not block CI, on purpose and for now.** `unit-tests.yml` has `continue-on-error: true`
++   because two tests in `clients.component.spec.ts` fail on `dev`. A red unit-test job will not stop a PR, so
++   run `npm test` yourself; do not delete or skip those two tests to make it green.
++   [anchor: src/app/clients/clients.component.spec.ts]
++3. **URLs are hash-based on purpose** (`useHash: true`). Links and redirects look like `#/clients/1`.
++   `docs/routing.md` describes HTML5 URLs and is out of date. [anchor: src/app/app-routing.module.ts]
++4. **`src/assets/env.js` is tracked although `.gitignore` lists it**, on purpose: it is the local default.
++   Deployed containers overwrite it from `env.template.js`, so a setting added only to `env.js` works locally
++   and is missing in production. [anchor: src/assets/env.template.js]
++5. **Legacy `BILL` and `NOTE` denominations count as `BANKNOTE`**, on purpose: old catalog rows still use
++   them. Keep accepting both wherever cash is counted (`DenominationCatalogComponent.typeKey`).
++   [anchor: src/app/organization/base-teller/base-teller.service.ts]
++6. **`RouteReusableStrategy` is a deliberate workaround** for angular/angular#18374. Routes opt in with
++   `data.reuse` or `data.reuseByParam`; removing it reloads components that should stay.
++   [anchor: src/app/core/route/route-reusable-strategy.ts]
++7. **Some screens must never get the generic error alert.** `ErrorHandlerInterceptor.processError` lets
++   teller, cash, FX and account-management URLs through without the generic alert or response logging, because
++   their bodies carry financial or credential data and the screens show safe, translated messages. A new
++   screen of that kind adds its URL there with a comment. [anchor: src/app/core/http/error-handler.interceptor.ts]
++8. **Calendar dates and time zones.** Material date inputs hold local midnight. Count days with
++   `Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())` on the local fields, never through a UTC
++   conversion, or a date shifts by one day west of UTC. [anchor: src/app/clients/clients-view/account-management/consolidated-isr.model.ts]
++
++<!-- names: ignore src/translations/template.json -->
+diff --git a/docs/context/patterns/feature-module.md b/docs/context/patterns/feature-module.md
+new file mode 100644
+index 00000000..1ebcf15f
+--- /dev/null
++++ b/docs/context/patterns/feature-module.md
+@@ -0,0 +1,47 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Pattern: area routes with resolvers and a service
++
++## When to use it
++
++A new screen in an existing business area (clients, groups, loans, ...), or a new top-level area. Data the
++screen needs on arrival comes from route resolvers; calls go through the area's service.
++
++## Example to copy
++
++- Existing area (NgModule): `src/app/groups/groups-routing.module.ts`, with `GroupViewResolver`
++  (`src/app/groups/common-resolvers/group-view.resolver.ts`) and `GroupsService.getGroupData`. Service test:
++  `src/app/groups/groups.service.spec.ts`.
++- New area (the newest ones are standalone route files): `src/app/specials/specials.routes.ts`, tested by
++  `src/app/specials/specials.routes.spec.ts`, loaded from `app-routing.module.ts` with `loadChildren`.
++
++## Steps
++
++1. Service method: a relative Fineract path on `inject(HttpClient)`, query options in `HttpParams`, returning
++   the `Observable` (`GroupsService.getGroupData`).
++2. Resolver: an `@Injectable()` class with `resolve(route: ActivatedRouteSnapshot)` that reads the route
++   parameter and calls the service (`GroupViewResolver`). Add it to the routing module's `providers`.
++3. Route: inside `Route.withShell([...])`, with `data` for `title` and `breadcrumb` (newer routes use
++   translation keys such as `labels.heading.Catalog Updates`) and `resolve: { name: Resolver }`. Put a
++   resolver on the highest route that needs it, once.
++4. Component: standalone, `OnPush`, reads the resolved data from `ActivatedRoute.data`, and is imported into
++   the area module's `imports` (`GroupsModule`) when the area is an NgModule.
++5. Actions in the template carry `*mifosxHasPermission` with Fineract's code; text uses `| translate` with
++   keys in all 14 locale files.
++6. A new top-level area: add a `loadChildren` entry to `app-routing.module.ts` and a menu entry where users
++   will find it.
++
++## Mistakes reviewers catch
++
++- The same resolver on a parent and a child route: two requests, and `route-resolver-duplication.spec.ts`
++  fails.
++- A resolver not listed in `providers` (and not `providedIn: 'root'`): the route fails at runtime with a
++  missing provider error.
++- A route outside `Route.withShell`: no shell and no `AuthenticationGuard`.
++- Breadcrumb or title text hard-coded in English in new routes.
+diff --git a/docs/context/patterns/fineract-form-submit.md b/docs/context/patterns/fineract-form-submit.md
+new file mode 100644
+index 00000000..1761d076
+--- /dev/null
++++ b/docs/context/patterns/fineract-form-submit.md
+@@ -0,0 +1,41 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Pattern: a form that posts to Fineract
++
++## When to use it
++
++Any form that creates or changes something in Fineract (a command such as approve, activate or repay, or a
++create or edit form), above all when it has a date.
++
++## Example to copy
++
++`src/app/loans/loans-view/loan-account-actions/prepay-loan/prepay-loan.component.ts` (method
++`PrepayLoanComponent.submitRepayment`), with its test `prepay-loan.component.spec.ts` in the same folder,
++which checks the business-date default. A smaller one without a default date:
++`src/app/groups/groups-view/group-actions/activate-group/activate-group.component.ts`.
++
++## Steps
++
++1. Inject `SettingsService`, `Dates` (as `dateUtils`) and the area service with `inject()`.
++2. Build a Reactive form; date controls start on `this.settingsService.businessDate`, and `maxDate` is the
++   business date too unless the action allows future dates (`settingsService.maxFutureDate`).
++3. On submit, copy the form value and turn each `Date` into text with
++   `this.dateUtils.formatDate(value, this.settingsService.dateFormat)`.
++4. Add `dateFormat` (`settingsService.dateFormat`) and `locale` (`settingsService.language.code`) to the body.
++5. Call the service (for commands, the area's command method, such as `GroupsService.executeGroupCommand`
++   with the command name) and navigate back relative to the route on success. Let `ErrorHandlerInterceptor`
++   show errors.
++6. Spec: the default date equals the business date, as `prepay-loan.component.spec.ts` checks.
++
++## Mistakes reviewers catch
++
++- `new Date()` as a default or as `maxDate`: Fineract may be on a business date that is not today.
++- A date sent as a `Date` object or ISO string, or without `dateFormat` and `locale`: the payload no longer
++  matches what every other form sends, and Fineract cannot read the date the way the user entered it.
++- A hand-written error alert for every failure, duplicating the interceptor's alert.
+diff --git a/docs/context/patterns/translation-key.md b/docs/context/patterns/translation-key.md
+new file mode 100644
+index 00000000..00346503
+--- /dev/null
++++ b/docs/context/patterns/translation-key.md
+@@ -0,0 +1,36 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: '<web-app maintainers>'
++verified: []
++---
++
++# Pattern: a new translation key
++
++## When to use it
++
++Any user-facing text: a label, button, heading, hint, error message, breadcrumb or route title.
++
++## Example to copy
++
++Commit `3b8a1e7e` (WEB-1544): one set of new keys added to all 14 files in `src/assets/translations/`, each
++translated. Keys in templates: `{{ 'labels.buttons.Submit' | translate }}`.
++
++## Steps
++
++1. Pick the namespace. Shared words go under `labels`: `labels.inputs` (field labels), `labels.buttons`,
++   `labels.heading`, `labels.text`, `labels.commons`. A large new feature may own a top-level object
++   (`denominationCatalog`, `cashAllocation`), as the teller screens do.
++2. Reuse an existing key when the same text already exists; search `en-US.json` first.
++3. Add the key to every one of the 14 locale files, in the same place in the tree, with a real translation.
++4. Use it with the `translate` pipe in templates, or `TranslateService.instant` in code. Text that is only
++   marked for extraction uses `extract('...')`.
++5. Do not run `npm run translations:extract` (broken, see known traps); check that the JSON still parses:
++   `translations.spec.ts` parses every locale.
++
++## Mistakes reviewers catch
++
++- A key only in `en-US.json`: other languages show the raw key.
++- English text copied into the other 13 files instead of a translation.
++- Hard-coded English in a template, a snackbar or a route `title`/`breadcrumb`.

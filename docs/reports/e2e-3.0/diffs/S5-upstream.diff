@@ -1,0 +1,834 @@
+commit 860b67fe92c0423660d1f23eba7fae1a844110a6
+Author: Adam Saghy <adamsaghy@gmail.com>
+Date:   Tue Dec 8 11:06:08 2026 +0000
+
+    WEB-1598: Start the client and loan search only after 3 characters
+
+diff --git a/playwright/tests/record-loading.spec.ts b/playwright/tests/record-loading.spec.ts
+index d55fd0d2..42ae7e67 100644
+--- a/playwright/tests/record-loading.spec.ts
++++ b/playwright/tests/record-loading.spec.ts
+@@ -8,6 +8,7 @@
+ 
+ import { expect, Page, Route, test } from '@playwright/test';
+ import { Workbook } from 'exceljs';
++import { loggedSleep } from '../utils/sleep';
+ 
+ function loanFixture(id: number) {
+   const closed = id % 5 === 0;
+@@ -330,6 +331,37 @@ test('waits for a search before it loads loans and clients when preloading is of
+   expect(clientRequests[0].request.text).toBe('Synthetic Client 7');
+ });
+ 
++test('starts the loan and client search only after 3 characters', async ({ page }) => {
++  const { requests, clientRequests } = await prepare(page);
++  await open(page, 'loans');
++  await expect(loanRows(page)).toHaveCount(50);
++  const loanRequests = requests.length;
++  const loanSearch = page.locator('mifosx-loans input').first();
++  await loanSearch.fill('zz');
++  await expect(page.locator('mifosx-loans .search-hint')).toHaveText('Type at least 3 characters to search');
++  await loggedSleep(500, 'Let the 200 ms loan search debounce pass, to show that 2 characters do not filter');
++  await expect(loanRows(page)).toHaveCount(50);
++  expect(requests).toHaveLength(loanRequests);
++  await loanSearch.fill('Synthetic Borrower 117');
++  await expect(loanRows(page)).toHaveCount(1);
++  await expect(page.locator('mifosx-loans .search-hint')).toHaveCount(0);
++
++  await open(page, 'clients');
++  const clientRows = page.locator('mifosx-clients .list-row');
++  await expect(clientRows).toHaveCount(50);
++  clientRequests.length = 0;
++  const clientSearch = page.locator('mifosx-clients .search input');
++  await clientSearch.fill('Sy');
++  await clientSearch.press('Enter');
++  await expect(page.locator('mifosx-clients .search-hint')).toHaveText('Type at least 3 characters to search');
++  await loggedSleep(800, 'Let the 500 ms client search debounce pass, to show that 2 characters send no request');
++  expect(clientRequests).toHaveLength(0);
++  await expect(clientRows).toHaveCount(50);
++  await clientSearch.fill('Synthetic Client 7');
++  await expect(clientRows).toHaveCount(1);
++  expect(clientRequests.map((request) => request.request.text)).toEqual(['Synthetic Client 7']);
++});
++
+ test('keeps customer pagination and uses the exact pending bucket with 43 bounded requests', async ({ page }) => {
+   const { clientRequests } = await prepare(page);
+   await open(page, 'clients');
+diff --git a/src/app/clients/clients.component.html b/src/app/clients/clients.component.html
+index 76d57a29..48fb61bf 100644
+--- a/src/app/clients/clients.component.html
++++ b/src/app/clients/clients.component.html
+@@ -59,6 +59,12 @@
+       </button>
+     }
+ 
++    @if (searchTooShort) {
++      <span class="search-hint" role="status">
++        {{ 'labels.text.Minimum search length' | translate: { count: minSearchLength } }}
++      </span>
++    }
++
+     @if (existsClientsToFilter && totalRows > 0) {
+       <span class="count-badge">
+         <strong>{{ totalRows | number }}</strong>
+diff --git a/src/app/clients/clients.component.spec.ts b/src/app/clients/clients.component.spec.ts
+index 5f74f5bf..c851ea60 100644
+--- a/src/app/clients/clients.component.spec.ts
++++ b/src/app/clients/clients.component.spec.ts
+@@ -122,8 +122,22 @@ describe('ClientsComponent — debounce search', () => {
+     component.clearSearch(input);
+     jest.advanceTimersByTime(DEBOUNCE_MS);
+ 
+-    expect(clientsService.searchByText).toHaveBeenCalledTimes(1);
+-    expect(clientsService.searchByText).toHaveBeenCalledWith('', 0, 50, '', '');
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(component.filterText).toBe('');
++    expect(component.isLoading).toBe(false);
++  });
++
++  it('loads the full list when a committed search is cleared', () => {
++    const input: HTMLInputElement = fixture.nativeElement.querySelector('.search input');
++    input.value = 'amara';
++    component.onSearchInput(input.value);
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    component.clearSearch(input);
++
++    expect(clientsService.searchByText.mock.calls.map((call) => call[0])).toEqual([
++      'amara',
++      ''
++    ]);
+     expect(component.filterText).toBe('');
+   });
+ 
+@@ -134,6 +148,100 @@ describe('ClientsComponent — debounce search', () => {
+     expect(clientsService.searchByText).toHaveBeenCalledWith('مريم', 0, expect.any(Number), '', '');
+   });
+ 
++  const typeSearch = (value: string) => {
++    const input: HTMLInputElement = fixture.nativeElement.querySelector('.search input');
++    input.value = value;
++    input.dispatchEvent(new Event('input'));
++  };
++
++  it('does not search for fewer than 3 characters and shows a hint', () => {
++    typeSearch(' ab ');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    fixture.detectChanges();
++
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(component.isLoading).toBe(false);
++    expect(component.searchTooShort).toBe(true);
++    expect(fixture.nativeElement.querySelector('.search-hint')).not.toBeNull();
++  });
++
++  it('does not search for fewer than 3 characters when Enter is pressed', () => {
++    component.search('ab');
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++  });
++
++  it('cancels a pending search without a request when the text gets shorter than 3 characters again', () => {
++    fixture.detectChanges();
++    const shownBefore = {
++      exists: component.existsClientsToFilter,
++      notExists: component.notExistsClientsToFilter
++    };
++
++    typeSearch('abc');
++    jest.advanceTimersByTime(DEBOUNCE_MS / 2);
++    expect(component.isLoading).toBe(true);
++    typeSearch('ab');
++    expect(component.isLoading).toBe(false);
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(component.filterText).toBe('');
++    expect({ exists: component.existsClientsToFilter, notExists: component.notExistsClientsToFilter }).toEqual(
++      shownBefore
++    );
++  });
++
++  it('loads the list again when a pending search is cancelled after the user changed', () => {
++    typeSearch('amara');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    clientsService.searchByText.mockClear();
++    const authService: any = TestBed.inject(AuthenticationService);
++    authService.getCredentials.mockReturnValue({ userId: 2, permissions: ['ALL_FUNCTIONS'] });
++
++    typeSearch('amaraz');
++    typeSearch('amara');
++
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(1);
++    expect(clientsService.searchByText).toHaveBeenCalledWith('amara', 0, expect.any(Number), '', '');
++    expect(component.isLoading).toBe(false);
++  });
++
++  it('does not retry a failed load for text with fewer than 3 characters', () => {
++    clientsService.searchByText.mockImplementationOnce(() => throwError(() => new Error('Failed load')) as any);
++    component.retryClients();
++    expect(component.loadError).toBe(true);
++    clientsService.searchByText.mockClear();
++
++    typeSearch('ab');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    component.search('ab');
++    expect(clientsService.searchByText).not.toHaveBeenCalled();
++    expect(component.loadError).toBe(true);
++
++    component.search('abc');
++    expect(clientsService.searchByText).toHaveBeenCalledTimes(1);
++    expect(clientsService.searchByText).toHaveBeenCalledWith('abc', 0, expect.any(Number), '', '');
++  });
++
++  it('goes back to the full list when the text gets shorter than 3 characters', () => {
++    typeSearch('abc');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    typeSearch('ab');
++    jest.advanceTimersByTime(DEBOUNCE_MS);
++    fixture.detectChanges();
++
++    expect(clientsService.searchByText.mock.calls.map((call) => call[0])).toEqual([
++      'abc',
++      ''
++    ]);
++    expect(component.filterText).toBe('');
++    expect(fixture.nativeElement.querySelector('.search-hint')).not.toBeNull();
++
++    fixture.nativeElement.querySelector('.search-clear').click();
++    fixture.detectChanges();
++    expect(fixture.nativeElement.querySelector('.search-hint')).toBeNull();
++  });
++
+   it('should not search during IME composition but should search on compositionend', () => {
+     const inputEl: HTMLInputElement = fixture.nativeElement.querySelector('.search input');
+ 
+diff --git a/src/app/clients/clients.component.ts b/src/app/clients/clients.component.ts
+index fb801c23..ba174c21 100644
+--- a/src/app/clients/clients.component.ts
++++ b/src/app/clients/clients.component.ts
+@@ -36,6 +36,7 @@ import { PageLoaderComponent } from '../shared/page-loader/page-loader.component
+ import { addListingIds, validateListingPage } from 'app/core/utils/listing-page';
+ import { AuthenticationService } from 'app/core/authentication/authentication.service';
+ import { SettingsService } from 'app/settings/settings.service';
++import { isSearchTooShort, MIN_SEARCH_LENGTH, searchQuery } from 'app/core/utils/search-text';
+ 
+ export const DEBOUNCE_MS = 500;
+ 
+@@ -173,6 +174,9 @@ export class ClientsComponent implements OnInit, OnDestroy {
+   ];
+   currentPage = 0;
+   filterText = '';
++  /** True when the search box has text, but too little to start a search. */
++  searchTooShort = false;
++  readonly minSearchLength = MIN_SEARCH_LENGTH;
+ 
+   sortAttribute = '';
+   sortDirection = '';
+@@ -190,6 +194,11 @@ export class ClientsComponent implements OnInit, OnDestroy {
+ 
+   /** The complete text-search result is kept only while filtering within this workspace. */
+   private allRows: any[] | null = null;
++  /**
++   * The list display before the search text changed. A cancelled search shows it again.
++   * Null when the list must load again, for example because a request was in progress.
++   */
++  private displayBeforeSearch: { exists: boolean; notExists: boolean } | null = null;
+   private scope = '';
+ 
+   /**
+@@ -221,12 +230,20 @@ export class ClientsComponent implements OnInit, OnDestroy {
+ 
+   onSearchInput(value: string) {
+     if (this.isComposing) return;
+-    if (value !== this.filterText || this.searchPending) {
++    this.searchTooShort = isSearchTooShort(value);
++    if (searchQuery(value) !== this.filterText) {
++      if (!this.searchPending) {
++        this.displayBeforeSearch = this.isLoading
++          ? null
++          : { exists: this.existsClientsToFilter, notExists: this.notExistsClientsToFilter };
++      }
+       this.searchPending = true;
+       this.clientsRequestSub?.unsubscribe();
+       this.existsClientsToFilter = false;
+       this.notExistsClientsToFilter = false;
+       this.isLoading = true;
++    } else if (this.searchPending) {
++      this.cancelPendingSearch();
+     }
+     this.searchInput$.next(value);
+   }
+@@ -242,18 +259,46 @@ export class ClientsComponent implements OnInit, OnDestroy {
+ 
+   clearSearch(searchInput: HTMLInputElement) {
+     searchInput.value = '';
++    this.searchTooShort = false;
+     this.searchInput$.next('');
+     this.search('');
+   }
+ 
+   search(value: string) {
+-    if (this.filterText === value && !this.loadError && !this.searchPending) return;
++    const query = searchQuery(value);
++    if (query === this.filterText) {
++      if (this.searchPending) {
++        this.cancelPendingSearch();
++        return;
++      }
++      // After a failed load, the same search text loads again. A text that is too short does not.
++      if (!this.loadError || isSearchTooShort(value)) return;
++    }
+     this.searchPending = false;
++    this.displayBeforeSearch = null;
+     this.allRows = null;
+-    this.filterText = value;
++    this.filterText = query;
+     this.resetPaginator();
+   }
+ 
++  /**
++   * The search text is back to the current search: show the list as it was, without a new request.
++   * If the tenant or the user changed meanwhile, the list loads again.
++   */
++  private cancelPendingSearch() {
++    this.searchPending = false;
++    const display = this.displayBeforeSearch;
++    this.displayBeforeSearch = null;
++    if (display === null || this.scope !== this.listingScope()) {
++      this.getClients();
++      return;
++    }
++    this.existsClientsToFilter = display.exists;
++    this.notExistsClientsToFilter = display.notExists;
++    this.isLoading = false;
++    this.cdr.markForCheck();
++  }
++
+   /**
+    * Sets the sort attribute/direction and reloads from the server.
+    * Called from the new list-header click handlers.
+@@ -335,6 +380,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
+ 
+   private getClients() {
+     this.clientsRequestSub?.unsubscribe();
++    this.displayBeforeSearch = null;
+     if (this.searchPending) return;
+     const scope = this.listingScope();
+     if (scope !== this.scope) {
+diff --git a/src/app/core/utils/search-text.spec.ts b/src/app/core/utils/search-text.spec.ts
+new file mode 100644
+index 00000000..4b342bf0
+--- /dev/null
++++ b/src/app/core/utils/search-text.spec.ts
+@@ -0,0 +1,44 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { isSearchTooShort, MIN_SEARCH_LENGTH, searchQuery } from './search-text';
++
++describe('search-text', () => {
++  it('starts a search at 3 characters', () => {
++    expect(MIN_SEARCH_LENGTH).toBe(3);
++  });
++
++  it('gives no query for an empty or short text', () => {
++    for (const value of [
++      null,
++      undefined,
++      '',
++      '   ',
++      'a',
++      'ab',
++      '  ab  '
++    ]) {
++      expect(searchQuery(value)).toBe('');
++    }
++  });
++
++  it('keeps a text of 3 or more characters unchanged', () => {
++    expect(searchQuery('abc')).toBe('abc');
++    expect(searchQuery(' abc ')).toBe(' abc ');
++    expect(searchQuery('Synthetic Client')).toBe('Synthetic Client');
++  });
++
++  it('reports a short text only when it has characters', () => {
++    expect(isSearchTooShort('')).toBe(false);
++    expect(isSearchTooShort('   ')).toBe(false);
++    expect(isSearchTooShort(null)).toBe(false);
++    expect(isSearchTooShort('a')).toBe(true);
++    expect(isSearchTooShort(' ab ')).toBe(true);
++    expect(isSearchTooShort('abc')).toBe(false);
++  });
++});
+diff --git a/src/app/core/utils/search-text.ts b/src/app/core/utils/search-text.ts
+new file mode 100644
+index 00000000..f31a2d58
+--- /dev/null
++++ b/src/app/core/utils/search-text.ts
+@@ -0,0 +1,25 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++/**
++ * The minimum number of characters that starts a list search.
++ * A shorter text matches almost all records, thus the search costs as much as the full list.
++ */
++export const MIN_SEARCH_LENGTH = 3;
++
++/** Tells if the text has characters, but fewer than MIN_SEARCH_LENGTH (spaces at the ends are not counted). */
++export function isSearchTooShort(value: string | null | undefined): boolean {
++  const length = (value ?? '').trim().length;
++  return length > 0 && length < MIN_SEARCH_LENGTH;
++}
++
++/** Gives the text to search with. A text that is too short gives an empty string, which means "no search". */
++export function searchQuery(value: string | null | undefined): string {
++  const text = value ?? '';
++  return text.trim().length < MIN_SEARCH_LENGTH ? '' : text;
++}
+diff --git a/src/app/loans/loans.component.html b/src/app/loans/loans.component.html
+index a03352ec..a4b6b2ce 100644
+--- a/src/app/loans/loans.component.html
++++ b/src/app/loans/loans.component.html
+@@ -32,6 +32,12 @@
+         }
+       </mat-form-field>
+ 
++      @if (searchTooShort) {
++        <span class="search-hint" role="status">
++          {{ 'labels.text.Minimum search length' | translate: { count: minSearchLength } }}
++        </span>
++      }
++
+       @if (hasResults && dataComplete) {
+         <span class="count-badge">
+           <strong>{{ totalRows | number }}</strong>
+diff --git a/src/app/loans/loans.component.scss b/src/app/loans/loans.component.scss
+index a91a05b3..5bc9795e 100644
+--- a/src/app/loans/loans.component.scss
++++ b/src/app/loans/loans.component.scss
+@@ -109,6 +109,13 @@
+   max-width: 480px;
+ }
+ 
++.search-hint {
++  min-width: 0;
++  max-width: 100%;
++  font-size: 12px;
++  color: var(--loan-text-2);
++}
++
+ .count-badge {
+   display: inline-flex;
+   align-items: center;
+diff --git a/src/app/loans/loans.component.spec.ts b/src/app/loans/loans.component.spec.ts
+index 0d685b17..77442ad0 100644
+--- a/src/app/loans/loans.component.spec.ts
++++ b/src/app/loans/loans.component.spec.ts
+@@ -379,4 +379,125 @@ describe('LoansComponent listing', () => {
+       expect(component.awaitingQuery).toBe(true);
+     });
+   });
++
++  it('starts the search only at 3 characters and shows a hint before that', () => {
++    jest.useFakeTimers();
++    try {
++      getLoansPage.mockReturnValue(
++        of(
++          pageOf(
++            [
++              loan(1),
++              loan(2),
++              loan(3)
++            ],
++            3
++          )
++        )
++      );
++      fixture.detectChanges();
++      const requests = getLoansPage.mock.calls.length;
++      const input: HTMLInputElement = fixture.nativeElement.querySelector('.search input');
++      const typeSearch = (value: string) => {
++        input.value = value;
++        input.dispatchEvent(new Event('input'));
++      };
++
++      typeSearch(' b ');
++      jest.advanceTimersByTime(200);
++      fixture.detectChanges();
++      expect(component.searchTooShort).toBe(true);
++      expect(component.filterText).toBe('');
++      expect(component.pageLoading).toBe(false);
++      expect(component.pagedLoans).toHaveLength(3);
++      expect(fixture.nativeElement.querySelector('.search-hint')).not.toBeNull();
++
++      typeSearch('Borrower 2');
++      jest.advanceTimersByTime(200);
++      fixture.detectChanges();
++      expect(component.searchTooShort).toBe(false);
++      expect(component.filterText).toBe('borrower 2');
++      expect(component.pagedLoans.map((row) => row.id)).toEqual([2]);
++      expect(fixture.nativeElement.querySelector('.search-hint')).toBeNull();
++
++      typeSearch('Bo');
++      jest.advanceTimersByTime(200);
++      expect(component.filterText).toBe('');
++      expect(component.pagedLoans).toHaveLength(3);
++      expect(getLoansPage.mock.calls.length).toBe(requests);
++    } finally {
++      jest.useRealTimers();
++    }
++  });
++
++  it('cancels a pending search without a new page request when the text gets shorter than 3 characters again', () => {
++    jest.useFakeTimers();
++    try {
++      getLoansPage.mockImplementation((offset, limit) =>
++        of(
++          pageOf(
++            Array.from({ length: limit }, (_, index) => loan(offset + index + 1)),
++            120
++          )
++        )
++      );
++      component.showClosedAccounts = true;
++      fixture.detectChanges();
++      const requests = getLoansPage.mock.calls.length;
++      const shownBefore = component.pagedLoans;
++      const input: HTMLInputElement = fixture.nativeElement.querySelector('.search input');
++      const typeSearch = (value: string) => {
++        input.value = value;
++        input.dispatchEvent(new Event('input'));
++      };
++
++      typeSearch('abc');
++      jest.advanceTimersByTime(100);
++      expect(component.pageLoading).toBe(true);
++      expect(component.pagedLoans).toHaveLength(0);
++      typeSearch('ab');
++      jest.advanceTimersByTime(200);
++
++      expect(component.filterText).toBe('');
++      expect(component.pageLoading).toBe(false);
++      expect(component.pagedLoans).toBe(shownBefore);
++      expect(component.dataComplete).toBe(true);
++      expect(getLoansPage.mock.calls.length).toBe(requests);
++    } finally {
++      jest.useRealTimers();
++    }
++  });
++
++  it('loads the loans again when a pending search is cancelled after the user changed', () => {
++    jest.useFakeTimers();
++    try {
++      getLoansPage.mockReturnValue(
++        of(
++          pageOf(
++            [
++              loan(1),
++              loan(2)
++            ],
++            2
++          )
++        )
++      );
++      fixture.detectChanges();
++      const authService: any = TestBed.inject(AuthenticationService);
++      authService.getCredentials = () => ({ userId: 2, permissions: ['ALL_FUNCTIONS'] });
++      getLoansPage.mockClear();
++
++      component.onSearchInput('Synthetic');
++      component.onSearchInput('');
++
++      expect(getLoansPage).toHaveBeenCalled();
++      expect(component.pageLoading).toBe(false);
++      expect(component.pagedLoans.map((row) => row.id)).toEqual([
++        1,
++        2
++      ]);
++    } finally {
++      jest.useRealTimers();
++    }
++  });
+ });
+diff --git a/src/app/loans/loans.component.ts b/src/app/loans/loans.component.ts
+index 094b6bdc..06de4b63 100644
+--- a/src/app/loans/loans.component.ts
++++ b/src/app/loans/loans.component.ts
+@@ -56,6 +56,7 @@ import { SettingsService } from 'app/settings/settings.service';
+ import { AuthenticationService } from 'app/core/authentication/authentication.service';
+ import { addListingIds, validateListingPage } from 'app/core/utils/listing-page';
+ import { environment } from '../../environments/environment';
++import { isSearchTooShort, MIN_SEARCH_LENGTH, searchQuery } from 'app/core/utils/search-text';
+ 
+ type Severity = 'active' | 'arrears' | 'pending' | 'closed' | 'rejected' | 'neutral';
+ type SortDirection = '' | 'asc' | 'desc';
+@@ -194,6 +195,11 @@ export class LoansComponent implements OnInit {
+   private lastPageRequested = false;
+   private viewRows: any[] = [];
+   private searchPending = false;
++  /**
++   * The loans on the page before the search text changed. A cancelled search shows them again.
++   * Null when the page must load again, for example because a request was in progress.
++   */
++  private pageBeforeSearch: { loans: any[]; loadError: boolean; scope: string } | null = null;
+   private additionalFilterPending = false;
+   private exportCancel?: Subject<void>;
+ 
+@@ -214,6 +220,9 @@ export class LoansComponent implements OnInit {
+   currentPage = 0;
+ 
+   filterText = '';
++  /** True when the search box has text, but too little to start a search. */
++  searchTooShort = false;
++  readonly minSearchLength = MIN_SEARCH_LENGTH;
+   showClosedAccounts = false;
+   sortColumn = '';
+   sortDirection: SortDirection = '';
+@@ -604,13 +613,41 @@ export class LoansComponent implements OnInit {
+   }
+ 
+   onSearchInput(value: string) {
+-    const text = value.trim().toLowerCase();
+-    if (text === this.filterText && !this.searchPending) return;
++    this.searchTooShort = isSearchTooShort(value);
++    const text = searchQuery(value).trim().toLowerCase();
++    if (text === this.filterText) {
++      if (this.searchPending) this.cancelPendingSearch();
++      return;
++    }
++    let page = this.pageBeforeSearch;
++    if (!this.searchPending) {
++      page = this.pageLoading ? null : { loans: this.pagedLoans, loadError: this.loadError, scope: this.scope };
++    }
+     this.searchPending = true;
+     this.pauseForQuery();
++    this.pageBeforeSearch = page;
+     this.searchInput$.next(text);
+   }
+ 
++  /**
++   * The search text is back to the current search: show the page as it was, without a new request.
++   * If the tenant or the user changed meanwhile, the page loads again.
++   */
++  private cancelPendingSearch() {
++    this.searchPending = false;
++    const page = this.pageBeforeSearch;
++    this.pageBeforeSearch = null;
++    if (page === null || page.scope !== this.listingScope()) {
++      this.refreshLoans();
++      return;
++    }
++    this.pagedLoans = page.loans;
++    this.loadError = page.loadError;
++    this.pageLoading = false;
++    this.loadPageDatatables();
++    this.cdr.markForCheck();
++  }
++
+   clearSearch(searchInput: HTMLInputElement) {
+     searchInput.value = '';
+     this.onSearchInput('');
+@@ -1515,6 +1552,7 @@ export class LoansComponent implements OnInit {
+   }
+ 
+   private pauseForQuery() {
++    this.pageBeforeSearch = null;
+     this.loanRequest?.unsubscribe();
+     this.cancelExport();
+     this.pageDatatableRequests.unsubscribe();
+diff --git a/src/assets/styles/_entity-list.scss b/src/assets/styles/_entity-list.scss
+index 567d6d49..511076f5 100644
+--- a/src/assets/styles/_entity-list.scss
++++ b/src/assets/styles/_entity-list.scss
+@@ -232,6 +232,13 @@
+     left: 16px;
+   }
+ 
++  .search-hint {
++    min-width: 0;
++    max-width: 100%;
++    font-size: 12px;
++    color: var(--loan-text-2);
++  }
++
+   .count-badge {
+     display: inline-flex;
+     align-items: center;
+diff --git a/src/assets/translations/az-AZ.json b/src/assets/translations/az-AZ.json
+index 4b2b6a38..f0963f29 100644
+--- a/src/assets/translations/az-AZ.json
++++ b/src/assets/translations/az-AZ.json
+@@ -6051,6 +6051,7 @@
+       "SearchByClient": "Müştərinin adı, xarici ID-si, mobil nömrəsi üzrə axtar",
+       "SearchByExternalID": "Xarici ID üzrə axtar",
+       "SearchByLoan": "Hesab nömrəsi, borcalan və ya məhsul üzrə axtar",
++      "Minimum search length": "Axtarış üçün ən azı {{count}} simvol yazın",
+       "SearchByName": "Ad üzrə axtar",
+       "Section Buttons": "Bu bölmədə istifadəçi adı, istifadəçinin şəkli, istifadəçi parametrləri və çıxış düyməsi var.",
+       "SelectDate": "Tarix seç",
+diff --git a/src/assets/translations/cs-CS.json b/src/assets/translations/cs-CS.json
+index 7bc52ef4..c68f8119 100644
+--- a/src/assets/translations/cs-CS.json
++++ b/src/assets/translations/cs-CS.json
+@@ -6337,6 +6337,7 @@
+       "No loan was found": "Nebyl nalezen žádný úvěr",
+       "Search or set a filter to see loans": "Pro zobrazení úvěrů vyhledávejte nebo nastavte filtr",
+       "SearchByLoan": "Hledat podle čísla účtu, dlužníka nebo produktu",
++      "Minimum search length": "Pro vyhledávání zadejte alespoň {{count}} znaky",
+       "Map tiles unavailable": "Mapové dlaždice nejsou dostupné",
+       "Manage exchange rates and currency conversion": "Spravovat směnné kurzy a převod měn",
+       "No exchange rates found": "Nebyly nalezeny žádné směnné kurzy",
+diff --git a/src/assets/translations/de-DE.json b/src/assets/translations/de-DE.json
+index 46fe1e81..143d3825 100644
+--- a/src/assets/translations/de-DE.json
++++ b/src/assets/translations/de-DE.json
+@@ -6337,6 +6337,7 @@
+       "No loan was found": "Es wurde kein Kredit gefunden",
+       "Search or set a filter to see loans": "Suchen Sie oder setzen Sie einen Filter, um Kredite anzuzeigen",
+       "SearchByLoan": "Suche nach Kontonummer, Kreditnehmer oder Produkt",
++      "Minimum search length": "Geben Sie mindestens {{count}} Zeichen ein, um zu suchen",
+       "Map tiles unavailable": "Kartendaten nicht verfügbar",
+       "Manage exchange rates and currency conversion": "Wechselkurse und Währungsumrechnung verwalten",
+       "No exchange rates found": "Keine Wechselkurse gefunden",
+diff --git a/src/assets/translations/en-US.json b/src/assets/translations/en-US.json
+index e0cc1de4..4d114f72 100644
+--- a/src/assets/translations/en-US.json
++++ b/src/assets/translations/en-US.json
+@@ -6261,6 +6261,7 @@
+       "SearchByClient": "Search by client name, external Id, mobile",
+       "SearchByExternalID": "Search by ExternalID",
+       "SearchByLoan": "Search by account number, borrower, or product",
++      "Minimum search length": "Type at least {{count}} characters to search",
+       "SearchByName": "Search by Name",
+       "Section Buttons": "This section contains user name, user photograph, user settings and sign out button.",
+       "SelectDate": "Select date",
+diff --git a/src/assets/translations/es-CL.json b/src/assets/translations/es-CL.json
+index 4b1b07a0..24a12da1 100644
+--- a/src/assets/translations/es-CL.json
++++ b/src/assets/translations/es-CL.json
+@@ -6351,6 +6351,7 @@
+       "No loan was found": "No se encontró ningún préstamo",
+       "Search or set a filter to see loans": "Busque o aplique un filtro para ver los préstamos",
+       "SearchByLoan": "Buscar por número de cuenta, prestatario o producto",
++      "Minimum search length": "Escriba al menos {{count}} caracteres para buscar",
+       "Map tiles unavailable": "Los mosaicos del mapa no están disponibles",
+       "Manage exchange rates and currency conversion": "Gestionar tipos de cambio y conversión de moneda",
+       "No exchange rates found": "No se encontraron tipos de cambio",
+diff --git a/src/assets/translations/es-MX.json b/src/assets/translations/es-MX.json
+index 5f538887..665383bd 100644
+--- a/src/assets/translations/es-MX.json
++++ b/src/assets/translations/es-MX.json
+@@ -6364,6 +6364,7 @@
+       "No loan was found": "No se encontró ningún crédito",
+       "Search or set a filter to see loans": "Busque o aplique un filtro para ver los créditos",
+       "SearchByLoan": "Buscar por número de cuenta, prestatario o producto",
++      "Minimum search length": "Escriba al menos {{count}} caracteres para buscar",
+       "Map tiles unavailable": "Los mosaicos del mapa no están disponibles",
+       "Manage exchange rates and currency conversion": "Gestionar tipos de cambio y conversión de moneda",
+       "No exchange rates found": "No se encontraron tipos de cambio",
+diff --git a/src/assets/translations/fr-FR.json b/src/assets/translations/fr-FR.json
+index 441032ea..71f8c96b 100644
+--- a/src/assets/translations/fr-FR.json
++++ b/src/assets/translations/fr-FR.json
+@@ -6335,6 +6335,7 @@
+       "No loan was found": "Aucun prêt n'a été trouvé",
+       "Search or set a filter to see loans": "Effectuez une recherche ou définissez un filtre pour afficher les prêts",
+       "SearchByLoan": "Rechercher par numéro de compte, emprunteur ou produit",
++      "Minimum search length": "Saisissez au moins {{count}} caractères pour rechercher",
+       "Map tiles unavailable": "Tuiles cartographiques indisponibles",
+       "Manage exchange rates and currency conversion": "Gérer les taux de change et la conversion de devise",
+       "No exchange rates found": "Aucun taux de change trouvé",
+diff --git a/src/assets/translations/it-IT.json b/src/assets/translations/it-IT.json
+index 85cb6276..b9af4ba1 100644
+--- a/src/assets/translations/it-IT.json
++++ b/src/assets/translations/it-IT.json
+@@ -6336,6 +6336,7 @@
+       "No loan was found": "Nessun prestito trovato",
+       "Search or set a filter to see loans": "Cerca o imposta un filtro per visualizzare i prestiti",
+       "SearchByLoan": "Cerca per numero di conto, mutuatario o prodotto",
++      "Minimum search length": "Digita almeno {{count}} caratteri per cercare",
+       "Map tiles unavailable": "Tessere della mappa non disponibili",
+       "Manage exchange rates and currency conversion": "Gestisci tassi di cambio e conversione valuta",
+       "No exchange rates found": "Nessun tasso di cambio trovato",
+diff --git a/src/assets/translations/ko-KO.json b/src/assets/translations/ko-KO.json
+index fe2f05d8..18645154 100644
+--- a/src/assets/translations/ko-KO.json
++++ b/src/assets/translations/ko-KO.json
+@@ -6335,6 +6335,7 @@
+       "No loan was found": "대출을 찾을 수 없습니다",
+       "Search or set a filter to see loans": "대출을 보려면 검색하거나 필터를 설정하세요",
+       "SearchByLoan": "계좌 번호, 차용인 또는 상품으로 검색",
++      "Minimum search length": "검색하려면 {{count}}자 이상 입력하세요",
+       "Map tiles unavailable": "지도 타일을 사용할 수 없습니다",
+       "Manage exchange rates and currency conversion": "환율 및 통화 변환 관리",
+       "No exchange rates found": "환율을 찾을 수 없습니다",
+diff --git a/src/assets/translations/lt-LT.json b/src/assets/translations/lt-LT.json
+index cae7682b..dd47a255 100644
+--- a/src/assets/translations/lt-LT.json
++++ b/src/assets/translations/lt-LT.json
+@@ -6336,6 +6336,7 @@
+       "No loan was found": "Paskolų nerasta",
+       "Search or set a filter to see loans": "Ieškokite arba nustatykite filtrą, kad matytumėte paskolas",
+       "SearchByLoan": "Ieškoti pagal sąskaitos numerį, paskolos gavėją ar produktą",
++      "Minimum search length": "Norėdami ieškoti, įveskite bent {{count}} simbolius",
+       "Map tiles unavailable": "Žemėlapio plytelės nepasiekiamos",
+       "Manage exchange rates and currency conversion": "Tvarkyti valiutų kursus ir valiutos konvertavimą",
+       "No exchange rates found": "Valiutų kursų nerasta",
+diff --git a/src/assets/translations/lv-LV.json b/src/assets/translations/lv-LV.json
+index a2e1f454..1debb394 100644
+--- a/src/assets/translations/lv-LV.json
++++ b/src/assets/translations/lv-LV.json
+@@ -6336,6 +6336,7 @@
+       "No loan was found": "Neviens aizdevums nav atrasts",
+       "Search or set a filter to see loans": "Meklējiet vai iestatiet filtru, lai redzētu aizdevumus",
+       "SearchByLoan": "Meklēt pēc konta numura, aizņēmēja vai produkta",
++      "Minimum search length": "Lai meklētu, ievadiet vismaz {{count}} rakstzīmes",
+       "Map tiles unavailable": "Kartes elementi nav pieejami",
+       "Manage exchange rates and currency conversion": "Pārvaldīt valūtas kursus un valūtas konvertēšanu",
+       "No exchange rates found": "Valūtas kursi nav atrasti",
+diff --git a/src/assets/translations/ne-NE.json b/src/assets/translations/ne-NE.json
+index 2b58a5f1..807c849b 100644
+--- a/src/assets/translations/ne-NE.json
++++ b/src/assets/translations/ne-NE.json
+@@ -6336,6 +6336,7 @@
+       "No loan was found": "कुनै ऋण फेला परेन",
+       "Search or set a filter to see loans": "ऋणहरू हेर्न खोज्नुहोस् वा फिल्टर सेट गर्नुहोस्",
+       "SearchByLoan": "खाता नम्बर, ऋणी, वा उत्पादनद्वारा खोज्नुहोस्",
++      "Minimum search length": "खोज्न कम्तीमा {{count}} अक्षर टाइप गर्नुहोस्",
+       "Map tiles unavailable": "नक्साका टाइलहरू उपलब्ध छैनन्",
+       "Manage exchange rates and currency conversion": "विनिमय दर र मुद्रा रूपान्तरण व्यवस्थापन गर्नुहोस्",
+       "No exchange rates found": "कुनै विनिमय दर भेटिएन",
+diff --git a/src/assets/translations/pt-PT.json b/src/assets/translations/pt-PT.json
+index 29267a5e..72af68f4 100644
+--- a/src/assets/translations/pt-PT.json
++++ b/src/assets/translations/pt-PT.json
+@@ -6336,6 +6336,7 @@
+       "No loan was found": "Nenhum empréstimo foi encontrado",
+       "Search or set a filter to see loans": "Pesquise ou defina um filtro para ver os empréstimos",
+       "SearchByLoan": "Pesquisar por número de conta, mutuário ou produto",
++      "Minimum search length": "Digite pelo menos {{count}} caracteres para pesquisar",
+       "Map tiles unavailable": "Mosaicos do mapa indisponíveis",
+       "Manage exchange rates and currency conversion": "Gerir taxas de câmbio e conversão de moeda",
+       "No exchange rates found": "Nenhuma taxa de câmbio encontrada",
+diff --git a/src/assets/translations/sw-SW.json b/src/assets/translations/sw-SW.json
+index 3215b390..cf0500e7 100644
+--- a/src/assets/translations/sw-SW.json
++++ b/src/assets/translations/sw-SW.json
+@@ -6336,6 +6336,7 @@
+       "No loan was found": "Hakuna mkopo uliopatikana",
+       "Search or set a filter to see loans": "Tafuta au weka kichujio ili kuona mikopo",
+       "SearchByLoan": "Tafuta kwa nambari ya akaunti, mkopaji au bidhaa",
++      "Minimum search length": "Andika angalau herufi {{count}} ili kutafuta",
+       "Map tiles unavailable": "Vipande vya ramani havipatikani",
+       "Manage exchange rates and currency conversion": "Dhibiti viwango vya ubadilishaji na ubadilishaji wa sarafu",
+       "No exchange rates found": "Hakuna viwango vya ubadilishaji vilivyopatikana",

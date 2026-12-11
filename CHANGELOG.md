@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0.0 (December 2026): story agents, released
+
+First release of the 3.0 line on main. It holds everything in 3.0.0-alpha.1 to alpha.4 below and 2.9.2, plus:
+
+**Changed**
+- Docs and installed kit text are company- and vendor-neutral: "the recommended default" and "the work-type naming
+  convention" replace names of one PR-metrics tool.
+- Docs are versioned by folder: `docs/design/DESIGN-3.0.md` (moved from the root), `docs/reports/e2e-3.0/` (the
+  end-to-end test on Apache Fineract and Mifos web-app: five stories scored against the merged fixes), and
+  `docs/video/3.0/` (a 2-minute video script, slides, file cards and sample images).
+- The maintainer's private working notes and presentation material moved out of this repo.
+
+**Known gaps** (from the end-to-end test; planned for 3.1): too many questions per story, two review formats,
+ctx-security cannot write its own report, conventions assume one tracker by default, `find` ranks translation files
+first, `pages-for` exits 2 when nothing matches. See the report.
+
 ## 3.0.0-alpha.4 (December 2026): UI stories from Figma or HTML references
 
 **Added**

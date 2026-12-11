@@ -1,0 +1,446 @@
+commit 98f55f04fc9414df62b1941b19c3d3dc77093b6c
+Author: ctx-e2e <e2e@example.invalid>
+Date:   Tue Dec 8 20:26:31 2026 +0000
+
+    Context from ctx-create (quick) plus the person's setup answers (test harness)
+
+diff --git a/.ai-kit/conventions.json b/.ai-kit/conventions.json
+index 251f8c749..7b460810c 100644
+--- a/.ai-kit/conventions.json
++++ b/.ai-kit/conventions.json
+@@ -1,59 +1,40 @@
+ {
+-  "_about": "Branch and pull request naming, so an engineering-metrics tool can tell what kind of work each pull request is. Team- or org-owned: edit it here, or keep it in the organisation context repo (install.mjs --org copies it). check: off | warn | block (commit and pull request checks). createBranch: ask (the agent asks before creating the branch locally; it never pushes) | never.",
++  "_about": "Branch and pull request naming, so an engineering-metrics tool can tell what kind of work each pull request is. Team- or org-owned: edit it here, or keep it in the organisation context repo (install.mjs --org copies it). check: off | warn | block (commit and pull request checks). createBranch: ask (the agent asks before creating the branch locally; it never pushes) | never. Apache Fineract: every change has a JIRA issue FINERACT-NNNN; pass the number only as {id} (CONTRIBUTING.md 'Pull Requests', .github/workflows/pr-title-check.yml).",
+   "check": "warn",
+   "createBranch": "ask",
+   "workItem": {
+-    "foundInField": "Found In",
+-    "maintenanceTag": "Maintenance",
+-    "link": "AB#{id}"
++    "link": "https://issues.apache.org/jira/browse/FINERACT-{id}"
+   },
+   "types": [
+     {
+-      "type": "feature",
+-      "when": "New capability or enhancement: a User Story or Feature",
+-      "workItemTypes": ["User Story", "Feature", "Product Backlog Item"],
+-      "branch": "feature/{id}-{slug}",
+-      "title": "feat: {id} {summary}",
+-      "category": "Features"
+-    },
+-    {
+-      "type": "hotfix",
+-      "when": "Defect found in production: a Bug whose Found In is Production",
+-      "workItemTypes": ["Bug"],
+-      "foundIn": ["Production"],
+-      "branch": "hotfix/{id}-{slug}",
+-      "title": "hotfix: {id} {summary}",
+-      "category": "Fixes (production)"
+-    },
+-    {
+-      "type": "bugfix",
+-      "when": "Defect found in QA or UAT: a Bug whose Found In is QA or UAT, linked to its story",
+-      "workItemTypes": ["Bug"],
+-      "foundIn": ["QA", "UAT"],
+-      "branch": "bugfix/{id}-{slug}",
+-      "title": "fix: {id} {summary}",
+-      "category": "Fixes"
+-    },
+-    {
+-      "type": "maint",
+-      "when": "Maintenance: security findings, vulnerability and image-scan fixes, upgrades; a Task or Story tagged Maintenance",
+-      "workItemTypes": ["Task", "User Story"],
+-      "tag": "Maintenance",
+-      "branch": "maint/{id}-{slug}",
+-      "title": "maint: {id} {summary}",
+-      "category": "Maintenance"
++      "type": "change",
++      "when": "Any change tied to a FINERACT JIRA issue",
++      "workItemTypes": [
++        "Bug",
++        "Improvement",
++        "New Feature",
++        "Task",
++        "Sub-task"
++      ],
++      "branch": "FINERACT-{id}-{slug}",
++      "title": "FINERACT-{id}: {summary}",
++      "category": "Changes"
+     }
+   ],
+   "exempt": {
+-    "branches": ["main", "master", "develop", "feature_*", "release_*"],
+-    "titles": ["promote: *"],
++    "branches": [
++      "develop",
++      "master",
++      "release/*",
++      "dependabot/*"
++    ],
++    "titles": [
++      "promote: *"
++    ],
+     "note": "Promotion between sprint and release branches needs no work item: keep the branch names, title it promote: <from> to <to>."
+   },
+   "rules": [
+-    "Every pull request is linked to a work item: the work item type says what the work was.",
+-    "Keep sprint and release branch names: the pipeline needs the release prefix.",
+-    "Use the right work item type: a new requirement is a Story; a QA or UAT observation is a Bug.",
+-    "One fix, one work item: pull requests in several repos link to the same Bug.",
+-    "No shorthand titles: the prefix names the type; the rest says what changed."
++    "Every pull request title starts with its FINERACT JIRA key.",
++    "Signed commits; AI-assisted commits carry an Assisted-By trailer (CONTRIBUTING.md)."
+   ]
+-}
++}
+\ No newline at end of file
+diff --git a/.claude/rules/api-resources.md b/.claude/rules/api-resources.md
+new file mode 100644
+index 000000000..f05f71462
+--- /dev/null
++++ b/.claude/rules/api-resources.md
+@@ -0,0 +1,15 @@
++---
++paths:
++  - "**/src/main/java/**/*ApiResource*.java"
++  - "fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/config/ApiAuthorizationRules.java"
++---
++# REST resources
++
++- A write endpoint in a feature that uses `CommandDispatcher` follows `docs/context/patterns/write-endpoint.md`;
++  a new permission code follows `docs/context/patterns/permission-seed-row.md`.
++- Authorize a new route with a rule in `ApiAuthorizationRules` rather than a new in-method
++  `validateHasReadPermission` call, as the payment type routes do (`fineract-command/REFACTORING.md`,
++  "Security Enforcement"). After adding or changing a route, run `ApiAuthorizationCoverageTest`.
++- `Internal*ApiResource` classes are test-only (`@Profile(FineractProfiles.TEST)`); see `docs/context/known-traps.md`.
++- A field missing from the generated Feign client is fixed in the resource's `*ApiResourceSwagger` class, never
++  under `build/` (fineract-testing skill).
+diff --git a/.claude/rules/cob-jobs.md b/.claude/rules/cob-jobs.md
+new file mode 100644
+index 000000000..996c84cca
+--- /dev/null
++++ b/.claude/rules/cob-jobs.md
+@@ -0,0 +1,14 @@
++---
++paths:
++  - "**/src/main/java/org/apache/fineract/cob/**"
++  - "**/src/main/java/**/jobs/**"
++---
++# COB and batch jobs
++
++- Read `docs/context/known-traps.md` items 3 and 8 first: worker steps have no task executor on purpose, and
++  account locks turn API writes into an inline COB or HTTP 409.
++- Partitioned jobs (`LOAN_COB`, `SAVINGS_COB`, ...) split into a manager and workers that may run on other
++  instances (`fineract.mode.batch-manager-enabled`, `fineract.mode.batch-worker-enabled`); partitions travel by
++  Spring events, JMS or Kafka (`fineract.remote-job-message-handler.*`).
++  [anchor: fineract-provider/src/main/resources/application.properties]
++- A new scheduler job needs its `job` seed row (fineract-database skill, "Seed rows").
+diff --git a/.claude/rules/liquibase-changelogs.md b/.claude/rules/liquibase-changelogs.md
+new file mode 100644
+index 000000000..09c436666
+--- /dev/null
++++ b/.claude/rules/liquibase-changelogs.md
+@@ -0,0 +1,10 @@
++---
++paths:
++  - "**/src/main/resources/db/changelog/**"
++---
++# Liquibase changelogs
++
++- Follow the fineract-database skill (`.agents/skills/fineract-database/SKILL.md`) before adding or changing a
++  part: where it goes, how it is registered, and the CI checks it must pass.
++- Never edit a changeset that is already on `develop`; add a new part.
++- A permission row follows `docs/context/patterns/permission-seed-row.md`.
+diff --git a/AGENTS.md b/AGENTS.md
+index 06a61b86c..870fc04af 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -5,6 +5,45 @@ analyzers, AI assistants) operating on this repository. It
+ points them at the human-authored references they should
+ consult before producing output.
+ 
++## What this repository is
++
++Apache Fineract: a multi-tenant core banking backend. A Spring Boot modular monolith (Gradle, Java 25 toolchain)
++whose JAX-RS resources serve the REST API under /fineract-provider/api/v1/
++[anchor: fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/jersey/JerseyConfig.java].
++Called by the Mifos X web app and other API clients. It also publishes generated clients (`fineract-client`,
++`fineract-client-feign`) and Avro event schemas (`fineract-avro-schemas`), so API and event changes reach them.
++
++## Commands
++
++- Fast tests, about 5 minutes (CONTRIBUTING.md, "Unit tests"):
++  `./gradlew test -x :twofactor-tests:test -x :oauth2-tests:test -x :integration-tests:test -x :fineract-e2e-tests-runner:test`
++- Before committing (CONTRIBUTING.md): `./gradlew spotlessApply`. CI then runs
++  `./gradlew checkstyleMain checkstyleTest checkstyleJmh -x buildJavaSdk` [anchor: .github/workflows/build-quality-checks.yml]
++- Run locally (README.md): `./gradlew createPGDB -PdbName=fineract_tenants`,
++  `./gradlew createPGDB -PdbName=fineract_default`, then `./gradlew devRun`; ready when
++  `https://localhost:8443/fineract-provider/actuator/health` answers.
++
++## Rules for every change
++
++- Every JAX-RS route is authorized by a rule in `ApiAuthorizationRules` (the first matching rule decides), a
++  permission check the resource method calls (`validateHasReadPermission` and the like), or an `ALLOWED` entry
++  with its reason in `ApiAuthorizationCoverageTest`. A route with none of these is open to any logged-in user.
++  Each permission code needs its `m_permission` row: `docs/context/patterns/permission-seed-row.md`.
++- Dates come from `DateUtils` (`getBusinessLocalDate`, `getLocalDateOfTenant`), never `LocalDate.now()`: the
++  business date and the tenant time zone differ from the server clock.
++- The tenant comes from the `Fineract-Platform-TenantId` header and is held in `ThreadLocalContextUtil`.
++- Errors: throw `PlatformApiDataValidationException` (collect with `DataValidatorBuilder`), a subclass of
++  `AbstractPlatformDomainRuleException` or `PlatformDataIntegrityException`; the mappers render `ApiGlobalErrorResponse`.
++- An API change needs Swagger annotations (`@Operation`, or the resource's `*ApiResourceSwagger` class) and an
++  update to `fineract-provider/src/main/resources/static/legacy-docs/apiLive.htm` (PR template). CI fails on a
++  breaking change (`:fineract-provider:checkBreakingChanges`) [anchor: .github/workflows/verify-api-backward-compatibility.yml]
++- Never edit by hand: Liquibase changesets already on `develop` (add a new part); generated code under `build/`
++  (API clients, Avro classes, QueryDSL Q-types: change their source); `gradle/wrapper/`; license headers,
++  `LICENSE_*` and `NOTICE_*`. Released Avro schemas in `fineract-avro-schemas/src/main/avro/*/v1` are add-only
++  (no CI check guards them). Never remove a package from `config/checkstyle/import-control.xml`.
++- Process (CONTRIBUTING.md): pull requests target `develop`, titled `FINERACT-NNNN: Imperative summary`
++  (`pr-title-check.yml`); commits are GPG-signed; AI-assisted commits carry an `Assisted-By:` trailer.
++
+ ## Security
+ 
+ Security model: [SECURITY.md](./SECURITY.md)
+@@ -62,6 +101,8 @@ Background and instructions:
+ Where the documentation and the reference implementations
+ disagree, follow the reference implementations.
+ 
++Step by step, with the files to copy: `docs/context/patterns/write-endpoint.md`.
++
+ ## Skills
+ 
+ Step-by-step instructions for some common tasks are kept as
+@@ -77,3 +118,14 @@ before it starts the task:
+ - [fineract-database](./.agents/skills/fineract-database/SKILL.md):
+   Liquibase changelogs, schema and seed data changes, and the
+   database checks in CI
++
++## Where to look
++
++- Modules, request flows and integrations: `docs/context/architecture.md`
++- Known traps (read before changing loans, COB jobs, Jackson set-up or tenant code): `docs/context/known-traps.md`
++- Rules per area (Claude Code loads them by path): `.claude/rules/` (API resources, Liquibase changelogs, COB jobs).
++- Find code by class name, not by package path: one package is often split over several modules
++  (`org.apache.fineract.portfolio.loanaccount.service` is in four).
++- Story workflow: the ctx-dev agent ("start story <id>"), or /ctx-story-start, plan, build, /ctx-story-finish.
++  A bug: /ctx-bug-start <id>. Review before a pull request: /ctx-pr-review, in a fresh chat.
++- If you change a command, convention, trap or contract, update this file or `docs/context/` in the same change.
+diff --git a/CLAUDE.md b/CLAUDE.md
+new file mode 100644
+index 000000000..43c994c2d
+--- /dev/null
++++ b/CLAUDE.md
+@@ -0,0 +1 @@
++@AGENTS.md
+diff --git a/docs/context/architecture.md b/docs/context/architecture.md
+new file mode 100644
+index 000000000..f775ad35a
+--- /dev/null
++++ b/docs/context/architecture.md
+@@ -0,0 +1,64 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: "<!-- Fineract committer who reviews this page -->"
++verified: []
++---
++# Architecture: Apache Fineract
++
++## Purpose and boundaries
++A multi-tenant core banking backend: clients, loans, savings, accounting, and their batch jobs. It has no UI;
++the Mifos X web app and other API clients call its REST API. It publishes generated API clients and Avro event
++schemas that other systems build against.
++
++## Modules and layers
++Gradle modules are listed in `settings.gradle`; a module's `description` is only its name, so this table is
++the purpose of each. Packages are split across modules, so search by class name.
++
++| Module | Responsibility | Anchor |
++| --- | --- | --- |
++| `fineract-core` | Shared infrastructure: legacy command pipeline, errors, `DateUtils`, tenancy, business events | [anchor: fineract-core/src/main/java/org/apache/fineract/infrastructure/core/] |
++| `fineract-command` (+ `-jdbc`, `-audit`, `-async`, `-disruptor`, `-idempotency`) | New typed command infrastructure (`CommandDispatcher`, `CommandHandler`), FSIP-5 | [anchor: fineract-command/src/main/java/org/apache/fineract/command/core/] |
++| `fineract-security` | Tenant-aware authentication filters (basic, OIDC, two-factor) | [anchor: fineract-security/src/main/java/org/apache/fineract/infrastructure/security/] |
++| `fineract-loan`, `fineract-progressive-loan`, `fineract-working-capital-loan` | Loan domain, progressive schedule, working capital loans, and their COB steps | [anchor: fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/] |
++| `fineract-savings`, `fineract-accounting`, `fineract-investor`, `fineract-charge`, `fineract-shares`, ... | One business area each | [anchor: settings.gradle] |
++| `fineract-cob` | Close-of-business framework: partitioned Spring Batch jobs, account locks | [anchor: fineract-cob/src/main/java/org/apache/fineract/cob/] |
++| `fineract-provider` | The Spring Boot application (`ServerApplication`): security config, most legacy resources, `application.properties` | [anchor: fineract-provider/src/main/resources/application.properties] |
++| `fineract-client`, `fineract-client-feign` | API clients generated from the OpenAPI spec that `:fineract-provider:resolve` builds | [anchor: fineract-client/build.gradle] |
++| `fineract-avro-schemas` | Avro schemas of external events, one folder per area with `v1` | [anchor: fineract-avro-schemas/src/main/avro/] |
++| `integration-tests`, `fineract-e2e-tests-*` | Tests against a running server (see the fineract-testing skill) | [anchor: integration-tests/] |
++| `custom/` | Optional extension modules loaded by `settings.gradle`; `custom/acme/` is the example | [anchor: custom/acme/] |
++
++## How a write request flows
++Both styles exist; the legacy one is far more common (see `AGENTS.md`, "Command processing").
++
++Legacy:
++1. `*ApiResource` method builds a `CommandWrapper` with `CommandWrapperBuilder`.
++2. `PortfolioCommandSourceWritePlatformService.logCommandSource` checks the task permission (and maker-checker).
++3. `SynchronousCommandProcessingService.executeCommand` finds the `@CommandType` handler by entity and action,
++   checks `validateHasPermissionTo`, runs it in a transaction and stores the command source.
++4. The handler calls a `*WritePlatformService` that reads the `JsonCommand`.
++
++New (example `PaymentTypeApiResource.createPaymentType`):
++1. The request first passes `ApiAuthorizationRules` (request-matcher permission, e.g. `CREATE_PAYMENTTYPE`).
++2. The resource sets the typed request as payload of a `Command` and calls `CommandDispatcher.dispatch`.
++3. The `CommandHandler.handle` (`@Retry`, `@Transactional`) calls the write service with the typed request.
++
++## Integrations
++| System | Direction | How | Anchor |
++| --- | --- | --- | --- |
++| Mifos X web app, other API clients | call us | REST, header `Fineract-Platform-TenantId` | [anchor: fineract-provider/src/main/java/org/apache/fineract/infrastructure/core/jersey/JerseyConfig.java] |
++| Tenant databases (PostgreSQL; MySQL/MariaDB deprecated) | we call | EclipseLink JPA (static weaving, `STATIC_WEAVING.md`), `JdbcTemplate`, Liquibase | [anchor: STATIC_WEAVING.md] |
++| Event consumers | we send | `BusinessEventNotifierService` -> `ExternalEventService` stores in `m_external_event` -> `SendAsynchronousEventsTasklet` -> JMS or Kafka producer; off by default (`fineract.events.external.enabled`) | [anchor: fineract-core/src/main/java/org/apache/fineract/infrastructure/event/external/] |
++| COB workers | manager calls workers | Spring Batch partitions over Spring events (default), JMS or Kafka (`fineract.remote-job-message-handler.*`) | [anchor: fineract-loan/src/main/java/org/apache/fineract/cob/loan/LoanCOBManagerConfiguration.java] |
++| Document store | we call | filesystem or S3 (`fineract.content.*`) | [anchor: fineract-document/src/main/java/org/apache/fineract/infrastructure/contentstore/] |
++
++One instance can run read, write, batch-manager and batch-worker roles; `fineract.mode.*` turns each on or off
++and `FineractInstanceModeApiFilter` rejects requests a role does not serve.
++
++## Why it is like this
++- EclipseLink is woven at build time; the build generates the weaving metadata; never add a static-weaving persistence.xml by hand (`STATIC_WEAVING.md`).
++
++## Unverified
++- Which other systems besides the Mifos X web app call the API, and which consume the Avro events.
+diff --git a/docs/context/known-traps.md b/docs/context/known-traps.md
+new file mode 100644
+index 000000000..a07fcb999
+--- /dev/null
++++ b/docs/context/known-traps.md
+@@ -0,0 +1,37 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: "<!-- Fineract committer who reviews this page -->"
++verified: []
++---
++# Known traps
++
++Code that looks wrong but is deliberate, and mistakes reviewers keep correcting. Each has its reason.
++
++1. **Loan installments are saved before the loan.**
++   `LoanAccountServiceImpl.saveAndFlushLoanAndInstallmentsWithDataIntegrityViolationChecks` calls
++   `loanRepaymentScheduleInstallmentRepository.saveAll` before `saveAndFlush(loan)`. Do not "simplify" it:
++   EclipseLink otherwise saves newly created installments inconsistently when the loan is flushed mid-transaction.
++2. **`Jackson3ObjectMapperConfig` must return `JsonMapper`, and imports Jackson 2's `JsonInclude` on purpose.**
++   Spring Boot's own mapper backs off only for a bean declared as `JsonMapper`; as `ObjectMapper` the config is
++   silently ignored. `Jackson3ObjectMapperWiringTest` and `JacksonWireFormatEquivalenceTest` guard it.
++3. **COB worker steps register no task executor.** `LoanCOBWorkerConfiguration`, `SavingsCOBWorkerConfiguration`
++   and `ExecuteStandingInstructionsWorkerConfig` leave it out deliberately and not configurably: an executor
++   changes the chunk's transaction, not throughput. More throughput comes from partitions and worker instances.
++4. **`Internal*ApiResource` classes log "DO NOT USE THIS IN PRODUCTION".** They exist only under
++   `@Profile(FineractProfiles.TEST)` for integration and E2E tests. Keep the profile; never call them from main code.
++5. **"DO NOT REMOVE" fields that look unused.** `TenantDatabaseUpgradeService.customTaskChangesForDependencyInjection`
++   initialises Liquibase custom tasks; `TenantConnectionPoolMetricsTracker` holds `poolStats` as a strong
++   reference so pool metrics keep working.
++6. **The default tenant time zone is `Asia/Kolkata`** (`fineract.tenant.timezone`), and CI's PostgreSQL build
++   sets `TZ: Asia/Kolkata`. Deliberate (owner): do not change it to UTC.
++   [anchor: fineract-provider/src/main/resources/application.properties, .github/workflows/build-postgresql.yml]
++7. **Limits that cut large requests.** IN-clause parameters are capped at 1000
++   (`fineract.query.in-clause-parameter-size-limit`), inline loan COB requests at 1000 items
++   (`fineract.api.body-item-size-limit.inline-loan-cob`), uploads at 5 MB per file and 10 MB per request
++   (`spring.servlet.multipart.*`). [anchor: fineract-provider/src/main/resources/application.properties]
++8. **A loan write can get HTTP 409 during COB.** While a worker processes a loan, `COBApiFilter` rejects writes
++   with `ApiGlobalErrorResponse.loanIsLocked` (`error.msg.loan.locked`); before that, the write runs an inline
++   COB first. A lock with an error stays on purpose until the loan is fixed (`LoanAccountLock`,
++   `m_loan_account_locks`). Source: `fineract-doc/src/docs/en/chapters/architecture/loan-locking.adoc`.
+diff --git a/docs/context/patterns/permission-seed-row.md b/docs/context/patterns/permission-seed-row.md
+new file mode 100644
+index 000000000..41bdf049b
+--- /dev/null
++++ b/docs/context/patterns/permission-seed-row.md
+@@ -0,0 +1,38 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: "<!-- Fineract committer who reviews this page -->"
++verified: []
++---
++# Pattern: a new permission, from rule to seed row
++
++## When to use it
++A new route or command that checks a permission code that no changelog seeds yet. The Liquibase mechanics (where
++the part goes, numbering, registration, DDL checks) are in the fineract-database skill; this page is the chain
++around it.
++
++## Example to copy
++`fineract-working-capital-loan/src/main/resources/db/changelog/tenant/module/workingcapitalloan/parts/0084_wc_loan_missing_command_permissions.xml`:
++one changeset per code, each guarded, with the `_CHECKER` rows. Rule side: the `paymenttypes` rules in
++`ApiAuthorizationRules`.
++
++## Steps
++1. Name the code `<ACTION>_<ENTITY>`, the same action and entity as the command (`CREATE_PAYMENTTYPE` for
++   `PaymentTypeCreateCommand`), and use it in the route's rule in `ApiAuthorizationRules`, after
++   `ALL_FUNCTIONS` and `ALL_FUNCTIONS_READ` or `ALL_FUNCTIONS_WRITE`.
++2. In a new changelog part of the module that owns the feature, insert the `m_permission` row (`grouping`,
++   `code`, `entity_name`, `action_name`, `can_maker_checker`) inside `<preConditions onFail="MARK_RAN">` with a
++   `sqlCheck` that the code is absent.
++3. For a write command, add the `<CODE>_CHECKER` row too (`action_name` `<ACTION>_CHECKER`).
++4. Run `ApiAuthorizationCoverageTest`: `everyPermissionOfTheRulesIsSeeded` fails for a rule code no changelog seeds.
++
++## Mistakes reviewers catch
++- The row is missing and every test still passes: tests log in as the superuser. It fails only with maker-checker
++  on (`isMakerCheckerEnabledForTask` throws `PermissionNotFoundException`) or for a role granted the permission.
++- No `_CHECKER` row: only `CHECKER_SUPER_USER` can approve the command
++  (`PortfolioCommandSourceWritePlatformServiceImpl` checks `taskPermission + "_CHECKER"`).
++- The code inserted with raw SQL: `everyPermissionOfTheRulesIsSeeded` reads only `<column name="code" value="..."/>`
++  in changelog XML, so it reports the code as missing.
++- A code parked in `NOT_YET_SEEDED_PERMISSIONS` of `ApiAuthorizationCoverageTest` and never removed: seed it
++  instead; the test fails once an entry there is seeded.
+diff --git a/docs/context/patterns/write-endpoint.md b/docs/context/patterns/write-endpoint.md
+new file mode 100644
+index 000000000..596b7c075
+--- /dev/null
++++ b/docs/context/patterns/write-endpoint.md
+@@ -0,0 +1,48 @@
++---
++type: Context Page
++status: draft
++dimension: architecture
++owner: "<!-- Fineract committer who reviews this page -->"
++verified: []
++---
++# Pattern: write endpoint in the new command style
++
++## When to use it
++A new or migrated write request (create, update, delete, action) in a feature that already uses
++`CommandDispatcher`, or that you are migrating (FSIP-5). The legacy style is in `AGENTS.md`, "Command processing".
++
++## Example to copy
++The payment type feature, `fineract-core/src/main/java/org/apache/fineract/portfolio/paymenttype/`:
++`PaymentTypeApiResource.createPaymentType`, `PaymentTypeCreateCommand`, `PaymentTypeCreateCommandHandler`.
++Tests: `PaymentTypeWriteServiceImplTest`, `PaymentTypeIntegrationTest` with `FeignPaymentTypeHelper`.
++
++## Steps
++1. `data`: request and response DTOs, `PaymentTypeCreateRequest` and `PaymentTypeCreateResponse`
++   (`fineract-command/REFACTORING.md`, "POJOs", gives their annotations).
++2. `command`: `PaymentTypeCreateCommand extends Command<PaymentTypeCreateRequest>`, overriding `entityName()` and
++   `actionName()` (`"PAYMENTTYPE"`, `"CREATE"`).
++3. `handler`: `PaymentTypeCreateCommandHandler implements CommandHandler<...>` with
++   `@Retry(name = "commandPaymentTypeCreate", fallbackMethod = "fallback")` and `@Transactional` on `handle`, and a
++   `fallback` that returns `CommandHandler.super.fallback(command, t)`.
++4. Add the retry instance `resilience4j.retry.instances.commandPaymentTypeCreate.*` next to the others.
++   [anchor: fineract-provider/src/main/resources/application.properties]
++5. `service`: the write service takes the typed request (`PaymentTypeWriteService.createPaymentType`), never a
++   `JsonCommand`; `starter/PaymentTypeConfiguration` declares the services with `@ConditionalOnMissingBean` so
++   a custom module can replace them.
++6. `api`: the resource injects `CommandDispatcher`, calls `command.setPayload(request)` and returns
++   `dispatcher.dispatch(command).get()`; describe it with `@Operation` for the OpenAPI spec.
++7. Authorize the route in `ApiAuthorizationRules`, e.g.
++   `rule(HttpMethod.POST, "/api/*/paymenttypes", ALL_FUNCTIONS, ALL_FUNCTIONS_WRITE, "CREATE_PAYMENTTYPE")`,
++   and seed the code: `docs/context/patterns/permission-seed-row.md`.
++8. When the feature no longer imports the legacy API, add its package to `config/checkstyle/import-control.xml`
++   with the same three `disallow` lines as `paymenttype`.
++
++## Mistakes reviewers catch
++- A route with no `ApiAuthorizationRules` rule: `ApiAuthorizationCoverageTest` fails, and without the test the
++  route would be open to any logged-in user.
++- Following `fineract-command/REFACTORING.md`, "Security Enforcement", which says to add the matcher in
++  `SecurityConfig`: rules now live in `ApiAuthorizationRules`, which `SecurityConfig` applies.
++- A handler without `@Retry` and `fallback`: 90 of the 91 `CommandHandler` classes in main code have them
++  (the other is a test sample), and `AGENTS.md` asks to copy the reference handlers' annotations.
++- A legacy `@CommandType` handler added next to typed handlers in the same feature (checkstyle `LegacyCommandApi`
++  fails once the package is in `import-control.xml`).

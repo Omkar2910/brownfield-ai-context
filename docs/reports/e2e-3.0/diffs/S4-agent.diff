@@ -1,0 +1,183 @@
+diff --git a/.claude/rules/action-screens.md b/.claude/rules/action-screens.md
+new file mode 100644
+index 00000000..2aec3227
+--- /dev/null
++++ b/.claude/rules/action-screens.md
+@@ -0,0 +1,14 @@
++---
++paths:
++  - 'src/app/centers/centers-view/center-actions/**'
++  - 'src/app/centers/common-resolvers/center-actions.resolver.ts'
++  - 'src/app/groups/groups-view/group-actions/**'
++  - 'src/app/groups/common-resolvers/group-actions.resolver.ts'
++---
++
++# Center and group action screens
++
++- Center and group action screens read the `actions/:action` resolver's data key (`centersActionData`,
++  `groupActionData`); a new action that needs data adds a case to the area's actions resolver
++  (`CenterActionsResolver`, `GroupActionsResolver`). A wrong key or a missing case leaves the screen silently
++  empty (WEB-1562).
+diff --git a/src/app/centers/centers-view/center-actions/close-center/close-center.component.spec.ts b/src/app/centers/centers-view/center-actions/close-center/close-center.component.spec.ts
+new file mode 100644
+index 00000000..4f020796
+--- /dev/null
++++ b/src/app/centers/centers-view/center-actions/close-center/close-center.component.spec.ts
+@@ -0,0 +1,46 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { TestBed } from '@angular/core/testing';
++import { UntypedFormBuilder } from '@angular/forms';
++import { ActivatedRoute, Router } from '@angular/router';
++import { of } from 'rxjs';
++import { CentersService } from 'app/centers/centers.service';
++import { Dates } from 'app/core/utils/dates';
++import { SettingsService } from 'app/settings/settings.service';
++import { CloseCenterComponent } from './close-center.component';
++
++describe('CloseCenterComponent', () => {
++  it('lists the closure reasons the center actions route resolved', () => {
++    const closureReasons = [
++      { id: 21, name: 'Merged' },
++      { id: 22, name: 'Dissolved' }
++    ];
++    TestBed.configureTestingModule({
++      providers: [
++        UntypedFormBuilder,
++        { provide: CentersService, useValue: {} },
++        { provide: SettingsService, useValue: { businessDate: new Date(2026, 9, 20) } },
++        { provide: Dates, useValue: {} },
++        {
++          provide: ActivatedRoute,
++          // The route `actions/:action` stores CenterActionsResolver's result under `centersActionData`.
++          useValue: {
++            data: of({ centersActionData: { closureReasons } }),
++            parent: { snapshot: { params: { centerId: '5' } } }
++          }
++        },
++        { provide: Router, useValue: {} }
++      ]
++    });
++
++    const component = TestBed.runInInjectionContext(() => new CloseCenterComponent());
++
++    expect(component.closureData).toEqual(closureReasons);
++  });
++});
+diff --git a/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts b/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts
+index 58426875..e2819b79 100644
+--- a/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts
++++ b/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts
+@@ -57,8 +57,8 @@ export class CloseCenterComponent implements OnInit {
+    * @param {Router} router Router
+    */
+   constructor() {
+-    this.route.data.subscribe((data: { centeractionData: any }) => {
+-      this.closureData = data.centeractionData.closureReasons;
++    this.route.data.subscribe((data: { centersActionData: any }) => {
++      this.closureData = data.centersActionData.closureReasons;
+     });
+     this.centerId = this.route.parent.snapshot.params['centerId'];
+   }
+diff --git a/src/app/centers/centers.service.ts b/src/app/centers/centers.service.ts
+index ac0433fd..ef9fb8a3 100644
+--- a/src/app/centers/centers.service.ts
++++ b/src/app/centers/centers.service.ts
+@@ -187,6 +187,15 @@ export class CentersService {
+     return this.http.post(`/centers/${centerId}`, data, { params: httpParams });
+   }
+ 
++  /**
++   * @param {string} command Command, for example `close`
++   * @returns {Observable<any>} Center command template (for `close`, the closure reasons)
++   */
++  getCenterCommandTemplate(command: string): Observable<any> {
++    const httpParams = new HttpParams().set('command', command);
++    return this.http.get(`/centers/template`, { params: httpParams });
++  }
++
+   /**
+    * @param {string} centerId Center Id
+    * @param {string} command Command
+diff --git a/src/app/centers/common-resolvers/center-actions.resolver.spec.ts b/src/app/centers/common-resolvers/center-actions.resolver.spec.ts
+new file mode 100644
+index 00000000..1476752c
+--- /dev/null
++++ b/src/app/centers/common-resolvers/center-actions.resolver.spec.ts
+@@ -0,0 +1,57 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { provideHttpClient } from '@angular/common/http';
++import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
++import { TestBed } from '@angular/core/testing';
++import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
++import { describe, expect, it, beforeEach, afterEach } from '@jest/globals';
++import { Observable } from 'rxjs';
++
++import { CenterActionsResolver } from './center-actions.resolver';
++
++describe('CenterActionsResolver', () => {
++  let resolver: CenterActionsResolver;
++  let httpMock: HttpTestingController;
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({
++      providers: [
++        CenterActionsResolver,
++        provideHttpClient(),
++        provideHttpClientTesting()
++      ]
++    });
++
++    resolver = TestBed.inject(CenterActionsResolver);
++    httpMock = TestBed.inject(HttpTestingController);
++  });
++
++  afterEach(() => {
++    httpMock.verify();
++  });
++
++  it('loads the center close template, with its closure reasons, for the Close action', () => {
++    const route = {
++      paramMap: convertToParamMap({ action: 'Close', centerId: '5' }),
++      queryParamMap: convertToParamMap({})
++    } as unknown as ActivatedRouteSnapshot;
++    const closureReasons = [{ id: 21, name: 'Merged' }];
++
++    const result = resolver.resolve(route) as Observable<any>;
++
++    expect(result).toBeDefined();
++    let resolved: any;
++    result.subscribe((data) => (resolved = data));
++    const request = httpMock.expectOne((req) => req.url === '/centers/template');
++    expect(request.request.method).toBe('GET');
++    expect(request.request.params.get('command')).toBe('close');
++    request.flush({ closureReasons });
++    expect(resolved.closureReasons).toEqual(closureReasons);
++  });
++});
+diff --git a/src/app/centers/common-resolvers/center-actions.resolver.ts b/src/app/centers/common-resolvers/center-actions.resolver.ts
+index 1e044d5c..344bce2f 100644
+--- a/src/app/centers/common-resolvers/center-actions.resolver.ts
++++ b/src/app/centers/common-resolvers/center-actions.resolver.ts
+@@ -46,6 +46,8 @@ export class CenterActionsResolver {
+         return this.centersService.getCalendarAndTemplate(centerId, calendarId);
+       case 'Staff Assignment History':
+         return this.centersService.getStaffAssignmentHistoryData('Staff Assignment History', centerId, 'default', 'en');
++      case 'Close':
++        return this.centersService.getCenterCommandTemplate('close');
+       default:
+         return undefined;
+     }

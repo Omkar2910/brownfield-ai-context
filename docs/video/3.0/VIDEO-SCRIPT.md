@@ -6,7 +6,7 @@ Claude Doc "ctx kit 2-minute video script". This file holds the narration, the i
 Record kit 3.0 (3.0.0-alpha.4). Parts that the proposed 3.1 could change are marked **[3.1 may change]**.
 TTS reads about 150 words a minute: each segment is sized to its slot. Make one TTS clip per segment (T1 to T7).
 
-| # | Time | Narration (paste into text to speech) | Images (video/images) | Record yourself |
+| # | Time | Narration (paste into text to speech) | Images (images/) | Record yourself |
 | --- | --- | --- | --- | --- |
 | 1 | 0:00-0:15 | AI coding agents are fast, but in a large, older codebase they guess. The ctx kit stops the guessing. It gives every agent the same map of your code, your rules and your team's way of working, kept in git. | 01-title (0:00-0:03) | R1: Explorer, expand docs/context, open AGENTS.md |
 | 2 | 0:15-0:30 | It works with GitHub Copilot, Claude Code and Codex. One install adds context pages, rule files, hooks that keep them current, and agents that take a story from ticket to pull request. You approve every step. | 02-what-it-does; card-01..08 over R2 | R2: expand .claude/agents, .claude/skills, .githooks |
@@ -30,5 +30,5 @@ TTS reads about 150 words a minute: each segment is sized to its slot. Make one 
 - `sample-01`-`sample-11`: real excerpts of files the kit created in the Apache Fineract and Mifos web-app test run
   (Dec 2026), in an editor frame.
 
-Rebuild: `node video/generator/gen.js <out>` and `node video/generator/samples.js <out>` (Playwright; the sample
+Rebuild: `node generator/gen.js <out>` and `node generator/samples.js <out>` (Playwright; the sample
 script reads excerpts from a local test run, so edit its paths first).

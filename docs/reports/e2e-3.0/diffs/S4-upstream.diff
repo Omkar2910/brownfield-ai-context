@@ -1,0 +1,155 @@
+commit f49809088fdeb55db08671367489d26205de2fc8
+Author: Harshita Hirawat <harshitahirawat.work@gmail.com>
+Date:   Mon Dec 7 08:58:11 2026 +0530
+
+    WEB-1562: Load the closure reasons on the Close Center page (#4397)
+
+diff --git a/src/app/centers/centers-view/center-actions/close-center/close-center.component.spec.ts b/src/app/centers/centers-view/center-actions/close-center/close-center.component.spec.ts
+new file mode 100644
+index 00000000..231d299a
+--- /dev/null
++++ b/src/app/centers/centers-view/center-actions/close-center/close-center.component.spec.ts
+@@ -0,0 +1,42 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { TestBed } from '@angular/core/testing';
++import { UntypedFormBuilder } from '@angular/forms';
++import { ActivatedRoute, Router } from '@angular/router';
++import { of } from 'rxjs';
++import { CentersService } from 'app/centers/centers.service';
++import { Dates } from 'app/core/utils/dates';
++import { SettingsService } from 'app/settings/settings.service';
++import { CloseCenterComponent } from './close-center.component';
++
++describe('CloseCenterComponent', () => {
++  it('shows the closure reasons that the center actions resolver loaded', () => {
++    const closureReasons = [{ id: 64, name: 'Moved away' }];
++    TestBed.configureTestingModule({
++      providers: [
++        UntypedFormBuilder,
++        { provide: CentersService, useValue: {} },
++        { provide: SettingsService, useValue: { businessDate: new Date(2026, 11, 3) } },
++        { provide: Dates, useValue: {} },
++        {
++          provide: ActivatedRoute,
++          useValue: {
++            data: of({ centersActionData: { closureReasons } }),
++            parent: { snapshot: { params: { centerId: '31' } } }
++          }
++        },
++        { provide: Router, useValue: {} }
++      ]
++    });
++
++    const component = TestBed.runInInjectionContext(() => new CloseCenterComponent());
++
++    expect(component.closureData).toEqual(closureReasons);
++  });
++});
+diff --git a/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts b/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts
+index 58426875..e2819b79 100644
+--- a/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts
++++ b/src/app/centers/centers-view/center-actions/close-center/close-center.component.ts
+@@ -57,8 +57,8 @@ export class CloseCenterComponent implements OnInit {
+    * @param {Router} router Router
+    */
+   constructor() {
+-    this.route.data.subscribe((data: { centeractionData: any }) => {
+-      this.closureData = data.centeractionData.closureReasons;
++    this.route.data.subscribe((data: { centersActionData: any }) => {
++      this.closureData = data.centersActionData.closureReasons;
+     });
+     this.centerId = this.route.parent.snapshot.params['centerId'];
+   }
+diff --git a/src/app/centers/centers.service.ts b/src/app/centers/centers.service.ts
+index ac0433fd..39c47264 100644
+--- a/src/app/centers/centers.service.ts
++++ b/src/app/centers/centers.service.ts
+@@ -198,6 +198,15 @@ export class CentersService {
+     return this.http.post(`/groups/${centerId}`, data, { params: httpParams });
+   }
+ 
++  /**
++   * @param {string} command Command
++   * @returns {Observable<any>} Center Command Template
++   */
++  getCenterCommandTemplate(command: string): Observable<any> {
++    const httpParams = new HttpParams().set('command', command);
++    return this.http.get('/centers/template', { params: httpParams });
++  }
++
+   /**
+    * @param centerId Center Id of center to get data for.
+    * @returns {Observable<any>} Center data.
+diff --git a/src/app/centers/common-resolvers/center-actions.resolver.spec.ts b/src/app/centers/common-resolvers/center-actions.resolver.spec.ts
+new file mode 100644
+index 00000000..eb554c4f
+--- /dev/null
++++ b/src/app/centers/common-resolvers/center-actions.resolver.spec.ts
+@@ -0,0 +1,47 @@
++/**
++ * Copyright since 2025 Mifos Initiative
++ *
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
++ */
++
++import { TestBed } from '@angular/core/testing';
++import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
++import { of } from 'rxjs';
++import { describe, it, expect, jest, beforeEach } from '@jest/globals';
++
++import { CentersService } from '../centers.service';
++import { CenterActionsResolver } from './center-actions.resolver';
++
++describe('CenterActionsResolver', () => {
++  let resolver: CenterActionsResolver;
++  let centersService: jest.Mocked<CentersService>;
++
++  const routeWithAction = (action: string) =>
++    ({ paramMap: convertToParamMap({ action, centerId: '31' }) }) as unknown as ActivatedRouteSnapshot;
++
++  beforeEach(() => {
++    centersService = {
++      getCenterCommandTemplate: jest.fn(() => of({ closureReasons: [{ id: 64, name: 'Moved away' }] }))
++    } as any;
++
++    TestBed.configureTestingModule({
++      providers: [
++        CenterActionsResolver,
++        { provide: CentersService, useValue: centersService }
++      ]
++    });
++
++    resolver = TestBed.inject(CenterActionsResolver);
++  });
++
++  it('loads the close template with the closure reasons for the Close action', () => {
++    const emitted: any[] = [];
++
++    resolver.resolve(routeWithAction('Close')).subscribe((data) => emitted.push(data));
++
++    expect(centersService.getCenterCommandTemplate).toHaveBeenCalledWith('close');
++    expect(emitted).toEqual([{ closureReasons: [{ id: 64, name: 'Moved away' }] }]);
++  });
++});
+diff --git a/src/app/centers/common-resolvers/center-actions.resolver.ts b/src/app/centers/common-resolvers/center-actions.resolver.ts
+index 1e044d5c..ce1b1791 100644
+--- a/src/app/centers/common-resolvers/center-actions.resolver.ts
++++ b/src/app/centers/common-resolvers/center-actions.resolver.ts
+@@ -38,6 +38,8 @@ export class CenterActionsResolver {
+         return this.centersService.getCentersData(centerId, 'groupMembers,collectionMeetingCalendar');
+       case 'Manage Groups':
+         return this.centersService.getCentersData(centerId, 'groupMembers', 'true');
++      case 'Close':
++        return this.centersService.getCenterCommandTemplate('close');
+       case 'Attach Meeting':
+         return this.centersService.getCalendarTemplate(centerId);
+       case 'Edit Meeting':

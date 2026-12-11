@@ -407,8 +407,8 @@ relying on hooks: <strong>What changed</strong> (files, as links), <strong>Check
 <p>In agent mode, type:</p>
 <div class="code"><button type="button" class="copy">Copy</button><pre><code>/ctx-create
 </code></pre></div>
-<p>The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions (what do new joiners get
-wrong, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
+<p>The agent reads your build files, code, docs and the code map's list of central classes, asks you five questions one at a time, each with its own proposed answer to confirm (which mistakes reviewers
+keep correcting, which platform rules apply, what looks wrong but is deliberate, what must never be edited), then
 writes <code>AGENTS.md</code>, two to four scoped rule files and two pages in <code>docs/context/</code>.</p>
 <p><strong>Your job is to review and cut.</strong> For every line ask: <em>would someone find this in a minute by
 searching?</em> If yes, delete it. Then run:</p>
