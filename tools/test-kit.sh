@@ -27,7 +27,7 @@ out=$(cd "$T/a" && node $CT doctor); has "$out" "session-start: last run" "docto
 
 echo "2. All tools, MCP, Graphify"
 mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
-for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-plan-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
+for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-story-start/references/work-types.md .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-reviewer .claude/agents/ctx-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
 [ -f "$T/b/.claude/skills/ctx-story-start/references/openspec.md" ] && [ -f "$T/b/.github/skills/ctx-story-start/references/openspec.md" ] && ok "OpenSpec driver installed for each tool" || bad "OpenSpec driver installed for each tool"
 ! grep -rq "/opsx" "$T/b/.github/skills/ctx-story-start" "$T/b/.claude/skills/ctx-story-start" && ok "no OpenSpec command left for the person to type" || bad "an OpenSpec command is still left for the person"
@@ -422,8 +422,9 @@ rm "$N/product-context/context/flows/placing2.md"
 
 echo "20. Bugs, code review, staying on track"
 S="$KIT/kit/files/.github/skills"
-grep -q "failing test first" "$S/ctx-bug-start/SKILL.md" && grep -q "Propose, then wait" "$S/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: reproduce first, approval before code" || bad "/ctx-bug-start steps"
-grep -q "conventions type --work-item-type Bug" "$S/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: hotfix or bugfix from the convention" || bad "/ctx-bug-start convention"
+WT="$S/ctx-story-start/references/work-types.md"
+grep -q "smallest failing test" "$WT" && grep -q "never fix what you could not reproduce" "$WT" && grep -q "hotfix always waits" "$WT" && ok "bug work type: reproduce first, approval before code" || bad "bug work type steps"
+grep -q "conventions type --work-item-type Bug" "$WT" && ok "bug work type: hotfix or bugfix from the convention" || bad "bug work type convention"
 grep -q "check --base" "$S/ctx-pr-review/SKILL.md" && grep -q "Never write \"approved\"" "$S/ctx-pr-review/SKILL.md" && ok "/ctx-pr-review: runs the checks, never approves" || bad "/ctx-pr-review"
 grep -q "## Staying on track" "$S/ctx-create/references/AGENTS.template.md" && grep -q "## Staying on track" "$S/ctx-story-start/SKILL.md" && ok "staying on track in AGENTS.md and /ctx-story-start" || bad "staying on track"
 out=$(node "$HT" conventions type --work-item-type Bug --found-in QA --repo "$P/orders"); has "$out" "bugfix" "convention: a QA bug is a bugfix"
@@ -464,7 +465,7 @@ mkdir -p "$W/unrelated"; echo keep > "$W/AGENTS.md.bak"; rm "$W/AGENTS.md" "$W/C
 
 echo "24. Story agents (3.0)"
 S="$T/agents3"; mkrepo "$S"; $I "$S" --tool all >/dev/null
-for p in .github/agents/ctx-dev.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-dev.md .claude/agents/ctx-security.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-design-review/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
+for p in .github/agents/ctx-dev.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-dev.md .claude/agents/ctx-security.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-reviewer/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
   [ -e "$S/$p" ] && ok "$p" || bad "$p"; done
 grep -q '^tools: Read, Grep, Glob, Bash$' "$S/.claude/agents/ctx-researcher.md" && ok "Claude tool names for subagents" || bad "Claude tool names for subagents"
 ! grep -q 'user-invocable' "$S/.claude/agents/ctx-researcher.md" && ok "VS Code-only fields dropped for Claude" || bad "VS Code-only fields dropped for Claude"
@@ -484,5 +485,28 @@ for p in .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-ui-mapper.md .
 grep -q '"visualCheck"' "$S/.ai-kit/workflow.json" || grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "workflow.json has UI choices (or the team's own is kept)" || bad "workflow.json UI choices"
 echo '{"name":"ui","dependencies":{"@angular/core":"17"}}' > "$S/package.json"; touch "$S/angular.json"; git -C "$S" add -A; git -C "$S" commit -qm ui --no-verify
 out=$(cd "$S" && node $CT pages); has "$out" "design-system" "pages: a UI repo offers the design-system page"
+
+echo "25. Lean flow (3.1)"
+L="$T/lean"; mkrepo "$L"; $I "$L" --tool all >/dev/null
+W="$L/.ai-kit/workflow.json"
+node -e 'const w=require(process.argv[1]); process.exit(w.planning==="auto"&&w.questionBudget.small===2&&w.questionBudget.normal===5&&w.review.plan==="small-and-normal"&&w.security.deepPass==="auto"&&w.parallel.research==="multi-repo"&&w.runToEnd===false?0:1)' "$W" && ok "workflow.json: lean defaults (planning by size, budget 0/2/5, plan review, deep pass auto)" || bad "workflow.json lean defaults"
+[ ! -e "$L/.github/agents/ctx-plan-reviewer.agent.md" ] && [ ! -e "$L/.github/skills/ctx-bug-start" ] && [ ! -e "$L/.agents/skills/ctx-design-review" ] && ok "no plan reviewer, bug-start or design-review installed" || bad "removed names still installed"
+R="$L/.github/agents/ctx-reviewer.agent.md"
+grep -q "^## Plan mode" "$R" && grep -q "^## Completion mode" "$R" && grep -q "security.commands" "$R" && ok "ctx-reviewer: plan and completion modes, runs the team's scanners" || bad "ctx-reviewer modes"
+grep -q "| # | Severity | Where | Finding | Source | Suggested change |" "$R" && grep -q "| # | Severity | Where | Finding | Source | Suggested change |" "$L/.github/agents/ctx-security.agent.md" && grep -q "| # | Severity | Where | Finding | Source | Suggested change |" "$L/.github/skills/ctx-pr-review/SKILL.md" && ok "one report format for reviewer, security and pr-review" || bad "report formats differ"
+grep -q '^tools: Read, Grep, Glob, Bash$' "$L/.claude/agents/ctx-reviewer.md" && ok "Claude ctx-reviewer can run pages-for (Bash)" || bad "Claude ctx-reviewer tools"
+D="$L/.github/agents/ctx-dev.agent.md"
+grep -q "six steps, two stops" "$D" && grep -q "questionBudget" "$D" && grep -q "only\*\* when its deep pass applies" "$D" && grep -q "related" "$D" && ok "ctx-dev: six steps, budget, conditional security, related tests" || bad "ctx-dev lean flow"
+grep -q "questionBudget" "$L/.github/skills/ctx-grill/SKILL.md" && grep -q "light = 3, normal = 5" "$L/.github/skills/ctx-grill/SKILL.md" && ok "ctx-grill: budget, and old grill values still work" || bad "ctx-grill budget"
+for t in "## Feature" "## Bug" "## Security fix" "## Performance" "## Refactor"; do grep -q "^$t" "$L/.github/skills/ctx-story-start/references/work-types.md" || miss="$miss $t"; done
+[ -z "$miss" ] && ok "work types: feature, bug, security fix, performance, refactor" || bad "work types missing:$miss"; miss=""
+! grep -rqE "ctx-plan-reviewer|ctx-bug-start|ctx-design-review" "$L/.github" "$L/.claude" "$L/.agents" && ok "no installed file names a removed agent or skill" || bad "an installed file names a removed agent or skill"
+git -C "$L" add -A; git -C "$L" commit -qm kit --no-verify
+for d in .github/skills .claude/skills .agents/skills; do mkdir -p "$L/$d/ctx-bug-start"; echo old > "$L/$d/ctx-bug-start/SKILL.md"; done
+echo old > "$L/.github/agents/ctx-plan-reviewer.agent.md"; echo old > "$L/.claude/agents/ctx-plan-reviewer.md"; mkdir -p "$L/.agents/skills/ctx-design-review"; echo old > "$L/.agents/skills/ctx-design-review/SKILL.md"
+echo '{"grill":"light","team":"kept"}' > "$W"; git -C "$L" add -A; git -C "$L" commit -qm old30 --no-verify
+$I "$L" --upgrade >/dev/null 2>&1
+[ ! -e "$L/.github/skills/ctx-bug-start" ] && [ ! -e "$L/.claude/skills/ctx-bug-start" ] && [ ! -e "$L/.agents/skills/ctx-bug-start" ] && [ ! -e "$L/.github/agents/ctx-plan-reviewer.agent.md" ] && [ ! -e "$L/.claude/agents/ctx-plan-reviewer.md" ] && [ ! -e "$L/.agents/skills/ctx-design-review" ] && ok "upgrade from 3.0 removes ctx-bug-start, ctx-plan-reviewer and ctx-design-review" || bad "upgrade from 3.0 leaves removed names"
+grep -q '"team":"kept"' "$W" && ok "upgrade from 3.0 keeps the team's workflow.json" || bad "upgrade from 3.0 keeps workflow.json"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

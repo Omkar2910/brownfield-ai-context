@@ -180,7 +180,7 @@ just less well.</p>
 <tr>
 <td>8. Agree the plan</td>
 <td>Proposal, spec scenarios, design (if needed), test-first tasks, fresh-eyes review — <strong>approved by a person</strong></td>
-<td><code>/opsx-propose</code>, then the <code>ctx-plan-reviewer</code> agent (or <code>plan.md</code> from <code>/ctx-story-start</code>)</td>
+<td><code>/opsx-propose</code>, then the <code>ctx-reviewer</code> agent (plan mode) (or <code>plan.md</code> from <code>/ctx-story-start</code>)</td>
 <td>Core</td>
 </tr>
 <tr>
@@ -283,10 +283,10 @@ just less well.</p>
 <td>Sprint and quarter upkeep</td>
 </tr>
 <tr>
-<td><strong>ctx-plan-reviewer agent</strong></td>
-<td>Fresh-eyes, read-only review of the plan before code</td>
+<td><strong>ctx-reviewer agent</strong></td>
+<td>Fresh-eyes, read-only review of the plan before code (plan mode) and of the finished branch (completion mode)</td>
 <td><code>.github/agents/</code></td>
-<td>Starts with no memory of the chat that wrote the plan</td>
+<td>Starts with no memory of the chat that wrote the work</td>
 </tr>
 <tr>
 <td><strong>Agent hooks</strong></td>

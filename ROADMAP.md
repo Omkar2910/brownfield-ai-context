@@ -60,7 +60,7 @@ In rough order. Each item ships only after it has been tried on real stories.
 
 **Done in 2.7: the rest of the daily workflow.** Besides stories (`/ctx-story-start`, `/ctx-story-finish`):
 
-- **Bugs:** `/ctx-bug-start` takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
+- **Bugs:** `/ctx-story-start` (work type bug) takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
   convention, reproduces it with a failing test, finds the root cause, proposes the smallest fix and waits
   for a yes, then `/ctx-story-finish`. When the cause was missing knowledge, it adds the line that would have
   prevented it.

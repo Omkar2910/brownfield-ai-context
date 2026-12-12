@@ -54,7 +54,7 @@ Three ideas behind it, all from published studies of coding agents:
  build code map (Graphify)             /opsx-propose       proposal, spec changes, design (if
      │                                        │            needed), tasks: OpenSpec's own documents
  /ctx-create                    YOU REVIEW          ← the most important step
-     │                                 ctx-plan-reviewer     fresh-eyes check of the plan
+     │                                 ctx-reviewer          fresh-eyes check of plan and branch
  review + commit                              │
      │                                 /opsx-apply         agent codes task by task
  doctor: is it all wired up?                  │
@@ -162,11 +162,10 @@ What it adds:
 | `.github/skills/ctx-learn/` | Turns an agent mistake or review comment into a short rule in the right file |
 | `.github/skills/ctx-story-start/` | Starts a story: reads it, gathers just the context it needs, prepares the change |
 | `.github/skills/ctx-story-finish/` | Ends a story: tests, verify, context check, PR description |
-| `.github/skills/ctx-bug-start/` | Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix |
 | `.github/skills/ctx-pr-review/` | Reviews a branch or pull request against the repo's rules, pages and checks; never approves |
 | `.github/skills/ctx-onboard/` | 15-minute tour for a new team member |
 | `.github/agents/ctx-context.agent.md` | An agent that only maintains context files |
-| `.github/agents/ctx-plan-reviewer.agent.md` | A read-only agent that reviews a story's plan with fresh eyes before code |
+| `.github/agents/ctx-reviewer.agent.md` | A read-only agent that reviews a plan before code (plan mode) and the finished branch (completion mode) with fresh eyes |
 | `.ai-kit/context-tools.cjs` | The context tool: check, status, doctor, readiness, and the hooks (one script, no dependencies) |
 | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | `.github/hooks/ai-context.json` | Copilot agent hooks (Claude Code: `.claude/settings.json`) |
@@ -218,8 +217,8 @@ acceptance checks, approach if needed, test-first tasks) and waits for your appr
 1. Open the service repo in VS Code. Restart VS Code if it was already open (new commands load on start).
 2. Open the Chat view, switch to **Agent** mode, and pick your model (for example Claude Sonnet 5.5).
 3. Run **Chat: Open Customizations** from the Command Palette. You should see:
-   - **Skills:** `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`, plus the `openspec-*` skills
-   - **Agents:** `ctx-context`, `ctx-plan-reviewer`
+   - **Skills:** `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`, plus the `openspec-*` skills
+   - **Agents:** `ctx-context`, `ctx-reviewer`
    - **MCP servers:** `graphify` (open the MCP view or run **MCP: List Servers**, start it, and trust it the first time)
    - **Hooks:** `ai-context.json` (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)
 4. Type `/` in the chat box: the skills and the `/opsx-*` commands should appear.
@@ -429,9 +428,9 @@ It says the change already exists (`/ctx-story-start` created it): choose **cont
 - `tasks.md`: small, ordered steps, each starting with its test? Does every scenario have a task that tests it, including the denied, empty, large and failure cases?
 - If your team has its own technical design or test-scenario skill, run it now and review its output too.
 
-**Then get a fresh-eyes review.** `/ctx-story-start` asks the `ctx-plan-reviewer` agent to read the change with no
+**Then get a fresh-eyes review.** `/ctx-story-start` asks the `ctx-reviewer` agent (plan mode) to read the change with no
 memory of this chat (Claude Code runs it as a subagent; in VS Code pick it in the agent list in a new chat
-and give it the change id; in Codex start a new session and use the `ctx-design-review` skill). It reports
+and give it the change id; in Codex start a new session and use the `ctx-reviewer` skill). It reports
 requirements without a test, files that don't exist, rules the design breaks and missing context updates.
 
 Edit the files directly or ask the agent to change them. **Show the proposal and spec to your tech lead**

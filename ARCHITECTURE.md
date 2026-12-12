@@ -1,6 +1,6 @@
 # AI Context Kit: Architecture
 
-Kit 3.0.0 · December 2026. The 3.0 story agents are described in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md). For engineering leaders, architects and anyone evaluating the kit. How to set it up is
+Kit 3.1.0-alpha.1 · December 2026. The lean story flow is described in [docs/design/DESIGN-3.1.md](docs/design/DESIGN-3.1.md); the 3.0 story agents in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md). For engineering leaders, architects and anyone evaluating the kit. How to set it up is
 in [GUIDE.md](GUIDE.md); how to roll it out across an organisation is in [ORG-LEVEL.md](ORG-LEVEL.md).
 
 ![ctx kit architecture: who uses it, what the agents run, the knowledge, inputs and checks, and a story through the kit](docs/images/architecture-one-page.png)
@@ -75,7 +75,7 @@ script.
 | `/ctx-assess` | After review, then each sprint or quarter | Rates each dimension 0–5 within evidence caps; the tool computes the score |
 | `/ctx-story-start` | Start of each story | Reads the story, searches every repo in the window, groups repos, sizes the story, creates one change per repo |
 | `/ctx-story-finish` | End of each story | Tests per scenario, impact, context check, area page offer, PR description |
-| `/ctx-bug-start` | A Bug work item, a defect, a production incident | Hotfix or bugfix branch from the convention, a failing test that reproduces it, root cause (missing knowledge or code mistake), smallest fix after approval, then `/ctx-story-finish` |
+| `/ctx-story-start` (work type bug) | A Bug work item, a defect, a production incident | Hotfix or bugfix branch from the convention, a failing test that reproduces it, root cause (missing knowledge or code mistake), smallest fix after approval, then `/ctx-story-finish` |
 | `/ctx-pr-review` | Before raising a pull request, or on a colleague's | Reviews the diff against the rules, pages, names and data checks, tests, contracts and packs; findings with severity and source; never approves |
 | `/ctx-update` | When checks flag stale lines, after a migration or a kit upgrade | Fixes only the flagged lines; converts page format; refreshes table pages |
 | `/ctx-learn` | When the agent was corrected | Turns the correction into a permanent rule |

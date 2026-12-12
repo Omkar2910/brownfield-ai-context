@@ -397,7 +397,7 @@ written <code>/opsx:propose</code> instead of <code>/opsx-propose</code>.</p>
 <td>Tests and scenarios checked, impact checked, context fixed, the pull request description drafted</td>
 </tr>
 <tr>
-<td><code>/ctx-bug-start &lt;id&gt;</code></td>
+<td><code>/ctx-story-start &lt;bug id&gt;</code></td>
 <td>A bug, from QA, UAT or production</td>
 <td>A hotfix or bugfix branch, a failing test that reproduces it, the root cause, the smallest fix after your yes, then <code>/ctx-story-finish</code></td>
 </tr>
@@ -428,7 +428,7 @@ written <code>/opsx:propose</code> instead of <code>/opsx-propose</code>.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Two helper agents: <strong>ctx-context</strong> (can only edit knowledge files) and <strong>ctx-plan-reviewer</strong> (reviews a
+<p>Two helper agents: <strong>ctx-context</strong> (can only edit knowledge files) and <strong>ctx-reviewer</strong> (reviews a
 plan with no memory of the chat that wrote it, and changes nothing).</p>
 <p><strong>Every skill ends with the same three lines,</strong> so you always see what happened:
 <strong>What changed</strong> (files, as links) · <strong>Checks</strong> (what was run, and the result) · <strong>Next</strong> (your next step).</p>
@@ -460,7 +460,7 @@ few words: <code>48213-add-report-export</code>.</p>
 </tr>
 <tr>
 <td>3. Fresh-eyes review</td>
-<td>Run the <code>ctx-plan-reviewer</code> agent on the change</td>
+<td>Run the <code>ctx-reviewer</code> agent (plan mode) on the change</td>
 <td>A table of gaps: scenarios without a test, files that don't exist, rules broken, context to update</td>
 <td>Decide what to fix</td>
 </tr>

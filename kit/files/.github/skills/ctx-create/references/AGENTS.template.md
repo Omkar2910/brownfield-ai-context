@@ -30,13 +30,13 @@ Read this file first. Open the files under "Where to look" only when the task ne
 - Current behaviour specs: openspec/specs/
 - Past stories (openspec/changes/archive/, docs/stories/): history only; do not read unless asked.
 - Story workflow: the ctx-dev agent ("start story <id>") runs it all, OpenSpec included; or /ctx-story-start → plan → build → /ctx-story-finish
-- A bug: /ctx-bug-start <id> (reproduce with a failing test, root cause, smallest fix, then /ctx-story-finish).
+- A bug: /ctx-story-start <id> or the ctx-dev agent (reproduce with a failing test, root cause, smallest fix, then /ctx-story-finish).
 - Review before a pull request: /ctx-pr-review, in a fresh chat.
 
 ## Staying on track
 - A request in the middle of a story that is not part of it (a bug found on the way, an unrelated change):
   say so, and ask whether to add it to the story's plan, park the story (note in its story pack where it
-  stopped) and do it on its own branch (/ctx-bug-start for a bug), or note it for later. One pull request, one
+  stopped) and do it on its own branch (a bug as its own piece of work), or note it for later. One pull request, one
   piece of work.
 
 ## Definition of done for agent work
