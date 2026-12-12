@@ -179,10 +179,14 @@ function forTool(t, rel, text) {
   return out;
 }
 // The kit's agents, and the names earlier versions used (an upgrade removes those).
-const KIT_AGENTS = ['ctx-dev', 'ctx-researcher', 'ctx-reviewer', 'ctx-security', 'ctx-context', 'ctx-plan-reviewer', 'ctx-ui-mapper'];
-const OLD_AGENTS = ['ctx-lead', 'ctx-pr-reviewer', 'ctx-security-reviewer', 'ctx-steward', 'ctx-design-reviewer'];
+const KIT_AGENTS = ['ctx-dev', 'ctx-researcher', 'ctx-reviewer', 'ctx-security', 'ctx-context', 'ctx-ui-mapper'];
+// ctx-plan-reviewer folded into ctx-reviewer (plan mode) in 3.1.
+const OLD_AGENTS = ['ctx-lead', 'ctx-pr-reviewer', 'ctx-security-reviewer', 'ctx-steward', 'ctx-design-reviewer', 'ctx-plan-reviewer'];
+// Skills an earlier version installed and this one no longer ships (an upgrade removes them in every tool's folder).
+// ctx-bug-start folded into ctx-story-start (work type bug) in 3.1; ctx-design-review was Codex's copy of ctx-plan-reviewer.
+const OLD_SKILLS = ['ctx-bug-start', 'ctx-design-review'];
 // Codex has no custom agents: each kit agent (except ctx-context) becomes a skill there.
-function agentAsSkill(text, name = 'ctx-design-review') {
+function agentAsSkill(text, name) {
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(text);
   const desc = (/^description: (.*)$/m.exec(fm[1]) || [])[1] || '';
   return `---\nname: ${name}\ndescription: ${desc}${/review/.test(name) ? ' Run it in a new session, so it starts with no memory of the conversation that wrote the work.' : ''}\n---\n` + text.slice(fm[0].length);
@@ -199,8 +203,7 @@ for (const src of walk(filesDir)) {
   } else if (rel.startsWith('.github/agents/')) {
     if (uses('copilot')) plan.push([rel, text]);
     if (uses('claude')) plan.push([rel.replace('.github/agents/', '.claude/agents/').replace('.agent.md', '.md'), forTool('claude', rel, text)]);
-    if (uses('codex') && rel.endsWith('ctx-plan-reviewer.agent.md')) plan.push(['.agents/skills/ctx-design-review/SKILL.md', agentAsSkill(text)]);
-    else if (uses('codex') && !rel.endsWith('ctx-context.agent.md')) { const n = path.basename(rel, '.agent.md'); plan.push([`.agents/skills/${n}/SKILL.md`, agentAsSkill(text, n)]); }
+    if (uses('codex') && !rel.endsWith('ctx-context.agent.md')) { const n = path.basename(rel, '.agent.md'); plan.push([`.agents/skills/${n}/SKILL.md`, agentAsSkill(text, n)]); }
   } else if (rel.startsWith('.github/hooks/')) {
     if (uses('copilot')) plan.push([rel, text]);
   } else plan.push([rel, text]); // .ai-kit/, .githooks/, .azuredevops/
@@ -222,7 +225,8 @@ log('');
 // ------------------------------------------------------------------ 0. Move a 1.x layout (only with --upgrade)
 if (upgrade && !memberOf) {
   for (const p of ['.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs']) rm(p);
-  for (const a of OLD_AGENTS) { rm(`.github/agents/${a}.agent.md`); rm(`.claude/agents/${a}.md`); rm(`.agents/skills/${a}`); } // renamed in 3.0
+  for (const a of OLD_AGENTS) { rm(`.github/agents/${a}.agent.md`); rm(`.claude/agents/${a}.md`); rm(`.agents/skills/${a}`); } // renamed in 3.0, folded in 3.1
+  for (const k of OLD_SKILLS) for (const d of Object.values(SKILL_DIRS)) rm(`${d}/${k}`);
   for (const f of OLD_STAMPS) rm(f);
   const oldWeights = path.join(root, '.github', 'context-readiness.json');
   if (fs.existsSync(oldWeights) && !fs.existsSync(path.join(root, '.ai-kit', 'readiness.json'))) {

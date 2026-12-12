@@ -23,7 +23,7 @@ points at the producer's specs and `design.md` for the API instead of restating 
    `status` until `isPlanningComplete` is true (proposal, delta specs, design when the change needs one, tasks).
 3. Tasks put each test before its code and name the test (class and method, or file and case).
 4. `openspec validate <change-id>` and fix every error.
-5. Show the plan as links; then the `ctx-plan-reviewer` review and the person's approval, as in the flow.
+5. Show the plan as links; then the `ctx-reviewer` plan-mode review and the person's approval, as in the flow.
 
 ## Apply (build), after the plan is approved
 1. `openspec instructions apply --change <change-id> --json` lists the tasks and the files to read.

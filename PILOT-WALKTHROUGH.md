@@ -350,7 +350,7 @@ user who may not gets an error with the order unchanged.
 
 | | |
 | --- | --- |
-| **You say** | `/ctx-bug-start 5107` |
+| **You say** | `/ctx-story-start 5107` |
 | **You give** | Nothing if Azure DevOps is connected; otherwise paste the bug (steps, expected, actual, Found In) |
 | **The agent does** | Works out hotfix from "Found In: Production" and asks which branch to start from; finds `CiamClient` and `OrderService`, reads their pages and the CIAM pack; writes a failing test that reproduces it; explains the root cause; proposes the smallest fix |
 | **You review** | The root cause and the proposed fix, before any code. A hotfix always waits for your yes |
@@ -394,7 +394,7 @@ the branch to start it from. Without Azure DevOps connected, name the ids or pas
 
 **Work that comes up mid-story.** Building story 5020, you notice the order list sorts wrongly and ask the
 agent to fix it. It says this is not part of story 5020 and asks: add it to the plan, park the story (it notes
-where it stopped in the story pack) and fix it on its own branch with `/ctx-bug-start`, or note it for later. One
+where it stopped in the story pack) and fix it on its own branch with `/ctx-story-start` (work type bug), or note it for later. One
 pull request stays one piece of work.
 
 ## 11. What the checks say during a story

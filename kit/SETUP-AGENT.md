@@ -57,13 +57,18 @@ question tool, ask in one message as a numbered list. Take the defaults from the
     files (the home repo's `context/external/<name>/sources/`, or `docs/context/external/<name>/sources/` in
     a single repo); they can also attach them in the chat.
 
-13. **How stories run** (written to `.ai-kit/workflow.json`; the person can change it later): questions as
-    pop-ups (recommended) or a list · planning mode: let the agent recommend per story (recommended), always
-    light, always TDD, always OpenSpec · several linked stories: ask each time (recommended), a branch per story
-    (the recommended default), one branch for the set · base branch · how hard to question a story: light, normal
-    (recommended), deep · learning: propose lessons for a yes at the end of a story (recommended) or off.
-14. **Security tools:** does the team have its own scanner or fix tool with a command line? Record its command
-    in `workflow.json` `security.commands` (or leave it empty; the security reviewer then uses its checklist).
+13. **How stories run** (written to `.ai-kit/workflow.json`; the person can change it later). Offer the defaults
+    as one choice first ("use the recommended settings"), and ask the rest only if they say no: questions as
+    pop-ups (recommended) or a list · planning mode: by size (recommended: tiny light, small TDD, normal
+    OpenSpec), always light, always TDD, always OpenSpec · question budget: 0 / 2 / 5 for tiny / small / normal
+    (recommended), or the team's numbers · plan review in fresh context: small and normal work (recommended),
+    normal only, off · test commands: the related-tests command and the full suite (taken from the scan when it
+    finds them) · several linked stories: ask each time (recommended), a branch per story, one branch for the set
+    · base branch · learning: propose lessons for a yes at the end of a story (recommended) or off.
+14. **Security:** does the team have its own scanner or fix tool with a command line? Record its command in
+    `workflow.json` `security.commands` (it runs on every completion review; empty is fine). Where are the
+    organisation's security rules (`security.framework`; default `docs/context/security.md` or `SECURITY.md`)?
+    Any paths that always need the deep security pass (`security.sensitivePaths`)?
 15. **Branch and PR naming:** the work-type naming convention in `.ai-kit/conventions.json` (recommended), or the team's own
     patterns (edit the `branch` and `title` of each type there).
 16. **UI designs** (only if a repo is a UI): where designs come from: Figma (is the Figma MCP server connected in
@@ -129,7 +134,9 @@ When the scan shows an older kit: say the versions (for example 2.1.0 → 2.2.0)
 versions in between, and tell the person in three to five bullets what is new and anything they must do. Then
 plan and run with `--upgrade yes`. The plan adds the follow-up steps itself (page format, table pages).
 Upgrading keeps everything the team wrote (`AGENTS.md`, rule files, `docs/context`, `workflow.json`,
-`conventions.json`): there is no need to delete the old kit first. From 2.x to 3.0, ask questions 13 to 15 after
+`conventions.json`): there is no need to delete the old kit first. From 3.0 to 3.1, the team's `workflow.json`
+is kept: keys it lacks take their defaults (question budget 0/2/5, planning by size, plan review for small and
+normal work), and an old `grill` value still works; offer to add the new keys with question 13. From 2.x to 3.0, ask questions 13 to 15 after
 the upgrade, then offer `/ctx-update` in each repo so existing pages are checked against today's code and the
 new choices (pattern pages, screen pages) can be added with `/ctx-create`'s step 0 or `/ctx-deep`.
 

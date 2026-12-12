@@ -177,7 +177,7 @@ covers all four with five parts:</p>
  build code map (Graphify)             /opsx-propose       proposal, spec changes, design (if
      │                                        │            needed), tasks: OpenSpec's own documents
  /ctx-create                    YOU REVIEW          ← the most important step
-     │                                 ctx-plan-reviewer     fresh-eyes check of the plan
+     │                                 ctx-reviewer          fresh-eyes check of plan and branch
  review + commit                              │
      │                                 /opsx-apply         agent codes task by task
  doctor: is it all wired up?                  │
@@ -286,10 +286,6 @@ one line to add). Use <code>--dry-run</code> first if you want to see the list w
 <td>Ends a story: tests, verify, context check, PR description</td>
 </tr>
 <tr>
-<td><code>.github/skills/ctx-bug-start/</code></td>
-<td>Fixes a bug: hotfix or bugfix branch, a failing test that reproduces it, root cause, smallest fix</td>
-</tr>
-<tr>
 <td><code>.github/skills/ctx-pr-review/</code></td>
 <td>Reviews a branch or pull request against the repo's rules, pages and checks; never approves</td>
 </tr>
@@ -302,8 +298,8 @@ one line to add). Use <code>--dry-run</code> first if you want to see the list w
 <td>An agent that only maintains context files</td>
 </tr>
 <tr>
-<td><code>.github/agents/ctx-plan-reviewer.agent.md</code></td>
-<td>A read-only agent that reviews a story's plan with fresh eyes before code</td>
+<td><code>.github/agents/ctx-reviewer.agent.md</code></td>
+<td>A read-only agent that reviews a plan before code (plan mode) and the finished branch (completion mode) with fresh eyes</td>
 </tr>
 <tr>
 <td><code>.ai-kit/context-tools.cjs</code></td>
@@ -391,8 +387,8 @@ acceptance checks, approach if needed, test-first tasks) and waits for your appr
 <li>Open the service repo in VS Code. Restart VS Code if it was already open (new commands load on start).</li>
 <li>Open the Chat view, switch to <strong>Agent</strong> mode, and pick your model (for example Claude Sonnet 5.5).</li>
 <li>Run <strong>Chat: Open Customizations</strong> from the Command Palette. You should see:
-   - <strong>Skills:</strong> <code>ctx-create</code>, <code>ctx-deep</code>, <code>ctx-update</code>, <code>ctx-assess</code>, <code>ctx-learn</code>, <code>ctx-external</code>, <code>ctx-story-start</code>, <code>ctx-story-finish</code>, <code>ctx-bug-start</code>, <code>ctx-pr-review</code>, <code>ctx-onboard</code>, <code>ctx-setup</code>, plus the <code>openspec-*</code> skills
-   - <strong>Agents:</strong> <code>ctx-context</code>, <code>ctx-plan-reviewer</code>
+   - <strong>Skills:</strong> <code>ctx-create</code>, <code>ctx-deep</code>, <code>ctx-update</code>, <code>ctx-assess</code>, <code>ctx-learn</code>, <code>ctx-external</code>, <code>ctx-story-start</code>, <code>ctx-story-finish</code>, <code>ctx-pr-review</code>, <code>ctx-onboard</code>, <code>ctx-setup</code>, plus the <code>openspec-*</code> skills
+   - <strong>Agents:</strong> <code>ctx-context</code>, <code>ctx-reviewer</code>
    - <strong>MCP servers:</strong> <code>graphify</code> (open the MCP view or run <strong>MCP: List Servers</strong>, start it, and trust it the first time)
    - <strong>Hooks:</strong> <code>ai-context.json</code> (hooks are a preview feature; if they are not listed, your VS Code version or company policy may not allow them yet — everything else still works, and the git hook and context check cover the gap)</li>
 <li>Type <code>/</code> in the chat box: the skills and the <code>/opsx-*</code> commands should appear.</li>
@@ -663,9 +659,9 @@ It also <strong>sizes the story</strong> and recommends a path. You decide:</p>
 - <code>design.md</code>, if there is one: does it follow your codebase's patterns? Are the API, data changes and rollback right?
 - <code>tasks.md</code>: small, ordered steps, each starting with its test? Does every scenario have a task that tests it, including the denied, empty, large and failure cases?
 - If your team has its own technical design or test-scenario skill, run it now and review its output too.</p>
-<p><strong>Then get a fresh-eyes review.</strong> <code>/ctx-story-start</code> asks the <code>ctx-plan-reviewer</code> agent to read the change with no
+<p><strong>Then get a fresh-eyes review.</strong> <code>/ctx-story-start</code> asks the <code>ctx-reviewer</code> agent (plan mode) to read the change with no
 memory of this chat (Claude Code runs it as a subagent; in VS Code pick it in the agent list in a new chat
-and give it the change id; in Codex start a new session and use the <code>ctx-design-review</code> skill). It reports
+and give it the change id; in Codex start a new session and use the <code>ctx-reviewer</code> skill). It reports
 requirements without a test, files that don't exist, rules the design breaks and missing context updates.</p>
 <p>Edit the files directly or ask the agent to change them. <strong>Show the proposal and spec to your tech lead</strong>
 before any code. This replaces a lot of later review comments.

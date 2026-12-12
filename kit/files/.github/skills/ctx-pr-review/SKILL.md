@@ -14,7 +14,8 @@ colleague to), on the branch.
 ## Steps
 1. **What to review.** Your branch against its target (ask which: for example `origin/develop`), or a
    colleague's pull request: fetch and switch to its branch locally (`git fetch`, `git switch <branch>`), or
-   the diff they give you. List the changed files: `git diff --stat <base>...HEAD`.
+   the diff they give you. List the changed files: `git diff --stat <base>...HEAD`, plus uncommitted work on
+   your own branch (`git diff --stat <base>` and untracked files from `git status`): it is reviewed too.
 2. **What it was meant to do.** The work item, and the plan if there is one (`openspec/changes/<id>/` or
    `docs/stories/<id>/plan.md`): its acceptance checks are what you review against. Without them, ask the
    author for the intent in one line.
@@ -44,12 +45,13 @@ colleague to), on the branch.
    - **Hygiene:** error format and logging per the platform rules, dead code, unrelated changes mixed in.
 6. **Report** as a table, most important first, then what you did not check:
 
-   | Severity | Where | Finding | Why (rule, page or test) | Suggested change |
-   | --- | --- | --- | --- | --- |
-   | Must fix | `OrderService.java:42` | Allows the cancel when ciam-service times out | ciam-service pack: "on a timeout, deny" | Treat a timeout as a denial |
+   | # | Severity | Where | Finding | Source | Suggested change |
+   | --- | --- | --- | --- | --- | --- |
+   | 1 | Blocker | `OrderService.java:42` | Allows the cancel when ciam-service times out | ciam-service pack: "on a timeout, deny" | Treat a timeout as a denial |
 
-   Severities: **Must fix** (breaks a rule, a contract or a test), **Should fix**, **Question** (intent unclear),
-   **Note**. "Not checked": tests not run, repos not open, pages missing. Never write "approved": approval is
+   Severities: **Blocker** (breaks a rule, a contract, a test or an acceptance check), **Should fix**,
+   **Question** (intent unclear), **Note**. Source: the rule, page, check, test or tool. The `ctx-reviewer` and
+   `ctx-security` agents use the same table, so their findings merge into one. "Not checked": tests not run, repos not open, pages missing. Never write "approved": approval is
    a person's decision.
 7. **Hand over.** Offer the findings as pull request comments for the author or reviewer to post; do not post
    them. Fix only what the author picks, in the author's chat.
@@ -61,4 +63,4 @@ would stop it.
 End your reply with:
 - **Reviewed:** branch, base, files, and what it was reviewed against (plan, work item, pages).
 - **Findings:** the count per severity.
-- **Next:** the author fixes the "Must fix" findings; a person reviews and approves the pull request.
+- **Next:** the author fixes the Blocker findings; a person reviews and approves the pull request.

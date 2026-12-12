@@ -17,7 +17,7 @@ keeps the parts that matter in plain files any agent can read:
 | I want to… | Open |
 | --- | --- |
 | Use the kit: both setups, every skill, a story start to finish in each agent | **[kit/GUIDE.md](kit/GUIDE.md)** (web page: [docs/kit-guide.html](docs/kit-guide.html)) |
-| Run stories and bugs with the kit 3.0 agents (ctx-dev, reviewers, OpenSpec, UI stories) | **[STORY-AGENTS.md](STORY-AGENTS.md)**; full design in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md) |
+| Run any piece of work (story, bug, security fix, performance, refactor) with the lean 3.1 flow and ctx-dev | **[STORY-AGENTS.md](STORY-AGENTS.md)**; design in [docs/design/DESIGN-3.1.md](docs/design/DESIGN-3.1.md) (3.0: [DESIGN-3.0.md](docs/design/DESIGN-3.0.md)) |
 | See how kit 3.0 did on real open-source code, story by story | [docs/reports/e2e-3.0/REPORT.md](docs/reports/e2e-3.0/REPORT.md) |
 | Make a short video about the kit | [docs/video/3.0/](docs/video/3.0/VIDEO-SCRIPT.md): script, slides and sample images |
 | Set it up in one repo and run a story, step by step, in plain English | **[GUIDE.md](GUIDE.md)** (web page: [docs/index.html](docs/index.html)) |
@@ -28,7 +28,7 @@ keeps the parts that matter in plain files any agent can read:
 | Set it up across many repos: micro-frontends, backend services, shared libraries | **[MULTI-REPO.md](MULTI-REPO.md)** (web page: [docs/multi-repo.html](docs/multi-repo.html)) |
 | Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
 | Use context from outside your repos: another team's service, a vendor product, a partner's document, any file you were given | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
-| Fix a bug or review a change before the pull request | `/ctx-bug-start <id>`, `/ctx-pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
+| Fix a bug or review a change before the pull request | `/ctx-story-start <bug id>`, `/ctx-pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
 | Build an in-depth reference per repo and score context readiness | `/ctx-deep`, `/ctx-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
 | Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
 | Track my first story and present the results | [templates/story-log.md](templates/story-log.md), [templates/presentation-outline.md](templates/presentation-outline.md) |
@@ -67,14 +67,14 @@ templates/          story log and presentation outline
 demo-kit/           sandbox: two made-up services and a shared context repo
 docs/*.html         the guides as web pages
 docs/research/      playbook, FAQ, research update, sources
-docs/design/        technical design per version (DESIGN-3.0.md)
+docs/design/        technical design per version (DESIGN-3.0.md, DESIGN-3.1.md)
 docs/reports/       end-to-end test reports per version (e2e-3.0/)
 docs/video/         video script and images per version (3.0/)
 ```
 
 ## Status
 
-Kit 3.0.0. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
+Kit 3.1.0-alpha.1. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
 Agent hooks are preview features in VS Code; the git hook, the pull request check and the skills work without
 them, and `context-tools.cjs doctor` shows whether they run. The MCP server is a preview.
 Last updated November 2026. MIT licence.

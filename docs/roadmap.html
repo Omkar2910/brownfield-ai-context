@@ -284,7 +284,7 @@ team, and every change passes the same check. That is what keeps an organisation
 <p>In rough order. Each item ships only after it has been tried on real stories.</p>
 <p><strong>Done in 2.7: the rest of the daily workflow.</strong> Besides stories (<code>/ctx-story-start</code>, <code>/ctx-story-finish</code>):</p>
 <ul>
-<li><strong>Bugs:</strong> <code>/ctx-bug-start</code> takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
+<li><strong>Bugs:</strong> <code>/ctx-story-start</code> (work type bug) takes a Bug work item to a hotfix (production) or bugfix (QA, UAT) branch from the
   convention, reproduces it with a failing test, finds the root cause, proposes the smallest fix and waits
   for a yes, then <code>/ctx-story-finish</code>. When the cause was missing knowledge, it adds the line that would have
   prevented it.</li>

@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.1.0-alpha.1 (December 2026): the lean flow
+
+One flow for every piece of work, with two stops, and extra agents only where they earn it. Design and ship gates:
+[docs/design/DESIGN-3.1.md](docs/design/DESIGN-3.1.md). Not yet measured against the 3.0 numbers.
+
+**Changed**
+- **ctx-dev: six steps, two stops.** Read and size (one search) → ask once → plan → plan review, then you approve
+  → build (red, green, tidy; related tests only) → full suite once, one completion review, PR text. Research
+  subagents only for work across several repos; `ctx-ui-mapper` only for several designed screens.
+- **Questions have a budget:** `questionBudget` (default 0 / 2 / 5 for tiny / small / normal work), after the code,
+  context and work item have answered what they can. `ctx-grill` ranks open points by the cost of a wrong guess.
+  An old `grill` value still works.
+- **Planning mode follows the size** (`planning: auto`): tiny light, small TDD, normal OpenSpec. No question unless
+  the person wants another mode.
+- **ctx-reviewer has two modes:** plan mode (what ctx-plan-reviewer did, now with Bash for `pages-for`) and
+  completion mode, which also runs the team's `security.commands` and reviews uncommitted work.
+- **One report format** for ctx-reviewer, ctx-security and `/ctx-pr-review`: `# | Severity | Where | Finding |
+  Source | Suggested change`, Blocker / Should fix / Question / Note.
+- **ctx-security runs only when it applies:** security fixes, `security.sensitivePaths`, or changes to
+  authentication, permissions, secrets, crypto or personal data (`security.deepPass`). It returns its report
+  instead of writing it, reads `security.framework` (default `docs/context/security.md`, `SECURITY.md`) and names
+  only pages that exist.
+- **Work types:** `ctx-story-start/references/work-types.md` (feature, bug, security fix, performance, refactor).
+  The bug path (reproduce first, root cause, smallest fix, a hotfix always waits) lives there now, with acceptance
+  checks for `/ctx-story-finish`.
+- `/ctx-story-finish` runs the full suite once (`tests.full`), and skips it if it already ran green.
+- Setup question 13 offers the recommended settings as one choice; question 14 asks for the security framework
+  and sensitive paths.
+
+**Added**: `workflow.json` keys `questionBudget`, `review`, `tests`, `security.deepPass` / `sensitivePaths` /
+`framework`, `perf`, `runToEnd`; `parallel.research` takes `multi-repo` (default), `always` or `off`. Every key has
+a default, so a 3.0 file keeps working. [STORY-AGENTS.md](STORY-AGENTS.md) lists them.
+
+**Removed**: the `ctx-plan-reviewer` agent (now ctx-reviewer plan mode) and the `ctx-bug-start` skill (now work
+type bug). `--upgrade` removes both, and Codex's `ctx-design-review` skill, in every tool's folder.
+
 ## 3.0.0 (December 2026): story agents, released
 
 First release of the 3.0 line on main. It holds everything in 3.0.0-alpha.1 to alpha.4 below and 2.9.2, plus:

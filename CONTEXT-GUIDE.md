@@ -133,7 +133,7 @@ The point of good context is that you **stop re-typing the same instructions**. 
 | Task | What to do |
 | --- | --- |
 | **Small change** | Just describe it. Add "check docs/context/known-traps.md first" if it touches a risky area, and "run graphify affected on what you change" if it touches shared code. |
-| **Bug fix** | `/ctx-bug-start <id>`: a hotfix or bugfix branch from your convention, a failing test that reproduces the bug, the root cause, the smallest fix after your yes, then `/ctx-story-finish`. |
+| **Bug fix** | `/ctx-story-start <bug id>`: a hotfix or bugfix branch from your convention, a failing test that reproduces the bug, the root cause, the smallest fix after your yes, then `/ctx-story-finish`. |
 | **Bigger change or story** | `/ctx-story-start` gathers only the context the task needs (works with or without OpenSpec), then you agree a plan before coding. |
 | **Unfamiliar area** | Ask the agent to explain the area first and list which rules apply, before any edits. |
 | **Code review** | `/ctx-pr-review` in a new chat, on the branch: it checks the diff against `AGENTS.md`, the rule files, the pages for the changed files, the names and data checks, tests and contracts, and lists findings with where each rule comes from. A person still approves. |
@@ -376,7 +376,7 @@ score with a bloated `AGENTS.md` is a warning sign) and next to the story log's 
 | --- | --- |
 | Create context | `/ctx-create` skill, templates, prune checklist |
 | Gather task context | `/ctx-story-start` skill (OpenSpec optional) |
-| Fix a bug | `/ctx-bug-start` skill |
+| Fix a bug | `/ctx-story-start` skill (work type bug) |
 | Review a change before the pull request | `/ctx-pr-review` skill |
 | Create the in-depth pages | `/ctx-deep`, page templates, `schema-import` for tables |
 | Fix context after changes, or after a kit upgrade | `/ctx-update` skill, `context-tools.cjs migrate` |
@@ -389,7 +389,7 @@ score with a bloated `AGENTS.md` is a warning sign) and next to the story log's 
 | Notice drift automatically | Agent hooks, git pre-commit hook, the pull request check (`context-tools.cjs ci`) |
 | Structure and impact without writing it down | Graphify code map (`--graphify`), refreshed by git hooks |
 | Same-PR rule | Pull request template |
-| A second opinion on the plan | `ctx-plan-reviewer` agent (fresh eyes, read-only) |
+| A second opinion on the plan | `ctx-reviewer` agent (plan mode) (fresh eyes, read-only) |
 
 Install it with `node kit/install.mjs <your-repo>` (see [GUIDE.md](GUIDE.md), Section 3). OpenSpec is
 not required; without it, skip the OpenSpec steps and everything above still works.

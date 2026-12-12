@@ -15,7 +15,9 @@ links the other PRs and says which must merge first.
 1. **Tasks.** If there is an OpenSpec change, open `openspec/changes/<change-id>/tasks.md`;
    otherwise use the plan agreed earlier in the conversation. List anything unfinished and ask the
    user whether to finish it or move it to a follow-up.
-2. **Tests.** Run the test command from AGENTS.md. Fix failures caused by this change; report others.
+2. **Tests.** Run the full suite once (`tests.full` in `.ai-kit/workflow.json`, otherwise the test command in
+   AGENTS.md); skip it only if it already ran green after the last change. Fix failures caused by this change;
+   report others. For a bug, the acceptance checks are in `ctx-story-start` `references/work-types.md`.
    Then go through every scenario in the change's delta specs (or every acceptance check in
    `docs/stories/<story-id>/plan.md` without OpenSpec) and name the test that covers it. List any that
    have no passing test, or say why the check is manual.

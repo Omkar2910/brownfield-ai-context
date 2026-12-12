@@ -1,6 +1,6 @@
 ---
 name: ctx-story-start
-description: Start a user story - read the story, question what is vague, find what it touches in every repo open in the window, size it, gather only the context it needs, show the pack in the chat, plan it in the mode the team chooses (light, TDD or OpenSpec), and get a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "plan this story", "do these stories together", "pick up <work item>" or "plan this with OpenSpec".
+description: Start any piece of work - a story, bug, security fix, performance fix or refactor. Reads the work item, finds what it touches in every repo open in the window with one search, sizes it, asks only what the code cannot answer, gathers only the context it needs, shows the pack in the chat, plans in the mode the size calls for (light, TDD or OpenSpec) and gets a fresh-eyes review of the plan before any code. Offers the related stories too, each with its own branch and pull request. Use when asked to "start story <ID>", "fix bug <ID>", "plan this story", "do these stories together", "pick up <work item>" or "plan this with OpenSpec".
 ---
 
 # Story start
@@ -14,8 +14,12 @@ for answers. Take the most reasonable reading, write every assumption and open q
 normal-size story without an approved plan.
 
 **Team choices:** read `.ai-kit/workflow.json` (in a product workspace, the home repo's) for how to ask
-questions, the planning mode, branching for several stories and how hard to question the story. `ask` or no
-file: ask the person. With `questions: popup` and a question tool (VS Code's ask-questions tool, Claude Code's
+questions, the question budget, the planning mode, plan review and branching for several stories. A missing key
+takes the default in its note; `ask`: ask the person.
+
+**Work type:** feature, bug, security fix, performance or refactor. Decide it in step 2 and read only that
+type's section of `references/work-types.md`: it changes what you look for, what the plan holds and what the
+finish shows. A bug follows the same steps with a reproduction and a root cause in place of a full plan. With `questions: popup` and a question tool (VS Code's ask-questions tool, Claude Code's
 `AskUserQuestion`), ask each question as its own prompt with options, recommended first.
 The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too.
 
@@ -39,8 +43,8 @@ The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too
    says so. With no person in the chat, take just the named story and list the others in the pack. Without a
    work item tool you cannot see links: if the user names several ids or pastes several stories, treat them
    the same way. More than one story chosen: follow "Several stories" below.
-   **Then question it:** follow the `ctx-grill` skill at the team's `grill` level before searching further.
-   Its answers go in the pack's "Decisions" table and steer steps 3 to 5.
+   Decide the work type here (see "Work type" above). Do not ask questions yet: search first (steps 3 to 5),
+   so the code and the context answer what they can.
 3. **Find what it touches, in every repo.** Search each repo the story could involve, not just the
    first one that answers.
    - **Repos with a code map:** run the map's command line against that repo's own map, so the answer
@@ -96,11 +100,11 @@ The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too
    - **Small** (one repo, one layer or a small slice): one OpenSpec change (or one `plan.md`).
    - **Normal** (several layers, an API or data change, or more than one repo): one OpenSpec change
      **in each repo that changes**, all with the same change id.
-   **Planning mode.** Unless `workflow.json` fixes it, recommend one and let the person pick:
-   **light** (tiny: plan in the chat, failing test, fix), **TDD** (small, or the team prefers no OpenSpec:
-   `plan.md` from `references/plan.template.md` with each task's test first), **OpenSpec** (normal: an API or
-   data change, several layers or several repos). Say the reason in one line, for example "one service
-   method and its test: TDD is enough". The person can always choose a heavier or lighter mode.
+   **Planning mode** follows the size (`planning: auto`, the default): **light** for tiny (plan in the chat,
+   failing test, fix), **TDD** for small (`plan.md` from `references/plan.template.md` with each task's test
+   first), **OpenSpec** for normal (an API or data change, several layers or several repos). A team setting of
+   `light`, `tdd` or `openspec` wins; `ask` asks. Say the mode and the reason in one line, for example "one
+   service method and its test: TDD"; do not ask unless the person wants another. They can always switch.
    Order the repos producers first: database and services before the UIs that call them. Put every repo
    in one of three groups: **changes**, **read only** (needed for a contract or an example, gets no
    change folder), **connected but not open** (calls or is called by a repo that changes).
@@ -110,8 +114,10 @@ The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too
    "This changes report-service and report-ui. report-service is also called by admin-mfe, which isn't
    open, and the export endpoint is changing. Include admin-mfe (add it to the window), or is it
    unaffected?" Otherwise do not ask; carry on.
-6. **List open questions** for the product owner or tech lead (unclear rules, edge cases, data limits,
-   permissions, which service owns a new field). Ask them now if the user is available.
+6. **Ask once.** Follow `ctx-grill`: answer from the code, the context and the work item first, then ask at
+   most the `questionBudget` for this size (default 0 tiny, 2 small, 5 normal), most important first. What is
+   still open (unclear rules, edge cases, data limits, permissions, which service owns a new field) goes in the
+   pack as open questions, with who should answer.
 7. **Show the pack in the chat** using `references/story-pack.template.md`. Always in the chat, whether
    or not OpenSpec is set up: it is what the user reads and clicks through. Link every file you name,
    with its path from the workspace, so it opens with one click. Keep it under ~150 lines.
@@ -149,12 +155,13 @@ The `ctx-dev` agent runs this skill for you; typing `/ctx-story-start` works too
      changing any code.
    - If the team has its own skill for a technical design or test scenarios in its house format, run it
      now, after the plan exists, and save its output next to the plan.
-10. **Fresh-eyes review of the plan** (small and normal stories). Once the change's documents exist in a
-   repo (or `plan.md` without OpenSpec), ask the `ctx-plan-reviewer` agent to review them before any code is
-   written. It starts with no memory of this chat, so a plan that only makes sense to
+10. **Fresh-eyes review of the plan** (by default small and normal work; `review.plan` decides). Once the
+   change's documents exist in a repo (or `plan.md` without OpenSpec), run the `ctx-reviewer` agent in **plan
+   mode** before any code is written. It starts with no memory of this chat, so a plan that only makes sense to
    the person who wrote it gets caught. Run it as a subagent if your tool supports that (for example
-   "run the ctx-plan-reviewer agent on change <change-id> in <repo>"); otherwise the user opens a new chat
-   with that agent and gives it the change id. Show its findings; the user decides what to change.
+   "run the ctx-reviewer agent in plan mode on change <change-id> in <repo>"); otherwise the user opens a new
+   chat with that agent and gives it the mode and the change id. Show its table; the user decides what to
+   change and approves the plan.
 
 ## Several stories
 Each story keeps its own change id, plan, branch and pull request; only the search and the ordering are
@@ -181,7 +188,7 @@ shared.
 Later in the same chat, a request that is not part of this story (a bug found on the way, an unrelated fix
 or refactor): say so in one line, and ask which the user wants: add it to the plan (it belongs to this
 story), park the story (write in its `context.md` or `plan.md` where it stopped and what is next) and do the
-other work on its own branch (`/ctx-bug-start` for a bug), or note it for later. Never mix two pieces of work
+other work on its own branch (a bug through these same steps, as work type bug), or note it for later. Never mix two pieces of work
 in one pull request. A request that changes the plan (new behaviour, another screen or repo) updates the plan
 first and needs a yes before code. Log every such request in the pack's "Changes during the story" table.
 

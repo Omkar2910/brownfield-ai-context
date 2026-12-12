@@ -11,16 +11,17 @@ generated code (React and Tailwind by default) and HTML exports are translated i
    `ui.htmlRefs` (or "Design sources" on the repo's `docs/context/design-system.md`).
 3. **Screenshot or image** attached to the work item.
 4. **None:** the story's words plus the nearest existing screen (`context-tools find`), and say so in the pack.
-No design and the story adds or changes layout: ask the person for a link before planning (it goes to grill).
+No design and the story adds or changes layout: ask the person for a link before planning (it counts towards the question budget).
 
-## 2. Map it, in fresh context
-Run the `ctx-ui-mapper` agent as a subagent with: the design link or file, the screen's route if known, and the
-repo. Design output is large (a frame's code and screenshot can be thousands of tokens), so it stays in the
-subagent; you get back a UI spec of at most 60 lines (`references/ui-spec.template.md`). Several screens: one
-mapper each, in parallel. No subagents in your tool: follow the agent file yourself, one screen at a time.
+## 2. Map it
+**One screen:** follow the `ctx-ui-mapper` agent file yourself and write the UI spec
+(`references/ui-spec.template.md`, at most 60 lines) into the pack. **Several screens, each with a design:** run
+one `ctx-ui-mapper` subagent per screen, in parallel, with the design link or file, the screen's route if known,
+and the repo. Design output is large (a frame's code and screenshot can be thousands of tokens), so it stays in
+the subagents; each returns a UI spec. No subagents in your tool: one screen at a time, yourself.
 
-## 3. Grill the gaps (part of `ctx-grill`, asked by you; the mapper cannot ask)
-Ask only what the design and code do not answer:
+## 3. Ask about the gaps (part of `ctx-grill`, within the question budget; the mapper cannot ask)
+Ask only what the design and code do not answer, most important first:
 - states the design does not show: loading, empty, error, no permission, very long text or many rows;
 - behaviour: what each action does, validation messages, what is disabled when;
 - design elements with **no matching component** in the map: reuse which existing one, or build a new one;
