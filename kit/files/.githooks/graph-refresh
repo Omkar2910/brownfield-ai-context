@@ -1,13 +1,17 @@
 #!/bin/sh
-# Refreshes the Graphify code map after commits, merges and branch switches, in the background.
-# Does nothing unless Graphify is installed and the repo already has graphify-out/graph.json.
-# Code-only update: local, no LLM, no network. Skip with GRAPHIFY_SKIP_HOOK=1.
-[ "${GRAPHIFY_SKIP_HOOK:-0}" = "1" ] && exit 0
+# Refreshes the code maps after commits, merges and branch switches, in the background. Local, no LLM, no network.
+#  - The kit's code map (.ai-kit/map/, from "context-tools map"): only if it was built once. Skip with CTX_MAP_SKIP_HOOK=1.
+#  - The Graphify graph: only if Graphify is installed and graphify-out/graph.json exists. Skip with GRAPHIFY_SKIP_HOOK=1.
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-[ -f "$root/graphify-out/graph.json" ] || exit 0
-command -v graphify >/dev/null 2>&1 || exit 0
 git_dir="$(git rev-parse --git-dir)"
 [ -d "$git_dir/rebase-merge" ] || [ -d "$git_dir/rebase-apply" ] || [ -f "$git_dir/MERGE_HEAD" ] && exit 0
+tool="$(dirname "$0")/../.ai-kit/context-tools.cjs"
+if [ "${CTX_MAP_SKIP_HOOK:-0}" != "1" ] && [ -f "$root/.ai-kit/map/map.json" ] && [ -f "$tool" ] && command -v node >/dev/null 2>&1; then
+  ( node "$tool" map --quiet --no-contract --repo "$root" >/dev/null 2>&1 ) &
+fi
+[ "${GRAPHIFY_SKIP_HOOK:-0}" = "1" ] && exit 0
+[ -f "$root/graphify-out/graph.json" ] || exit 0
+command -v graphify >/dev/null 2>&1 || exit 0
 export PYTHONHASHSEED=0
 if [ -n "${WINDIR:-}" ] || [ -n "${MSYSTEM:-}" ]; then export GRAPHIFY_MAX_WORKERS="${GRAPHIFY_MAX_WORKERS:-1}"; fi
 ( cd "$root" && graphify update . >/dev/null 2>&1 ) &

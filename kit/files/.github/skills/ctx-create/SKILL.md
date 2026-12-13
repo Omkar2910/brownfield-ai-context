@@ -36,6 +36,14 @@ first:
    refactoring: a draft page, never loaded by default).
 
 ## 1. Gather facts (write nothing yet)
+- **Code map first:** run `node .ai-kit/context-tools.cjs map` (no AI, a few seconds; `--links` lists calls it
+  could not match). It extracts structure from the code: endpoints with their permission checks and services,
+  screens with their routes and API calls, entities with their tables, events, tests, and calls matched across
+  repos. Read its summary and use `pages-for <file>` on a few entry points. **Never write that structure into a
+  page**: the map is rebuilt from the code and `pages-for` returns it, so a page that lists endpoints or screens
+  only goes stale. Pages hold what the code cannot say (step 3). If the summary suggests a rule for unmatched
+  calls (a base URL prefix), confirm it with the person and record it in `.ai-kit/map-links.json` (or the
+  home repo's `catalog.json` "map"), then commit `.ai-kit/map/contract.json`.
 - Build, test, lint and run commands: build files (pom.xml, build.gradle, package.json, angular.json) and
   pipeline files. Run the test command once if it is quick, to confirm it works.
 - Layout: top-level modules and what each is for.
@@ -71,6 +79,10 @@ proposed answers. Ask the questions once for all repos (one prompt per question,
 draft each repo in turn.
 
 ## 3. Draft the files (templates in `references/`)
+Write knowledge only: business rules, traps, process tips, the reasons behind odd code, and the commands.
+A **business rule** names every place it lives, from the map (the endpoint, the service method, the screen, the
+column: `POST /v1/clients/{clientId}?command=activate`, `ClientWritePlatformService.activateClient`,
+`/clients/:clientId/actions/Activate`, `m_client.activation_date`), so a change to one place shows the others.
 - **Pattern pages** (if chosen): for each thing this repo builds the same way three or more times (a REST
   endpoint with its service and repository, an MFE feature module, a message listener, a scheduled job), write
   `docs/context/patterns/<name>.md` from `references/pages/pattern.md`: when to use it, the steps, the one
@@ -80,7 +92,8 @@ draft each repo in turn.
   from its own usual pattern, with the file and why it matters. Facts only, no generic best-practice advice;
   not linked from `AGENTS.md`, so it is read only when someone plans a refactoring.
 - `AGENTS.md` from `AGENTS.template.md`: about 100 lines, never more than 150. What the repo is (2 lines),
-  commands, non-obvious rules, and a short "Where to look" index (agents read AGENTS.md reliably, other
+  commands, non-obvious rules, a line saying `pages-for <file>` returns the code map rows and pages for a file,
+  and a short "Where to look" index (agents read AGENTS.md reliably, other
   files only when told where they are).
 - 2–4 scoped rule files, one per layer or framework, each under ~50 lines with a tight glob
   (`instructions-examples.md`): `.github/instructions/<name>.instructions.md` with `applyTo` for Copilot;

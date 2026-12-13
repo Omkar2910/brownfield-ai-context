@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.1.0-alpha.2 (December 2026): the code map
+
+A map generated from the code, so the agent learns *where* things are without pages that list them. Design and
+accuracy on Fineract and web-app: [docs/design/CODE-MAP.md](docs/design/CODE-MAP.md).
+
+**Added**
+- **`context-tools map`** (`.ai-kit/code-map.cjs`, plain Node, no dependencies): symbols and tests for any language;
+  endpoints from Spring MVC and JAX-RS with permission checks, services, repositories and entities; Angular screens
+  through lazy modules with resolvers, guards and their API calls; JPA entities with tables and columns; HTTP
+  calls (HttpClient, Feign, RestTemplate, WebClient); Kafka, RabbitMQ, JMS and SQS events; libraries. Output in
+  `.ai-kit/map/`, not committed, refreshed incrementally on each lookup and by the git hooks.
+- **`pages-for` returns map rows** for each file next to its pages (callers across repos, screens, tables, tests),
+  and finds pages that name the file's endpoints, tables or components. The MCP tool returns the same.
+- **Cross-repo contracts:** each repo commits `.ai-kit/map/contract.json` (endpoints, calls, events, tables,
+  libraries). Calls are matched to other repos' endpoints with rules in `.ai-kit/map-links.json` or the home repo's
+  `catalog.json` "map": exact, prefix, ambiguous or unmatched, never guessed. `map --workspace` joins the product.
+- **`check`** warns when the contract is out of date and when a change removes an endpoint or topic another repo
+  uses. **`readiness`** reports which entry-point files no page names. **`status`** shows the map.
+
+**Changed**
+- `/ctx-create` runs the map first and writes knowledge only (business rules naming every place, traps, tips);
+  `/ctx-deep` refreshes it before an area page.
+- The git hooks refresh the map (once built) as well as Graphify.
+
+
 ## 3.1.0-alpha.1 (December 2026): the lean flow
 
 One flow for every piece of work, with two stops, and extra agents only where they earn it. Design and ship gates:

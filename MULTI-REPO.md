@@ -296,3 +296,21 @@ team; catalog and initiatives → product tech leads; `contracts/` → updated o
 | Contract copies up to date? | `node scripts/hub.mjs contracts [--sync]` |
 | Product pages still true in the repos (names and anchors)? | `node scripts/hub.mjs check` |
 | Who changes and who reads each database schema | `node .ai-kit/context-tools.cjs schemas [--write]` |
+
+## The code map across repos
+
+Each repo commits `.ai-kit/map/contract.json` (endpoints it provides, calls it makes, events, tables, libraries),
+written by `node .ai-kit/context-tools.cjs map`. In the home repo, `catalog.json` can say how calls reach other
+repos, and where to find the contract of a repo nobody has cloned:
+
+```json
+"map": {
+  "rules": [{ "from": "web-app", "to": "fineract", "prefix": "/v1" }],
+  "contracts": [{ "name": "ciam", "path": "contracts/ciam.json" }]
+}
+```
+
+`map --workspace` joins them: UI and service calls to endpoints, events, shared tables and libraries.
+`pages-for` on a backend file then lists the screens in other repos that call its endpoints, and the commit and
+pull request check warns when a change removes an endpoint another repo calls. Details:
+[docs/design/CODE-MAP.md](docs/design/CODE-MAP.md).
