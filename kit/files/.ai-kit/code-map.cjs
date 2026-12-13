@@ -279,6 +279,8 @@ function javaFacts(src) {
   function bodyFacts(m, s, e) {
     const body = skel.slice(s, e), cbody = code.slice(s, e);
     for (const c of body.matchAll(/(?:\bthis\s*\.\s*)?\b([a-z_$][\w$]*)\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g)) m.calls.push([c[1], c[2]]);
+    m.local = [...new Set([...body.matchAll(/(?:(?<![.\w$])|\bthis\s*\.\s*)([a-z_$][\w$]*)\s*\(/g)].map(x => x[1]).filter(x => !/^(if|for|while|switch|catch|synchronized|return|new|throw|super|this|assert)$/.test(x)))];
+    m.commands = [...new Set([...cbody.matchAll(/\bnew\s+([A-Z]\w*Builder)\s*\(\s*\)\s*(?:\.\s*\w+\s*\([^()]*\)\s*)*?\.\s*([a-z]\w*)\s*\(/g)].filter(x => !/^(with|set|build)/.test(x[2])).map(x => x[1] + '.' + x[2]))];
     PERM_CALL_RE.lastIndex = 0; let pm;
     while ((pm = PERM_CALL_RE.exec(body))) {
       const open = s + pm.index + pm[0].length - 1; const close = matchClose(skel, open);
@@ -387,6 +389,8 @@ function tsFacts(src) {
       const inj = /^(?:(?:private|public|protected|readonly|static)\s+)*([A-Za-z_$][\w$]*)\s*[!?]?\s*(?::\s*[^=]+)?=\s*inject\s*\(\s*([A-Za-z_$][\w$]*)/.exec(header);
       if (inj) { fields[inj[1]] = inj[2]; continue; }
       const typed = /^(?:(?:private|public|protected|readonly|static|declare|override)\s+)*([A-Za-z_$][\w$]*)\s*[!?]?\s*:\s*([A-Za-z_$][\w$.]*)\s*(?:<[^=]*>)?\s*(?:=|$)/.exec(header);
+      const lit = /^(?:(?:private|public|protected|readonly|static)\s+)*([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(['"`])([^'"`$]*)\2\s*$/.exec(header);
+      if (lit && mem.bs === null) { (cls.strs = cls.strs || {})[lit[1]] = lit[3]; continue; }
       if (typed && mem.bs === null) { if (!fields[typed[1]]) fields[typed[1]] = typed[2].split('.').pop(); continue; }
       if (/^constructor\s*\(/.test(header.replace(/^(public|private|protected)\s+/, ''))) {
         const open = mem.hs + code.slice(mem.hs, mem.he).indexOf('('); const pc = matchClose(skel, open);
@@ -406,6 +410,8 @@ function tsFacts(src) {
       const mm = /^(?:(?:public|private|protected|static|async|override|readonly|get|set)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*(?:\(|=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]*)?=>)/.exec(header);
       if (!mm || /^(if|for|while|switch|catch|function|return)$/.test(mm[1])) continue;
       const c = calls(mem.bs + 1, mem.be, fields);
+      const ret = /^\s*return\s+([`'"][^;]*[`'"])\s*;?\s*$/.exec(code.slice(mem.bs + 1, mem.be));
+      if (ret) (cls.rets = cls.rets || {})[mm[1]] = ret[1];
       cls.methods.push({ name: mm[1], line: line(mem.hs + code.slice(mem.hs, mem.he).search(/\S/)), endLine: line(mem.be), ...c });
     }
     classes.push(cls);
@@ -523,8 +529,9 @@ function collect(repo, { files, quiet } = {}) {
     let src; try { src = fs.readFileSync(path.join(repo, rel), 'utf8'); } catch { continue; }
     next[rel] = { size: st.size, mtime: Math.floor(st.mtimeMs), facts: factsFor(rel, src) }; parsed++;
   }
+  const removed = Object.keys(cache.files).filter(k => !next[k]).length;
   cache.files = next;
-  return { cache, cachePath, parsed, reused, quiet };
+  return { cache, cachePath, parsed, reused, removed, quiet };
 }
 
 // ------------------------------------------------------------------ join: from facts to the map
@@ -580,7 +587,7 @@ function join(repo, files, opts = {}) {
         }
         map.entities.push({ name: c.name, table: tname || c.name, schema: schema || undefined, tableImplicit: tname ? undefined : true, file: rel, line: c.line, extends: c.extends[0], columns });
       }
-      if (c.kind === 'interface' && c.extends.some(p => /Repository$|Dao$/.test(p)) || c.anns.some(a => a.name === 'Repository')) {
+      if (c.kind === 'interface' && c.extends.concat(c.implements).some(p => /Repository$|Dao$/.test(p)) || c.anns.some(a => a.name === 'Repository')) {
         const g = c.extendsRaw && /<\s*([\w.]+)\s*,/.exec(c.extendsRaw);
         map.repositories.push({ name: c.name, entity: g ? g[1].split('.').pop() : null, file: rel, line: c.line });
       }
@@ -628,11 +635,15 @@ function join(repo, files, opts = {}) {
         if (!kind) continue;
         if (!verbs.length) verbs = [null];
         paths = paths || [''];
+        // the handler and the same-class helpers it calls (two hops)
+        const reachM = [m];
+        for (let k = 0; k < reachM.length && k < 3; k++) for (const nm of reachM[k].local || []) for (const h of c.methods) if (h.name === nm && !h.ctor && !h.anns.some(a => JAXRS.has(a.name) || MAPPING[a.name]) && !reachM.includes(h) && reachM.length < 12) reachM.push(h);
+        const allCalls = reachM.flatMap(x => x.calls), allPerms = reachM.flatMap(x => x.perms), commands = [...new Set(reachM.flatMap(x => x.commands || []))];
         const perms = m.anns.filter(a => PERM_ANN.has(a.name)).map(a => '@' + a.name + (a.args.value ? '(' + a.args.value.join(', ') + ')' : '')).concat(classPerm.length && !m.anns.some(a => PERM_ANN.has(a.name)) ? classPerm : [])
-          .concat(m.perms.map(p => { const resolved = p.args.split(',').map(x => { const t = x.trim(); if (/^[A-Z][\w$]*\.[A-Z_][\w$]*$|^[A-Z_][A-Z0-9_]+$/.test(t)) { const v = resolveConst(t, c.name, f); return v !== null ? JSON.stringify(v) : t; } return t; }).join(', '); return p.call + '(' + resolved + ')'; }));
+          .concat(allPerms.map(p => { const resolved = p.args.split(',').map(x => { const t = x.trim(); if (/^[A-Z][\w$]*\.[A-Z_][\w$]*$|^[A-Z_][A-Z0-9_]+$/.test(t)) { const v = resolveConst(t, c.name, f); return v !== null ? JSON.stringify(v) : t; } return t; }).join(', '); return p.call + '(' + resolved + ')'; }));
         const services = []; const seenSvc = new Set();
-        for (const [recv, meth] of m.calls) {
-          const t = fieldType[recv]; if (!t || seenSvc.has(t + '.' + meth)) continue;
+        for (const [recv, meth] of allCalls) {
+          const t = fieldType[recv]; if (!t || seenSvc.has(t + '.' + meth) || /(SecurityContext|Helper|Serializer)$/.test(t)) continue;
           if (!classIdx.has(t)) continue;
           seenSvc.add(t + '.' + meth); services.push(t + '.' + meth);
         }
@@ -648,7 +659,7 @@ function join(repo, files, opts = {}) {
         for (const v of verbs) for (const p of paths) for (const bp of basePaths) {
           const raw = rawJoin(bp === null ? '{?}' : bp, p === null ? '{?}' : p);
           map.endpoints.push({ method: v, path: normPath(raw), raw, handler: c.name + '.' + m.name, file: rel, line: m.line, framework: kind,
-            permission: perms.length ? perms : undefined, services: services.length ? services : undefined, repositories: repos.size ? [...repos] : undefined, entities: entities.length ? entities : undefined,
+            permission: perms.length ? [...new Set(perms)] : undefined, commands: commands.length ? commands : undefined, services: services.length ? services : undefined, repositories: repos.size ? [...repos] : undefined, entities: entities.length ? entities : undefined,
             params: m.params.filter(x => x.anns.some(a => /^(QueryParam|RequestParam)$/.test(a.name))).map(x => { const a = x.anns.find(y => /^(QueryParam|RequestParam)$/.test(y.name)); return a.args.value ? (unquote(a.args.value[0]) ?? a.args.value[0]) : x.name; }).filter(Boolean) });
           springSeen.add(kind);
         }
@@ -697,6 +708,9 @@ function join(repo, files, opts = {}) {
   // ---- internal links (a repo that calls its own endpoints, or a full-stack repo)
   const cfg = opts.config || {};
   if (map.calls.length && map.endpoints.length) for (const c of map.calls) { const l = matchCall(c, [{ repo: map.repo, endpoints: map.endpoints }], cfg, map.repo); if (l.status !== 'unmatched') map.links.push({ call: callKey(c), ...l }); }
+  // implementations of the service types endpoints use, so a lookup on ServiceImpl.java finds its endpoints
+  map.implementsOf = {};
+  for (const t of new Set(map.endpoints.flatMap(e => (e.services || []).map(x => x.split('.')[0])))) { const im = impls(t).map(x => x.cls.name); if (im.length) for (const i of im) (map.implementsOf[i] = map.implementsOf[i] || []).push(t); }
   map.stats = { files: relOf.length, symbols: Object.values(map.symbols).reduce((n, s) => n + s.length, 0), endpoints: map.endpoints.length, screens: map.screens.length, components: map.components.length, entities: map.entities.length, repositories: map.repositories.length, calls: map.calls.length, events: map.events.length, testedFiles: Object.keys(map.tests).length,
     unresolvedPaths: map.endpoints.filter(e => e.raw.includes('{?}')).length };
   return map;
@@ -728,7 +742,7 @@ function urlShape(expr, evaluated) {
     if (k === 0 || (k === 1 && parts[0].lit === '')) { if (!raw) { base = p.expr; return; } }
     raw += '{}';
   });
-  raw = raw.split('?')[0];
+  raw = raw.split('?')[0].replace(/([A-Za-z0-9_-])\{\}$/, '$1'); // `/clients${query}`: the value is a query string
   if (!raw && base) return { path: null, raw: '', base, dynamic: true };
   if (!raw) return { path: null, raw: '', base: null, dynamic: true, expr: e.slice(0, 80) };
   return { path: normPath(raw), raw, base };
@@ -776,7 +790,10 @@ function angular(map, tsFiles, F, repo, opts) {
     for (const c of f.classes || []) for (const m of c.methods) {
       const list = [];
       for (const h of m.http) {
-        const sh = urlShape(h.url, null);
+        let url = h.url;
+        if (c.rets) url = url.replace(/\$\{\s*this\.([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\}/g, (x, k) => { const r = c.rets[k]; const u = r && (/^`/.test(r) ? r.slice(1, -1) : unquote(r)); return u !== null && u !== undefined ? u : x; });
+        if (c.strs) url = url.replace(/\$\{\s*this\.([A-Za-z_$][\w$]*)\s*\}/g, (x, k) => c.strs[k] !== undefined ? c.strs[k] : x).replace(/^this\.([A-Za-z_$][\w$]*)\s*\+/, (x, k) => c.strs[k] !== undefined ? JSON.stringify(c.strs[k]) + ' +' : x);
+        const sh = urlShape(url, null);
         let shape = sh;
         if (sh.dynamic && /^(this\.)?[A-Za-z_$][\w$.]*$/.test(h.url)) shape = { ...sh, expr: h.url };
         const call = { method: h.method, path: shape.path, raw: shape.raw, base: shape.base, dynamic: shape.dynamic || undefined, file: rel, line: h.line, via: c.name + '.' + m.name, kind: 'angular-http' };
@@ -888,11 +905,11 @@ function segMatch(callPath, epPath) {
   for (let i = 0; i < a.length; i++) {
     if (a[i] === b[i]) score += 2;
     else if (b[i] === '{}') score += 1;
-    else if (a[i] === '{}') return -1;
+    else if (a[i] === '{}') score += 0.25; // a value in the call where the endpoint has a fixed word: possible, never certain
     else if (a[i].toLowerCase() === b[i].toLowerCase()) score += 1.5;
     else return -1;
   }
-  return score;
+  return a.length && score / a.length < 1.4 ? -1 : score; // mostly placeholders on one side or the other: not a match
 }
 function bestMatches(call, path0, endpoints) {
   let best = -1, hits = [];
@@ -905,6 +922,8 @@ function bestMatches(call, path0, endpoints) {
 }
 function matchCall(call, providers, cfg, fromRepo) {
   if (!call.path) return { status: 'unmatched', reason: call.base ? 'path built at runtime from ' + call.base : 'URL built at runtime' };
+  const knownBase = (cfg.rules || []).some(r => r.base && r.base !== '*' && r.base === call.base);
+  if (call.base && !knownBase && !/^https?:/.test(call.base)) return { status: 'unmatched', reason: `starts with ${call.base}: add a rule for this base in the map settings` };
   const rules = (cfg.rules || []).filter(r => (!r.from || r.from === fromRepo) && (!r.base || r.base === '*' || r.base === call.base));
   const tries = [];
   for (const r of rules) {
@@ -914,15 +933,16 @@ function matchCall(call, providers, cfg, fromRepo) {
     const prov = providers.filter(x => !r.to || x.repo === r.to);
     tries.push({ p, prov, rule: r, changed: p !== call.path });
   }
-  if (!rules.length) tries.push({ p: call.path, prov: providers, rule: null, changed: false });
+  tries.push({ p: call.path, prov: providers, rule: null, changed: false }); // as written, after the rules
   for (const t of tries) {
     const hits = [];
     for (const pv of t.prov) for (const e of bestMatches(call, t.p, pv.endpoints)) hits.push({ repo: pv.repo, e, score: segMatch(t.p, e.path) });
     if (!hits.length) continue;
     const top = Math.max(...hits.map(h => h.score)); const best = hits.filter(h => h.score === top);
+    const guessed = best.some(h => h.e.path.split('/').some((seg, i) => seg !== '{}' && t.p.split('/')[i] === '{}'));
     const uniq = [...new Map(best.map(h => [h.repo + ' ' + h.e.method + ' ' + h.e.path + ' ' + h.e.handler, h])).values()];
     const to = h => ({ repo: h.repo, method: h.e.method, path: h.e.path, handler: h.e.handler, file: h.e.file, line: h.e.line });
-    if (uniq.length > 1) return { status: 'ambiguous', candidates: uniq.slice(0, 5).map(to), rule: t.rule ? ruleName(t.rule) : undefined };
+    if (uniq.length > 1 || guessed) return { status: 'ambiguous', candidates: uniq.slice(0, 5).map(to), rule: t.rule ? ruleName(t.rule) : undefined };
     return { status: t.changed ? 'prefix' : 'exact', endpoint: to(uniq[0]), rule: t.rule && t.changed ? ruleName(t.rule) : undefined };
   }
   return { status: 'unmatched', reason: 'no endpoint with this method and path' + (rules.length ? ' after the rules' : '') };
@@ -933,8 +953,10 @@ function suggestRules(calls, providers) {
   const out = [];
   for (const pv of providers) {
     const prefixes = new Map();
-    for (const e of pv.endpoints) { const segs = e.path.split('/').filter(Boolean); for (let k = 1; k <= 3 && k < segs.length; k++) { const pre = '/' + segs.slice(0, k).join('/'); if (!pre.includes('{}')) prefixes.set(pre, 0); } }
-    for (const pre of prefixes.keys()) { let n = 0; for (const c of calls) if (c.path && bestMatches(c, joinPath(pre, c.path), pv.endpoints).length) n++; prefixes.set(pre, n); }
+    for (const e of pv.endpoints) { const segs = e.path.split('/').filter(Boolean); for (let k = 1; k <= 2 && k < segs.length; k++) { const pre = '/' + segs.slice(0, k).join('/'); if (!pre.includes('{}')) prefixes.set(pre, 0); } }
+    // count only calls whose fixed words meet the endpoint's fixed words (a prefix that only fills placeholders proves nothing)
+    const solid = (c, pre) => bestMatches(c, joinPath(pre, c.path), pv.endpoints).some(e => { const a = c.path.split('/').filter(Boolean), b = e.path.split('/').filter(Boolean).slice(-a.length); return a.some((x, i) => x !== '{}' && x === b[i]); });
+    for (const pre of prefixes.keys()) { let n = 0; for (const c of calls) if (c.path && solid(c, pre)) n++; prefixes.set(pre, n); }
     const best = [...prefixes.entries()].sort((a, b) => b[1] - a[1])[0];
     if (best && best[1] >= Math.max(3, calls.length * 0.2)) out.push({ to: pv.repo, prefix: best[0], wouldMatch: best[1], of: calls.length });
   }
@@ -948,7 +970,7 @@ function contractOf(map) {
     version: MAP_VERSION, repo: map.repo,
     provides: uniq(map.endpoints.map(e => ({ method: e.method, path: e.path, handler: e.handler, file: e.file })), x => x.method + ' ' + x.path + ' ' + x.handler).sort((a, b) => (a.path + a.method).localeCompare(b.path + b.method)),
     calls: uniq(map.calls.filter(c => c.path).map(c => ({ method: c.method, path: c.path, base: c.base || undefined, from: c.file })), x => x.method + ' ' + x.path + ' ' + x.from).sort((a, b) => (a.path + (a.method || '') + a.from).localeCompare(b.path + (b.method || '') + b.from)),
-    events: { publishes: [...new Set(map.events.filter(e => e.kind === 'publish' && e.via !== 'application-event').map(e => e.topic))].sort(), listens: [...new Set(map.events.filter(e => e.kind === 'listen' && e.via !== 'application-event').map(e => e.topic))].sort() },
+    events: { publishes: [...new Set(map.events.filter(e => e.kind === 'publish' && e.via !== 'application-event' && (e.resolved || /^\$\{/.test(e.topic))).map(e => e.topic))].sort(), listens: [...new Set(map.events.filter(e => e.kind === 'listen' && e.via !== 'application-event' && (e.resolved || /^\$\{/.test(e.topic))).map(e => e.topic))].sort() },
     tables: uniq(map.entities.map(e => ({ name: e.schema ? e.schema + '.' + e.table : e.table, entity: e.name })), x => x.name).sort((a, b) => a.name.localeCompare(b.name)),
     libs: uniq(map.libs.filter(l => !TEST_RE.test(l.from)).map(l => ({ name: l.name, version: l.version || undefined })), x => x.name + '@' + x.version).sort((a, b) => a.name.localeCompare(b.name)),
   };
@@ -957,9 +979,11 @@ function contractOf(map) {
 // ------------------------------------------------------------------ build, load, lookup
 function build(repo, opts = {}) {
   const t0 = Date.now();
-  const { cache, cachePath, parsed, reused } = collect(repo, opts);
+  const { cache, cachePath, parsed, reused, removed } = collect(repo, opts);
+  const rulesKey = JSON.stringify((opts.config && opts.config.rules) || []);
+  if (!parsed && !removed && opts.reuse) { const old = load(repo); if (old && old.version === MAP_VERSION && old.tool === TOOL_HASH && old.rulesKey === rulesKey) return old; }
   const map = join(repo, cache.files, { config: opts.config, allFiles: cache.files });
-  map.stats.parsed = parsed; map.stats.reused = reused; map.stats.ms = Date.now() - t0;
+  map.stats.parsed = parsed; map.stats.reused = reused; map.stats.ms = Date.now() - t0; map.tool = TOOL_HASH; map.rulesKey = rulesKey;
   try { map.head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* not a git repo */ }
   if (opts.write !== false) {
     const dir = path.join(repo, MAP_DIR); fs.mkdirSync(dir, { recursive: true });
@@ -982,7 +1006,7 @@ function fresh(repo, opts = {}) {
   const map = load(repo);
   if (map && map.version === MAP_VERSION && opts.noRefresh) return map;
   if (!map && opts.ifExists) return null;
-  return build(repo, { ...opts, contract: opts.contract === undefined ? false : opts.contract });
+  return build(repo, { reuse: true, ...opts, contract: opts.contract === undefined ? false : opts.contract });
 }
 function contractFor(dir) { const m = load(dir); if (m) return { contract: contractOf(m), map: m }; const c = readJson(path.join(dir, MAP_DIR, 'contract.json')); return c ? { contract: c, map: null } : null; }
 

@@ -11,6 +11,11 @@
  *   doctor                         Is the kit wired up? Hook files, git hook, harness settings, last hook runs.
  *   readiness [--json]             Context readiness score (0-100) over 12 dimensions.
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
+ *   map [--json] [--links] [--workspace] [--no-contract]
+ *                                  The code map, generated from the code (no AI): symbols and tests (any language), endpoints
+ *                                  (Spring MVC, JAX-RS), screens (Angular), entities (JPA), HTTP calls and events, and calls
+ *                                  matched to endpoints across repos. Writes .ai-kit/map/ (only contract.json is committed).
+ *                                  pages-for returns its rows for each file. --workspace joins every repo of the product.
  *   find <words...> [--json]       Where a story's words appear: term map, screen text, routes, endpoints, templates,
  *                                  context pages and file names, ranked. The start for a vaguely worded story.
  *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
@@ -1256,8 +1261,9 @@ function fileNames(rel) {
   const pascal = stem.split(/[-_.]/).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join('');
   return { base, rel, words: [...new Set([stem, pascal].filter(w => /^[A-Za-z][A-Za-z0-9]{3,}$/.test(w) && /[A-Z]/.test(w)))] };
 }
-function pagesFor(repo, files) {
+function pagesFor(repo, files, { map: useMap = !flag('--no-map') } = {}) {
   const list = listFiles(repo);
+  const mctx = useMap ? mapContext(repo) : null;
   const ctx = readContext(repo, list);
   const all = ctx.anchors.concat(productAnchors(repo));
   const home = workspaceHome(repo);
@@ -1269,13 +1275,231 @@ function pagesFor(repo, files) {
     const pages = [...new Set(hits.map(h => h.file))];
     if (!named) { named = []; for (const p of namePages(repo, ctx.contextFiles, home)) for (const n of pageNames(p.text)) named.push({ ...n, shown: p.repo === repo ? p.file : toPosix(path.relative(repo, path.join(p.repo, p.file))) }); }
     const fn = fileNames(rel);
+    const mrows = mctx ? mapRows(mctx, rel) : null;
+    const words = fn.words.concat(mrows ? mrows.names.words : []);
     const mentioned = named.filter(n => !pages.includes(n.shown) && (n.name === fn.rel || n.name === fn.base || n.name.endsWith('/' + fn.base) ||
-      fn.words.some(w => n.name === w || n.name.startsWith(w + '.'))));
+      words.some(w => n.name === w || n.name.startsWith(w + '.')) || (mrows && mapNameHit(mrows.names, n))));
     const seen = new Set();
     const ment = mentioned.filter(m => { const k = m.shown + ':' + m.line; if (seen.has(k)) return false; seen.add(k); return true; });
-    out.push({ file: rel, pages: pages.concat([...new Set(ment.map(m => m.shown))].filter(x => !pages.includes(x))), lines: hits.map(h => ({ file: h.file, line: h.line, text: h.text })).concat(ment.map(m => ({ file: m.shown, line: m.line, text: m.text, mentioned: true }))) });
+    out.push({ file: rel, pages: pages.concat([...new Set(ment.map(m => m.shown))].filter(x => !pages.includes(x))), lines: hits.map(h => ({ file: h.file, line: h.line, text: h.text })).concat(ment.map(m => ({ file: m.shown, line: m.line, text: m.text, mentioned: true }))),
+      map: mrows ? mrows.rows : undefined });
+  }
+  if (mctx && mctx.note) out.note = mctx.note;
+  return out;
+}
+// ---------------------------------------------------------------- code map (see code-map.cjs)
+// The map is generated from the code: endpoints, screens, entities, calls, tests. pages-for returns its rows for a
+// file next to the pages, so one lookup answers "what is this file, who calls it, what does it touch, what is written
+// about it". Built into .ai-kit/map/ (not committed); refreshed incrementally on each lookup, so it is never stale.
+let codeMapMod;
+function mapModule() {
+  if (codeMapMod === undefined) { try { codeMapMod = require(path.join(__dirname, 'code-map.cjs')); } catch { codeMapMod = null; } }
+  return codeMapMod;
+}
+// Rules and other repos: the home repo's catalog.json "map" (workspace), and .ai-kit/map-links.json in the repo
+// (separate clones): { "repos": [{ "name": "api", "path": "../api" }], "rules": [{ "from": "ui", "to": "api", "prefix": "/v1" }] }.
+function mapConfig(repo) {
+  const home = workspaceHome(repo);
+  const cat = home ? readJson(path.join(home, 'catalog.json')) : null;
+  const local = readJson(path.join(repo, '.ai-kit', 'map-links.json')) || {};
+  const rules = [].concat(local.rules || [], (cat && cat.map && cat.map.rules) || []);
+  const repos = [];
+  if (home) for (const m of members(home)) repos.push({ name: m.name, dir: m.dir });
+  if (home && !repos.some(r => path.resolve(r.dir) === path.resolve(home))) repos.push({ name: path.basename(home), dir: home });
+  for (const r of local.repos || []) { const p = path.resolve(repo, r.path || r.contract || ''); repos.push({ name: r.name || path.basename(p).replace(/\.json$/, ''), [p.endsWith('.json') ? 'file' : 'dir']: p }); }
+  for (const r of (cat && cat.map && cat.map.contracts) || []) repos.push({ name: r.name, file: path.resolve(home, r.path) });
+  return { rules, repos };
+}
+function selfName(repo, cfg) { const me = cfg.repos.find(r => r.dir && path.resolve(r.dir) === path.resolve(repo)); return me ? me.name : path.basename(repo); }
+function peerMaps(repo, cfg, { build } = {}) {
+  const cm = mapModule(); const out = [];
+  for (const r of cfg.repos) {
+    if (r.dir && path.resolve(r.dir) === path.resolve(repo)) continue;
+    let map = null, contract = null;
+    if (r.dir && exists(r.dir)) { map = build ? cm.fresh(r.dir, { config: { rules: cfg.rules }, contract: false }) : cm.load(r.dir); if (!map) contract = readJson(path.join(r.dir, '.ai-kit', 'map', 'contract.json')); }
+    else if (r.file) contract = readJson(r.file);
+    if (!map && !contract) continue;
+    out.push({ name: r.name, dir: r.dir, map, contract: contract || cm.contractOf(map), from: map ? 'map' : 'contract' });
   }
   return out;
+}
+function mapContext(repo, { build = true } = {}) {
+  const cm = mapModule(); if (!cm) return null;
+  const cfg = mapConfig(repo);
+  let note = null; const had = exists(path.join(repo, '.ai-kit', 'map', 'map.json'));
+  let map;
+  try { map = build ? cm.fresh(repo, { config: { rules: cfg.rules }, contract: false }) : cm.load(repo); } catch (e) { return { note: 'code map failed: ' + (e && e.message || e) }; }
+  if (!map) return null;
+  if (!had) note = `Built the code map (${map.stats.files} files, ${(map.stats.ms / 1000).toFixed(1)} s) in .ai-kit/map/.`;
+  const name = selfName(repo, cfg);
+  const peers = peerMaps(repo, cfg);
+  return { repo, name, map, cfg, peers, note, idx: mapIndex(map) };
+}
+function mapIndex(map) {
+  const byFile = new Map(); const add = (f, k, v) => { if (!f) return; if (!byFile.has(f)) byFile.set(f, {}); const o = byFile.get(f); (o[k] = o[k] || []).push(v); };
+  for (const e of map.endpoints) add(e.file, 'endpoints', e);
+  for (const e of map.entities) add(e.file, 'entities', e);
+  for (const r of map.repositories) add(r.file, 'repositories', r);
+  for (const c of map.components) add(c.file, 'components', c);
+  for (const s of map.services) add(s.file, 'services', s);
+  for (const s of map.screens) { add(s.routingFile, 'routes', s); for (const r of s.resolvers || []) add(r.file, 'resolverOf', s); }
+  for (const c of map.calls) add(c.file, 'calls', c);
+  for (const e of map.events) add(e.file, 'events', e);
+  const testOf = new Map(); for (const [src, tests] of Object.entries(map.tests || {})) for (const t of tests) { if (!testOf.has(t)) testOf.set(t, []); testOf.get(t).push(src); }
+  const typeFile = map.types || {};
+  return { byFile, testOf, typeFile };
+}
+const short = (list, n = 4) => list.length > n ? list.slice(0, n).join(', ') + ` (+${list.length - n})` : list.join(', ');
+function linkText(l) {
+  if (!l) return '';
+  if (l.status === 'exact' || l.status === 'prefix') return ` → ${l.endpoint.repo === undefined ? '' : l.endpoint.repo + ' '}${l.endpoint.method || ''} ${l.endpoint.path} ${l.endpoint.handler} [${l.status}${l.rule ? ': ' + l.rule : ''}]`;
+  if (l.status === 'ambiguous') return ` → ambiguous: ${l.candidates.map(c => (c.repo ? c.repo + ' ' : '') + c.handler).slice(0, 3).join(' | ')}`;
+  return ` → unmatched (${l.reason})`;
+}
+function linkCall(mctx, c) {
+  const cm = mapModule();
+  const providers = [{ repo: mctx.name, endpoints: mctx.map.endpoints }].concat(mctx.peers.map(p => ({ repo: p.name, endpoints: p.map ? p.map.endpoints : p.contract.provides })));
+  if (!providers.some(p => p.endpoints.length)) return null;
+  return cm.matchCall(c, providers.filter(p => p.endpoints.length), { rules: mctx.cfg.rules }, mctx.name);
+}
+// Who calls an endpoint of this repo: calls in this repo and in the other repos, matched with the same rules.
+function callersOf(mctx, e) {
+  const cm = mapModule(); const out = [];
+  const me = [{ repo: mctx.name, endpoints: [e] }];
+  const scan = (repoName, calls, screens) => { for (const c of calls) { if (!c.path) continue; const l = cm.matchCall(c, me, { rules: mctx.cfg.rules }, repoName); if (l.status === 'exact' || l.status === 'prefix') { const scr = (screens || []).filter(s => s.calls.some(x => x.file === (c.file || c.from) && x.path === c.path)).map(s => s.route); out.push({ repo: repoName, file: c.file || c.from, line: c.line, via: c.via, screens: [...new Set(scr)] }); } } };
+  scan(mctx.name, mctx.map.calls, mctx.map.screens);
+  for (const p of mctx.peers) scan(p.name, p.map ? p.map.calls : p.contract.calls, p.map ? p.map.screens : null);
+  const merged = new Map();
+  for (const c of out) { const k = c.repo + ':' + c.file; const m = merged.get(k); if (m) m.screens = [...new Set(m.screens.concat(c.screens))]; else merged.set(k, { ...c }); }
+  return [...merged.values()];
+}
+function mapRows(mctx, rel) {
+  const { map, idx } = mctx; const f = idx.byFile.get(rel) || {};
+  const rows = []; const names = { words: [], endpoints: [], tables: [] };
+  for (const e of f.endpoints || []) {
+    const callers = callersOf(mctx, e);
+    rows.push(`endpoint ${e.method || '*'} ${e.raw} → ${e.handler} (line ${e.line})` +
+      (e.permission ? ` · permission: ${e.permission.join('; ')}` : ' · no permission check in the handler') +
+      (e.commands ? ` · commands: ${short(e.commands)}` : '') + (e.services ? ` · services: ${short(e.services)}` : '') + (e.entities ? ` · entities: ${short(e.entities)}` : '') +
+      (callers.length ? ` · called by: ${short(callers.map(c => (c.repo !== mctx.name ? c.repo + ':' : '') + c.file + (c.screens.length ? ' (screens ' + short(c.screens, 2) + ')' : '')), 3)}` : ''));
+    names.endpoints.push(e.path); names.words.push(e.handler);
+  }
+  for (const e of f.entities || []) {
+    const touching = map.endpoints.filter(x => (x.entities || []).includes(e.name));
+    rows.push(`entity ${e.name} → table ${e.schema ? e.schema + '.' : ''}${e.table}${e.tableImplicit ? ' (default name)' : ''}, ${e.columns.length} columns` + (e.page ? ` · table page: ${e.page}` : ' · no table page') +
+      (e.repositories && e.repositories.length ? ` · repositories: ${short(e.repositories)}` : '') + (touching.length ? ` · endpoints: ${short(touching.map(x => (x.method || '*') + ' ' + x.raw), 3)}` : ''));
+    names.tables.push(e.table.toLowerCase()); names.words.push(e.name);
+  }
+  for (const r of f.repositories || []) {
+    const touching = map.endpoints.filter(x => (x.repositories || []).includes(r.name));
+    rows.push(`repository ${r.name}${r.entity ? ' of ' + r.entity : ''}` + (touching.length ? ` · used by endpoints: ${short(touching.map(x => (x.method || '*') + ' ' + x.raw), 3)}` : ''));
+  }
+  // Java services: endpoints whose services name this file's types (interface or implementation)
+  const javaTypes = ((map.symbols[rel] || []).filter(s => /^(class|interface|enum|record)$/.test(s[1])).map(s => s[0]));
+  if (javaTypes.length && !(f.endpoints || []).length) {
+    const impl = map.implementsOf || {};
+    const types = new Set(javaTypes.flatMap(t => [t].concat(impl[t] || [])));
+    const using = map.endpoints.filter(x => (x.services || []).some(sv => types.has(sv.split('.')[0])));
+    if (using.length) rows.push(`used by endpoints: ${short(using.map(x => (x.method || '*') + ' ' + x.raw + ' (' + x.handler + ')'), 5)}`);
+  }
+  for (const c of f.components || []) {
+    rows.push(`component ${c.name}${c.selector ? ' <' + c.selector + '>' : ''}` + (c.routes.length ? ` · routes: ${short(c.routes, 3)}` : ' · no route (used inside other screens)') + (c.template ? ` · template: ${c.template}` : '') + (c.services.length ? ` · services: ${short(c.services)}` : ''));
+    for (const call of c.calls.slice(0, 8)) rows.push(`  calls ${call.method || '*'} ${call.path || call.raw || '(runtime URL)'} via ${call.via}${linkText(linkCall(mctx, call))}`);
+    if (c.calls.length > 8) rows.push(`  … ${c.calls.length - 8} more calls`);
+    names.words.push(c.name); if (c.selector) names.words.push(c.selector);
+  }
+  for (const s of f.services || []) {
+    const screens = map.screens.filter(x => x.services.includes(s.name)).map(x => x.route);
+    rows.push(`service ${s.name}: ${s.httpCalls} HTTP call(s)` + (screens.length ? ` · used by screens: ${short(screens, 4)}` : ''));
+    names.words.push(s.name);
+  }
+  for (const s of (f.routes || []).slice(0, 12)) rows.push(`route ${s.route} → ${s.component}${s.resolvers ? ' · resolvers: ' + short(s.resolvers.map(r => r.name), 3) : ''}${s.guards ? ' · guards: ' + short(s.guards, 3) : ''}`);
+  if ((f.routes || []).length > 12) rows.push(`… ${f.routes.length - 12} more routes`);
+  if ((f.resolverOf || []).length) rows.push(`resolver for: ${short([...new Set(f.resolverOf.map(s => s.route))], 4)}`);
+  if (!(f.components || []).length) for (const call of (f.calls || []).slice(0, 10)) rows.push(`calls ${call.method || '*'} ${call.path || call.raw || '(runtime URL)'} (line ${call.line}${call.via ? ', ' + call.via : ''})${linkText(linkCall(mctx, call))}`);
+  if (!(f.components || []).length && (f.calls || []).length > 10) rows.push(`… ${f.calls.length - 10} more calls`);
+  for (const e of (f.events || []).slice(0, 6)) rows.push(`${e.kind === 'publish' ? 'publishes' : 'listens to'} ${e.topic} (${e.via}, line ${e.line})`);
+  const tests = map.tests[rel]; if (tests && tests.length) rows.push(`tests: ${short(tests, 4)}`);
+  else if (javaTypes.length || (f.components || []).length || (f.services || []).length) rows.push('tests: none found that import this file');
+  const covers = idx.testOf.get(rel); if (covers) rows.push(`covers: ${short(covers, 4)}`);
+  return { rows, names };
+}
+function mapNameHit(names, n) {
+  if (n.kind === 'endpoint' && names.endpoints.length) {
+    const m = /^(?:[A-Z]+\s+)?(\S+)$/.exec(n.name.trim()); if (!m) return false;
+    const p = normPath(m[1]); return names.endpoints.some(e => e === p || e.endsWith(p) || p.endsWith(e));
+  }
+  if (names.tables.length) { const t = n.name.toLowerCase(); return names.tables.some(x => t === x || t.startsWith(x + '.') || t.endsWith('.' + x)); }
+  return false;
+}
+// map [--json] [--quiet] [--no-contract] [--workspace] [--links]: build the code map and print what it holds.
+function cmdMap() {
+  const repo = resolveRepo({}); const cm = mapModule();
+  if (!cm) { console.log('The code map needs .ai-kit/code-map.cjs next to context-tools.cjs (kit 3.1 or later).'); process.exitCode = 2; return; }
+  const cfg = mapConfig(repo); const name = selfName(repo, cfg);
+  if (flag('--workspace')) return mapWorkspace(repo, cfg);
+  const map = cm.build(repo, { config: { rules: cfg.rules }, contract: !flag('--no-contract') });
+  if (flag('--quiet')) return;
+  const peers = peerMaps(repo, cfg);
+  const providers = [{ repo: name, endpoints: map.endpoints }].concat(peers.map(p => ({ repo: p.name, endpoints: p.map ? p.map.endpoints : p.contract.provides }))).filter(p => p.endpoints.length);
+  const links = providers.length ? map.calls.map(c => ({ call: c, link: cm.matchCall(c, providers, { rules: cfg.rules }, name) })) : [];
+  if (flag('--json')) { console.log(JSON.stringify({ ...map, crossLinks: links.map(x => ({ call: cm.callKey(x.call), ...x.link })) }, null, 2)); return; }
+  const s = map.stats;
+  const out = [`Code map: ${map.repo}  (${s.files} files, ${s.parsed} parsed, ${(s.ms / 1000).toFixed(1)} s) → .ai-kit/map/map.json`,
+    `  Adapters: ${map.adapters.join(', ') || 'symbols only'}`,
+    `  Symbols ${s.symbols} · endpoints ${s.endpoints} · screens ${s.screens} · components ${s.components} · entities ${s.entities} · repositories ${s.repositories} · HTTP calls ${s.calls} · events ${s.events}`,
+    `  Tests: ${s.testedFiles} source files have a test that imports or is named after them`];
+  if (s.unresolvedPaths) out.push(`  ${s.unresolvedPaths} endpoint path(s) use a constant the map could not resolve (shown as {?})`);
+  if (links.length) out.push(...linkSummary(links, peers.map(p => p.name), cm, map.calls, providers));
+  else if (map.calls.length) out.push(`  ${map.calls.length} HTTP call(s), no endpoints to match them against. Point the map at the API repo: .ai-kit/map-links.json, or catalog.json "map" in a workspace.`);
+  if (map.contractChanged !== undefined) out.push(`  Contract: .ai-kit/map/contract.json${map.contractChanged ? ' changed: commit it, so other repos see this repo\'s API, calls, events and tables' : ' unchanged'}`);
+  console.log(out.join('\n'));
+  if (flag('--links')) for (const x of links.filter(l => l.link.status === 'unmatched' || l.link.status === 'ambiguous')) console.log(`  ${x.link.status.padEnd(9)} ${x.call.method || '*'} ${x.call.path || x.call.raw || '(runtime URL)'}  ${x.call.file}:${x.call.line}${linkText(x.link).replace(/^ → (unmatched )?/, '  ')}`);
+}
+function linkSummary(links, peerNames, cm, calls, providers) {
+  const count = st => links.filter(x => x.link.status === st).length;
+  const out = [`  Calls matched to endpoints${peerNames.length ? ' (this repo and ' + peerNames.join(', ') + ')' : ''}: ${count('exact')} exact, ${count('prefix')} after a rule, ${count('ambiguous')} ambiguous, ${count('unmatched')} unmatched${count('unmatched') + count('ambiguous') ? ' (list: map --links)' : ''}`];
+  const um = links.filter(x => x.link.status === 'unmatched' && x.call.path).map(x => x.call);
+  for (const sg of cm.suggestRules(um, providers)) out.push(`  Suggestion: ${sg.wouldMatch} of ${sg.of} unmatched calls match ${sg.to} with the prefix ${sg.prefix}. If that is how the base URL works, add the rule { "to": "${sg.to}", "prefix": "${sg.prefix}" }.`);
+  return out;
+}
+// map --workspace: every repo of the product (cloned repos from their code, the rest from their committed contract),
+// joined: UI and service calls to endpoints, events publish to listen, tables used by more than one repo, shared libraries.
+function mapWorkspace(repo, cfg) {
+  const cm = mapModule(); const home = workspaceHome(repo) || repo;
+  const all = [];
+  const selfMap = cm.fresh(repo, { config: { rules: cfg.rules }, contract: true });
+  all.push({ name: selfName(repo, cfg), map: selfMap, contract: cm.contractOf(selfMap), from: 'map' });
+  for (const p of peerMaps(repo, cfg, { build: true })) all.push(p);
+  const providers = all.map(r => ({ repo: r.name, endpoints: r.map ? r.map.endpoints : r.contract.provides })).filter(p => p.endpoints.length);
+  const pairs = new Map(); const links = [];
+  for (const r of all) for (const c of (r.map ? r.map.calls : r.contract.calls)) {
+    const l = cm.matchCall(c, providers, { rules: cfg.rules }, r.name);
+    links.push({ from: r.name, call: { method: c.method, path: c.path, file: c.file || c.from, line: c.line, via: c.via }, ...l });
+    const to = l.endpoint ? l.endpoint.repo : l.candidates ? [...new Set(l.candidates.map(x => x.repo))].join('|') : '?';
+    const k = r.name + ' → ' + to; const v = pairs.get(k) || { exact: 0, prefix: 0, ambiguous: 0, unmatched: 0 }; v[l.status]++; pairs.set(k, v);
+  }
+  const events = new Map();
+  for (const r of all) { for (const t of r.contract.events.publishes) (events.get(t) || events.set(t, { pub: [], sub: [] }).get(t)).pub.push(r.name); for (const t of r.contract.events.listens) (events.get(t) || events.set(t, { pub: [], sub: [] }).get(t)).sub.push(r.name); }
+  const tables = new Map(); for (const r of all) for (const t of r.contract.tables) (tables.get(t.name.toLowerCase()) || tables.set(t.name.toLowerCase(), []).get(t.name.toLowerCase())).push(r.name);
+  const libs = new Map(); for (const r of all) for (const l of r.contract.libs) (libs.get(l.name) || libs.set(l.name, []).get(l.name)).push({ repo: r.name, version: l.version });
+  const result = { builtAt: new Date().toISOString(), repos: all.map(r => ({ name: r.name, from: r.from, endpoints: (r.map ? r.map.endpoints : r.contract.provides).length, calls: (r.map ? r.map.calls : r.contract.calls).length })),
+    links, events: [...events.entries()].map(([topic, v]) => ({ topic, publishers: v.pub, listeners: v.sub })),
+    sharedTables: [...tables.entries()].filter(([, rs]) => new Set(rs).size > 1).map(([name, rs]) => ({ name, repos: [...new Set(rs)] })),
+    sharedLibs: [...libs.entries()].filter(([, rs]) => new Set(rs.map(x => x.repo)).size > 1).map(([name, rs]) => ({ name, uses: rs, versionsDiffer: new Set(rs.map(x => x.version)).size > 1 || undefined })) };
+  const dir = path.join(home, '.ai-kit', 'map'); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'workspace.json'), JSON.stringify(result));
+  if (flag('--json')) { console.log(JSON.stringify(result, null, 2)); return; }
+  const out = [`Workspace map: ${all.length} repo(s) → ${toPosix(path.relative(process.cwd(), path.join(dir, 'workspace.json'))) || '.ai-kit/map/workspace.json'}`];
+  for (const r of result.repos) out.push(`  ${r.name}: ${r.endpoints} endpoint(s), ${r.calls} call(s)${r.from === 'contract' ? ' (from its committed contract: not cloned here)' : ''}`);
+  for (const [k, v] of pairs) if (!k.endsWith('→ ?') || v.unmatched) out.push(`  ${k.replace('→ ?', '→ (no endpoint)')}: ${v.exact} exact, ${v.prefix} after a rule, ${v.ambiguous} ambiguous, ${v.unmatched} unmatched`);
+  const um = links.filter(l => l.status === 'unmatched' && l.call.path).map(l => l.call);
+  for (const sg of cm.suggestRules(um, providers)) out.push(`  Suggestion: ${sg.wouldMatch} of ${sg.of} unmatched calls match ${sg.to} with the prefix ${sg.prefix}: add { "to": "${sg.to}", "prefix": "${sg.prefix}" } to catalog.json "map" "rules" if that is how the base URL works.`);
+  const ev = result.events.filter(e => !e.publishers.length || !e.listeners.length);
+  if (result.events.length) out.push(`  Events: ${result.events.length} topic(s)${ev.length ? `, ${ev.length} with no publisher or no listener in these repos: ${short(ev.map(e => e.topic), 5)}` : ''}`);
+  if (result.sharedTables.length) out.push(`  Tables used by more than one repo: ${short(result.sharedTables.map(t => t.name + ' (' + t.repos.join(', ') + ')'), 5)}`);
+  const differ = result.sharedLibs.filter(l => l.versionsDiffer);
+  if (result.sharedLibs.length) out.push(`  Shared libraries: ${result.sharedLibs.length}${differ.length ? `, ${differ.length} at different versions: ${short(differ.map(l => l.name + ' ' + l.uses.map(u => u.repo + '@' + (u.version || '?')).join('/')), 4)}` : ''}`);
+  console.log(out.join('\n'));
 }
 // ---------------------------------------------------------------- conventions (branch and pull request names)
 // .ai-kit/conventions.json in the repo, else the workspace home's copy. Each type maps a kind of work item to a
@@ -1803,7 +2027,9 @@ function cmdPagesFor() {
   for (const r of res) {
     console.log(`${r.file}: ${r.pages.length ? r.pages.join(', ') : 'no context page anchors or names this file'}`);
     r.lines.slice(0, 12).forEach(l => console.log(`  ${l.file}:${l.line}  ${l.mentioned ? '(names it) ' : ''}${l.text}`));
+    if (r.map && r.map.length) { console.log('  code map:'); r.map.forEach(x => console.log('    ' + x)); }
   }
+  if (res.note) console.log(res.note);
 }
 
 // ---------------------------------------------------------------- find: from a story's words to where the code starts
@@ -2785,7 +3011,7 @@ function cmdMcp() {
 // ---------------------------------------------------------------- main
 const hooks = { 'session-start': hookSessionStart, 'post-edit': hookPostEdit, stop: hookStop, guard: hookGuard };
 const commands = { find: cmdFind, check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
-  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
+  'pages-for': cmdPagesFor, map: cmdMap, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;
@@ -2804,7 +3030,7 @@ else if (hooks[command]) {
   process.exitCode = 0; // a hook must never break the agent
 } else {
   console.log('Usage: node .ai-kit/context-tools.cjs check [--base <ref>] [--staged] [--strict] | status | doctor | readiness [--json]\n' +
-    '       | pages-for <file>... | migrate [--dry-run] | schema-import <schema.sql|schema.json> [--out <dir>] | ci [--base <ref>] | mcp\n' +
+    '       | pages-for <file>... | map [--json] [--links] [--workspace] | migrate [--dry-run] | schema-import <schema.sql|schema.json> [--out <dir>] | ci [--base <ref>] | mcp\n' +
     '       | session-start | post-edit | stop | guard   (agent hooks)');
   process.exitCode = command ? 2 : 0;
 }
