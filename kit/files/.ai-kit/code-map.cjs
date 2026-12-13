@@ -104,6 +104,7 @@ function members(skel, start, end) {
 const unquote = s => { const m = /^\s*(["'`])([\s\S]*)\1\s*$/.exec(s); return m ? m[2] : null; };
 // A string expression: literals joined with +, constant names resolved with `resolve`. Unknown parts → null.
 function evalStr(expr, resolve) {
+  if (!String(expr).trim()) return '';
   const parts = []; let depth = 0, start = 0, q = null;
   for (let i = 0; i < expr.length; i++) {
     const c = expr[i];
@@ -792,7 +793,7 @@ function angular(map, tsFiles, F, repo, opts) {
       for (const h of m.http) {
         let url = h.url;
         if (c.rets) url = url.replace(/\$\{\s*this\.([A-Za-z_$][\w$]*)\s*\([^()]*\)\s*\}/g, (x, k) => { const r = c.rets[k]; const u = r && (/^`/.test(r) ? r.slice(1, -1) : unquote(r)); return u !== null && u !== undefined ? u : x; });
-        if (c.strs) url = url.replace(/\$\{\s*this\.([A-Za-z_$][\w$]*)\s*\}/g, (x, k) => c.strs[k] !== undefined ? c.strs[k] : x).replace(/^this\.([A-Za-z_$][\w$]*)\s*\+/, (x, k) => c.strs[k] !== undefined ? JSON.stringify(c.strs[k]) + ' +' : x);
+        if (c.strs) url = url.replace(/\$\{\s*this\.([A-Za-z_$][\w$]*)\s*\}/g, (x, k) => c.strs[k] !== undefined ? c.strs[k] : x).replace(/^this\.([A-Za-z_$][\w$]*)\s*\+/, (x, k) => c.strs[k] !== undefined ? JSON.stringify(c.strs[k]) + ' +' : x).replace(/^this\.([A-Za-z_$][\w$]*)$/, (x, k) => c.strs[k] !== undefined ? JSON.stringify(c.strs[k]) : x);
         const sh = urlShape(url, null);
         let shape = sh;
         if (sh.dynamic && /^(this\.)?[A-Za-z_$][\w$.]*$/.test(h.url)) shape = { ...sh, expr: h.url };

@@ -28,7 +28,8 @@ Asked as `/ctx-deep` (the menu), `/ctx-deep all`, `/ctx-deep <page>` (`data`, `a
 
 ## Before you start
 - `AGENTS.md` must exist (run `/ctx-create` first). In-depth pages add depth; they do not replace it.
-- Refresh the code map if Graphify is installed: `graphify update .`
+- Refresh the code map: `node .ai-kit/context-tools.cjs map` (and `graphify update .` if Graphify is installed).
+  Read the area's structure from it and `pages-for`; the page you write holds the rules, traps and reasons.
 - Older documentation is a SOURCE, never copied: every line you keep must be confirmed in today's code.
 
 ## 0. Discovery pass (notes only, not committed)

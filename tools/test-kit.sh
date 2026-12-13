@@ -2,7 +2,7 @@
 # End-to-end test of the kit on throwaway repos. Needs git and Node 18+. Usage: bash tools/test-kit.sh
 # Covers: fresh install per tool, all tools, 1.x upgrade + migrate, doctor, hooks (dedupe, stop, guard),
 # schema-import (create, refresh, keep human text, code map), readiness caps, ci, mcp, org sync, hub, product workspace,
-# data checks in check, hooks and doctor, review.
+# data checks in check, hooks and doctor, review, the code map (adapters, cross-repo links, contracts, workspace).
 set -euo pipefail
 KIT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
@@ -508,5 +508,60 @@ echo '{"grill":"light","team":"kept"}' > "$W"; git -C "$L" add -A; git -C "$L" c
 $I "$L" --upgrade >/dev/null 2>&1
 [ ! -e "$L/.github/skills/ctx-bug-start" ] && [ ! -e "$L/.claude/skills/ctx-bug-start" ] && [ ! -e "$L/.agents/skills/ctx-bug-start" ] && [ ! -e "$L/.github/agents/ctx-plan-reviewer.agent.md" ] && [ ! -e "$L/.claude/agents/ctx-plan-reviewer.md" ] && [ ! -e "$L/.agents/skills/ctx-design-review" ] && ok "upgrade from 3.0 removes ctx-bug-start, ctx-plan-reviewer and ctx-design-review" || bad "upgrade from 3.0 leaves removed names"
 grep -q '"team":"kept"' "$W" && ok "upgrade from 3.0 keeps the team's workflow.json" || bad "upgrade from 3.0 keeps workflow.json"
+
+echo "26. Code map (map, pages-for rows, contracts, workspace)"
+M="$T/map"; mkdir -p "$M"
+for d in svc ui; do cp -r "$KIT/tools/fixtures/map/$d" "$M/$d"; git -C "$M/$d" init -q; git -C "$M/$d" config user.email t@e; git -C "$M/$d" config user.name T; done
+$I "$M/svc" --tool claude >/dev/null; $I "$M/ui" --tool copilot >/dev/null
+mkdir -p "$M/ui/.ai-kit" && echo '{"repos":[{"name":"svc","path":"../svc"}]}' > "$M/ui/.ai-kit/map-links.json"
+echo '{"repos":[{"name":"ui","path":"../ui"}]}' > "$M/svc/.ai-kit/map-links.json"
+for d in svc ui; do git -C "$M/$d" add -A; git -C "$M/$d" commit -qm init --no-verify; done
+out=$(cd "$M/svc" && node $CT map); has "$out" "endpoints 5" "map: Spring MVC and JAX-RS endpoints"
+has "$out" "jax-rs" "map: adapters listed"
+has "$out" "entities 2" "map: JPA entities"
+has "$out" "events 2" "map: Kafka publish and listen"
+J="$M/svc/.ai-kit/map/map.json"
+node -e 'const m=require(process.argv[1]); const e=m.endpoints.find(x=>x.handler==="OrderController.one"); const l=m.endpoints.find(x=>x.handler==="OrderController.list"); const i=m.endpoints.find(x=>x.handler==="InvoicesResource.retrieveOne");
+process.exit(l.raw==="/api/orders" && e.raw==="/api/orders/{id}" && e.entities[0]==="Order" && e.services[0]==="OrderService.findOne" && /READ_ORDER/.test(l.permission[0]) && i.raw==="/v1/invoices/{invoiceId}" && /"ORDER"/.test(i.permission[0]) ? 0 : 1)' "$J" && ok "endpoint rows: constant paths, helper methods, permission, service, entity" || bad "endpoint rows"
+node -e 'const m=require(process.argv[1]); const o=m.entities.find(x=>x.name==="Order"); const c=o.columns.map(x=>x.column).join(","); process.exit(o.table==="orders" && c==="id,status_code,customer_id,createdAt" ? 0 : 1)' "$J" && ok "entity: table and columns (transient skipped, join column named)" || bad "entity columns"
+node -e 'const m=require(process.argv[1]); process.exit(m.calls.some(c=>c.kind==="feign"&&c.path==="/api/invoices/{}"&&c.base==="billing") && (m.tests["src/main/java/com/ex/orders/service/OrderServiceImpl.java"]||[]).length ? 0 : 1)' "$J" && ok "Feign call and test links" || bad "Feign call and test links"
+[ -f "$M/svc/.ai-kit/map/contract.json" ] && grep -q '"orders.voided"' "$M/svc/.ai-kit/map/contract.json" && ok "contract.json written with events" || bad "contract.json"
+git -C "$M/svc" status --porcelain -uall | grep -q "contract.json" && ! git -C "$M/svc" status --porcelain -uall | grep -q "map.json\|cache.json" && ok "only contract.json shows for commit" || bad "map files ignored, contract not"
+out=$(cd "$M/ui" && node $CT map --links); has "$out" "screens 3" "map: Angular screens through a lazy module and a wrapped route list"
+has "$out" "3 exact" "UI calls matched to the service's endpoints"
+has "$out" "unmatched GET /invoices/{}" "a call with no endpoint is listed, not guessed"
+has "$out" "environment.reportsUrl: add a rule" "a call on another base URL asks for a rule"
+U="$M/ui/.ai-kit/map/map.json"
+node -e 'const m=require(process.argv[1]); const s=m.screens.find(x=>x.route==="/orders/:orderId"); process.exit(s && s.component==="OrderViewComponent" && s.resolvers[0].name==="OrderResolver" && s.guards.includes("authGuard") && s.calls.some(c=>c.path==="/api/orders/{}") ? 0 : 1)' "$U" && ok "screen: route, component, resolver, guard and its API calls" || bad "screen row"
+node -e 'const m=require(process.argv[1]); process.exit(m.calls.some(c=>c.path==="/api/orders"&&c.method==="GET") && m.calls.some(c=>c.path==="/api/orders/{}/cancel") ? 0 : 1)' "$U" && ok "URLs from class constants, template literals and concatenation" || bad "URL shapes"
+out=$(cd "$M/ui" && node $CT pages-for src/app/orders/order-view/order-view.component.ts); has "$out" "svc POST /api/orders/{}/cancel OrderController.cancel \[exact\]" "pages-for: component calls linked to the other repo's handler"
+has "$out" "order-view.component.spec.ts" "pages-for: the component's test"
+out=$(cd "$M/svc" && node $CT pages-for src/main/java/com/ex/orders/api/OrderController.java); has "$out" "called by: ui:src/app/orders/orders.service.ts (screens" "pages-for: an endpoint's callers in another repo, with their screens"
+has "$out" "no permission check in the handler" "pages-for: says when an endpoint has no permission check"
+printf -- '---\ntype: Context Page\nstatus: draft\ndimension: data\nowner: x\nverified: []\n---\n# Orders\n- Cancelling needs `CANCEL_ORDER`; `orders.status_code` moves to CANCELLED. See `POST /api/orders/{orderId}/cancel`.\n' > "$M/svc/docs-orders.md"; mkdir -p "$M/svc/docs/context"; mv "$M/svc/docs-orders.md" "$M/svc/docs/context/orders.md"
+out=$(cd "$M/svc" && node $CT pages-for src/main/java/com/ex/orders/api/OrderController.java src/main/java/com/ex/orders/domain/Order.java); has "$out" "OrderController.java: docs/context/orders.md" "pages-for: a page naming the endpoint is found for the controller"
+has "$out" "Order.java: docs/context/orders.md" "pages-for: a page naming the table is found for the entity"
+out=$(cd "$M/svc" && node $CT readiness); has "$out" "Code map coverage: 2 of" "readiness: map coverage"
+out=$(cd "$M/svc" && node $CT status); has "$out" "Code map (kit): 5 endpoints" "status shows the map"
+git -C "$M/svc" add -A; git -C "$M/svc" commit -qm map --no-verify
+sed -i 's|@GetMapping("/{id}")|@GetMapping("/by-id/{id}")|' "$M/svc/src/main/java/com/ex/orders/api/OrderController.java"
+out=$(cd "$M/svc" && node $CT check); has "$out" "contract.json is out of date" "check: contract out of date"
+has "$out" "ui calls GET /api/orders/{} (src/app/orders/orders.service.ts" "check: names the other repo's call this change breaks"
+git -C "$M/svc" checkout -q -- src
+out=$(cd "$M/ui" && node $CT map --workspace); has "$out" "ui → svc: 3 exact" "workspace: UI to service links"
+has "$out" "Shared libraries: 0\|Workspace map: 2 repo" "workspace: lists repos"
+rm -rf "$M/svc-gone"; mv "$M/svc" "$M/svc-gone"; mkdir -p "$M/contracts"; cp "$M/svc-gone/.ai-kit/map/contract.json" "$M/contracts/svc.json"
+echo '{"repos":[{"name":"svc","path":"../contracts/svc.json"}]}' > "$M/ui/.ai-kit/map-links.json"
+out=$(cd "$M/ui" && node $CT map --workspace); has "$out" "from its committed contract" "workspace: a repo not cloned comes in through its contract"
+has "$out" "ui → svc: 3 exact" "workspace: links work from the contract alone"
+mv "$M/svc-gone" "$M/svc"
+echo '{"repos":[{"name":"svc","path":"../svc"}],"rules":[{"from":"ui","to":"svc","prefix":"/v1"}]}' > "$M/ui/.ai-kit/map-links.json"
+out=$(cd "$M/ui" && node $CT map --links); has "$out" "1 after a rule" "a prefix rule matches /invoices to /v1/invoices"
+has "$out" "3 exact" "calls that match as written still match with a rule"
+touch "$M/ui/src/app/orders/orders.service.ts"; t0=$(date +%s%N); (cd "$M/ui" && node $CT pages-for src/app/orders/orders.service.ts >/dev/null); ms=$(( ($(date +%s%N)-t0)/1000000 ))
+[ "$ms" -lt 3000 ] && ok "pages-for refreshes the map incrementally (${ms} ms)" || bad "pages-for refresh too slow (${ms} ms)"
+grep -q "map --quiet --no-contract" "$M/svc/.githooks/graph-refresh" && ok "git hooks refresh the map" || bad "git hooks refresh the map"
+P=$(mktemp -d); cp "$KIT/tools/fixtures/map/py/ledger.py" "$P/"; git -C "$P" init -q; node -e 'const cm=require(process.argv[1]); const m=cm.build(process.argv[2],{write:false}); process.exit(JSON.stringify(m.symbols["ledger.py"]).includes("Ledger")&&JSON.stringify(m.symbols["ledger.py"]).includes("settle")?0:1)' "$KIT/kit/files/.ai-kit/code-map.cjs" "$P" && ok "symbol index for any language (Python)" || bad "symbol index (Python)"; rm -rf "$P"
+grep -q "Code map first" "$M/svc/.claude/skills/ctx-create/SKILL.md" && ok "ctx-create runs the map first and writes knowledge only" || bad "ctx-create map step"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

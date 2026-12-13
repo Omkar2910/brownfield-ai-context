@@ -533,6 +533,7 @@ function runCheck(repo, { base, strict } = {}) {
     for (const p of productAnchors(repo)) if (!a.files.some(f => p.re.test(f))) warnings.push(`${p.file}:${p.line}  a product page anchors a file this repo no longer has: update the page in the home repo`);
   }
   for (const w of ownershipFindings(repo, home, a.changed)) warnings.push(w);
+  if (!flag('--no-map')) for (const w of contractFindings(repo, a.changed)) warnings.push(w);
   // Product flows are contracts between repos: hand-offs, not one repo's internals (those go in its area page).
   for (const f of a.ctx.contextFiles.filter(x => /^context\/flows\/[^/]+\.md$/.test(x))) {
     let t = ''; try { t = readText(repo, f); } catch { continue; }
@@ -649,7 +650,9 @@ function statusLines(repo) {
   const active = activeChanges(repo);
   out.push(`  Active OpenSpec changes: ${active.length ? active.join(', ') : 'none'}`);
   const g = graphState(repo);
-  out.push(`  Code map (Graphify): ${!g ? 'not built' : g.stale ? `stale (built ${g.built}, HEAD ${g.head}): run graphify update .` : `up to date${g.built ? ` (${g.built})` : ''}`}`);
+  const km = mapModule() && mapModule().load(repo);
+  out.push(`  Code map (kit): ${km ? `${km.stats.endpoints} endpoints, ${km.stats.screens} screens, ${km.stats.entities} entities, ${km.stats.calls} calls (built ${ago(km.builtAt)})` : `not built (run: ${toolCmd} map)`}`);
+  out.push(`  Graphify graph: ${!g ? 'not built' : g.stale ? `stale (built ${g.built}, HEAD ${g.head}): run graphify update .` : `up to date${g.built ? ` (${g.built})` : ''}`}`);
   out.push(`  ${orgLine(orgState(repo)) || 'Org rules: none synced (install.mjs <repo> --org <org-context> adds them)'}`);
   const last = lastHookRuns(repo);
   out.push(`  Agent hooks: ${Object.keys(last).length ? Object.entries(last).map(([e, r]) => `${e} ${ago(r.t)} (${r.harness})`).join(', ') : `no run recorded in this clone (run: ${toolCmd} doctor)`}`);
@@ -1162,6 +1165,7 @@ function computeReadiness(repo) {
   const archivedDesigns = (() => { try { return fs.readdirSync(path.join(repo, 'openspec', 'changes', 'archive')).filter(d => fs.existsSync(path.join(repo, 'openspec', 'changes', 'archive', d, 'design.md'))).length; } catch { return 0; } })();
   const ruleFiles = a.ctx.contextFiles.filter(f => f.startsWith('.github/instructions/') || f.startsWith('.claude/rules/')).length;
   const g = graphState(repo);
+  const coverage = mapCoverage(repo, a.ctx.contextFiles);
 
   const rows = cfg.dimensions.map(d => {
     const mine = pages.filter(p => p.dimension === d.id);
@@ -1172,12 +1176,13 @@ function computeReadiness(repo) {
     let measured = null;
     if (d.id === 'code-understanding') {
       const agents = a.agentsMd;
-      cap = !agents ? 0 : (ruleFiles || g) ? 3 : 2;
+      cap = !agents ? 0 : (ruleFiles || g || coverage) ? 3 : 2;
       const agentsNamesCode = (() => { try { return pageNames(fs.readFileSync(path.join(repo, 'AGENTS.md'), 'utf8')).length > 0; } catch { return false; } })();
-      if (agents && ruleFiles && g && !g.stale && (agentsNamesCode || a.ctx.anchors.some(x => x.file === 'AGENTS.md'))) cap = 4;
+      if (agents && ruleFiles && ((g && !g.stale) || coverage) && (agentsNamesCode || a.ctx.anchors.some(x => x.file === 'AGENTS.md'))) cap = 4;
       if (agents && agents.lines > MAX_AGENTS_LINES) cap = Math.min(cap, 3);
       if (cap === 4 && ratings[d.id] && ratings[d.id].independent) cap = 5;
-      evidence = [agents ? `AGENTS.md ${agents.lines} lines` : 'no AGENTS.md', `${ruleFiles} rule file(s)`, g ? (g.stale ? 'code map stale' : 'code map current') : 'no code map'];
+      evidence = [agents ? `AGENTS.md ${agents.lines} lines` : 'no AGENTS.md', `${ruleFiles} rule file(s)`, g ? (g.stale ? 'Graphify graph stale' : 'Graphify graph current') : 'no Graphify graph',
+        coverage ? `code map: ${coverage.counts}; ${coverage.named} of ${coverage.total} entry-point files named by a page` : 'no code map (run: map)'];
     }
     if (d.id === 'domain' && specs) { cap = Math.max(cap, 3); evidence.push(`${specs} OpenSpec spec(s)`); }
     if (d.id === 'decisions' && archivedDesigns) { cap = Math.max(cap, 2); evidence.push(`${archivedDesigns} archived design(s)`); }
@@ -1211,7 +1216,7 @@ function computeReadiness(repo) {
     return { ...r, how };
   });
   return { repo: path.basename(repo), config: cfg.source, total, band: band.name, rows, gaps,
-    alwaysOnTokens: a.agents.tokens, alwaysOnBudget: ALWAYS_ON_TOKENS, pages };
+    alwaysOnTokens: a.agents.tokens, alwaysOnBudget: ALWAYS_ON_TOKENS, pages, coverage: coverage || undefined };
 }
 function readinessLines(result) {
   const out = [`Context readiness: ${result.repo}  (weights: ${result.config})`, '',
@@ -1220,6 +1225,11 @@ function readinessLines(result) {
   out.push('', `Total: ${result.total} / 100 · ${result.band}`);
   if (result.rows.some(r => r.provisional)) out.push('* not assessed yet: provisional, at most 3 (run /ctx-assess)');
   out.push(`Always-loaded context: ≈ ${result.alwaysOnTokens} tokens (budget ${result.alwaysOnBudget}). A high score with a large always-loaded size is a warning sign.`);
+  const cv = result.coverage;
+  if (cv) {
+    out.push(`Code map coverage: ${cv.named} of ${cv.total} files with endpoints, screens, entities or services are named by a context page (${cv.total ? Math.round(cv.named / cv.total * 100) : 0}%).`);
+    if (cv.gaps.length) out.push(`  Least covered folders: ${cv.gaps.map(g => `${g.dir} (${g.named}/${g.total})`).join(', ')}. The map already says where things are; pages there should hold the rules, traps and reasons.`);
+  }
   if (result.gaps.length) { out.push('Biggest gaps:'); result.gaps.forEach(r => out.push(`  - ${r.label}: ${r.points} of ${r.weight} points. ${r.how}`)); }
   return out;
 }
@@ -1228,6 +1238,56 @@ function cmdReadiness() {
   console.log(flag('--json') ? JSON.stringify(result, null, 2) : readinessLines(result).join('\n'));
 }
 
+// The committed contract (.ai-kit/map/contract.json) against the code now: out of date, and what other repos use that
+// this change removes (an endpoint their calls match, a topic they listen to). Only when the contract exists and the
+// change touches code, so repos that do not use the map pay nothing.
+function contractFindings(repo, changed) {
+  const cm = mapModule(); const cp = path.join(repo, '.ai-kit', 'map', 'contract.json');
+  if (!cm || !exists(cp)) return [];
+  if (changed && changed.length && !changed.some(f => /\.(java|kt|ts|tsx|js|jsx|py|cs|go)$/.test(f) || /(pom\.xml|build\.gradle|package\.json)$/.test(f))) return [];
+  const before = readJson(cp); if (!before) return [];
+  const cfg = mapConfig(repo); const name = selfName(repo, cfg);
+  let map; try { map = cm.fresh(repo, { config: { rules: cfg.rules }, contract: false }); } catch { return []; }
+  const now = cm.contractOf(map); const out = [];
+  if (JSON.stringify({ ...now, version: 0 }) !== JSON.stringify({ ...before, version: 0 })) out.push(`.ai-kit/map/contract.json is out of date with the code (endpoints, calls, events, tables or libraries changed). Run: ${toolCmd} map, and commit it`);
+  for (const p of peerMaps(repo, cfg)) {
+    const calls = p.map ? p.map.calls : p.contract.calls;
+    for (const c of calls) {
+      if (!c.path) continue;
+      const was = cm.matchCall(c, [{ repo: name, endpoints: before.provides }], { rules: cfg.rules }, p.name);
+      if (was.status !== 'exact' && was.status !== 'prefix') continue;
+      const is = cm.matchCall(c, [{ repo: name, endpoints: map.endpoints }], { rules: cfg.rules }, p.name);
+      if (is.status !== 'exact' && is.status !== 'prefix') out.push(`${p.name} calls ${c.method || '*'} ${c.path} (${c.file || c.from}${c.line ? ':' + c.line : ''}), which matched ${was.endpoint.handler}; this change removes or changes that endpoint`);
+    }
+    const gone = before.events.publishes.filter(t => !now.events.publishes.includes(t));
+    for (const t of gone) if ((p.contract.events.listens || []).includes(t)) out.push(`${p.name} listens to ${t}; this change stops publishing it`);
+  }
+  return out.slice(0, 20);
+}
+// Which entry-point files (endpoints, routed screens, entities, UI services) a context page names, by the names the
+// map knows for them. Uses the map only if it was built (readiness never builds it).
+function mapCoverage(repo, contextFiles) {
+  const cm = mapModule(); if (!cm || !exists(path.join(repo, '.ai-kit', 'map', 'map.json'))) return null;
+  let map; try { map = cm.fresh(repo, { config: { rules: mapConfig(repo).rules }, contract: false }); } catch { return null; }
+  const names = [];
+  for (const p of namePages(repo, contextFiles, workspaceHome(repo))) for (const n of pageNames(p.text)) names.push(n);
+  const nameSet = new Set(names.map(n => n.name.split('.')[0]));
+  const files = new Map(); const add = (f, ns) => { if (!f) return; if (!files.has(f)) files.set(f, { words: new Set(), endpoints: [], tables: [] }); const o = files.get(f); for (const w of ns.words || []) o.words.add(w); o.endpoints.push(...(ns.endpoints || [])); o.tables.push(...(ns.tables || [])); };
+  for (const e of map.endpoints) add(e.file, { words: [e.handler.split('.')[0]], endpoints: [e.path] });
+  for (const e of map.entities) add(e.file, { words: [e.name], tables: [e.table.toLowerCase()] });
+  for (const c of map.components) if (c.routes.length) add(c.file, { words: [c.name] });
+  for (const sv of map.services) add(sv.file, { words: [sv.name] });
+  let named = 0; const byDir = new Map();
+  for (const [f, ns] of files) {
+    const fnm = fileNames(f);
+    const hit = [...ns.words].some(w => nameSet.has(w)) || fnm.words.some(w => nameSet.has(w)) || names.some(n => n.name === f || n.name.endsWith('/' + fnm.base) || mapNameHit({ words: [], endpoints: ns.endpoints, tables: ns.tables }, n));
+    if (hit) named++;
+    const dir = path.posix.dirname(f).split('/').slice(0, 6).join('/');
+    const d = byDir.get(dir) || { dir, total: 0, named: 0 }; d.total++; if (hit) d.named++; byDir.set(dir, d);
+  }
+  const s = map.stats;
+  return { total: files.size, named, counts: `${s.endpoints} endpoints, ${s.screens} screens, ${s.entities} entities`, gaps: [...byDir.values()].filter(d => d.named < d.total).sort((x, y) => (y.total - y.named) - (x.total - x.named)).slice(0, 5) };
+}
 // ---------------------------------------------------------------- pages-for
 // In a product workspace, the home repo's pages (flows, platform rules) anchor into member repos as
 // `<repo>:<path>`. These are the product lines about a member repo's files.
@@ -1404,8 +1464,10 @@ function mapRows(mctx, rel) {
   }
   for (const c of f.components || []) {
     rows.push(`component ${c.name}${c.selector ? ' <' + c.selector + '>' : ''}` + (c.routes.length ? ` · routes: ${short(c.routes, 3)}` : ' · no route (used inside other screens)') + (c.template ? ` · template: ${c.template}` : '') + (c.services.length ? ` · services: ${short(c.services)}` : ''));
-    for (const call of c.calls.slice(0, 8)) rows.push(`  calls ${call.method || '*'} ${call.path || call.raw || '(runtime URL)'} via ${call.via}${linkText(linkCall(mctx, call))}`);
-    if (c.calls.length > 8) rows.push(`  … ${c.calls.length - 8} more calls`);
+    // its own calls, and those of the resolvers on its routes
+    const seen = new Set(); const calls = c.calls.concat(map.screens.filter(x => x.componentFile === rel).flatMap(x => x.calls)).filter(x => { const k = (x.method || '') + (x.path || x.raw) + x.via; if (seen.has(k)) return false; seen.add(k); return true; });
+    for (const call of calls.slice(0, 8)) rows.push(`  calls ${call.method || '*'} ${call.path || call.raw || '(runtime URL)'} via ${call.via}${linkText(linkCall(mctx, call))}`);
+    if (calls.length > 8) rows.push(`  … ${calls.length - 8} more calls`);
     names.words.push(c.name); if (c.selector) names.words.push(c.selector);
   }
   for (const s of f.services || []) {
@@ -2966,7 +3028,7 @@ function cmdCi() {
 
 // ---------------------------------------------------------------- mcp (stdio server, newline-delimited JSON-RPC)
 const MCP_TOOLS = [
-  { name: 'context_for_files', description: 'Context pages and lines that describe the given files (anchored to them). Call before editing a file to learn its rules, and after editing to know which context lines to re-check.',
+  { name: 'context_for_files', description: 'For each file: the context pages and lines about it, and its code map rows (endpoints with permission, services and callers; screens with routes and API calls; entities with tables; tests). Call before editing a file to learn where it sits and its rules, and after editing to know which context lines to re-check.',
     inputSchema: { type: 'object', properties: { files: { type: 'array', items: { type: 'string' }, description: 'Repo-relative file paths' } }, required: ['files'] } },
   { name: 'context_check', description: 'Run the context check: broken anchors (errors), context whose code changed (warnings), size budget.',
     inputSchema: { type: 'object', properties: { base: { type: 'string', description: 'Optional git ref to compare with, e.g. origin/main' } } } },

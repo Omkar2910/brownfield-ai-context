@@ -1,0 +1,4 @@
+<project><properties><shared.version>2.4.0</shared.version></properties><dependencies>
+<dependency><groupId>com.ex</groupId><artifactId>shared-money</artifactId><version>${shared.version}</version></dependency>
+<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+</dependencies></project>
