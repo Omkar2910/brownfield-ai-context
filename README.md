@@ -6,7 +6,8 @@ keeps the parts that matter in plain files any agent can read:
 
 - small context files the agent reads, and reviewed in-depth pages it opens when a task needs them, every
   fact naming the code it describes, with a check that warns when a change removes it;
-- a **Graphify** code map it can query;
+- a **code map** generated from the code (endpoints, screens, entities, calls across repos, tests), returned for
+  the files in hand by one lookup ([docs/design/CODE-MAP.md](docs/design/CODE-MAP.md)), and optionally a **Graphify** graph;
 - **OpenSpec** (its default workflow) to agree on the plan before code, with a fresh-eyes review of every
   plan and tasks written test-first;
 - reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-context** agent, and **checks** (git hook, pull request check, agent
@@ -74,7 +75,7 @@ docs/video/         video script and images per version (3.0/)
 
 ## Status
 
-Kit 3.1.0-alpha.1. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
+Kit 3.1.0-alpha.2. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
 Agent hooks are preview features in VS Code; the git hook, the pull request check and the skills work without
 them, and `context-tools.cjs doctor` shows whether they run. The MCP server is a preview.
 Last updated November 2026. MIT licence.

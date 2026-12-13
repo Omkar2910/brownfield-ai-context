@@ -95,6 +95,9 @@ function members(skel, start, end) {
     else if (c === '{' && depth === 0) {
       const header = topLevel(skel.slice(hs, i));
       const close = matchClose(skel, i);
+      // a type, not a body: `Observable<{ id: number }>` or `foo(): { id: number } {`
+      const angles = (header.replace(/=>/g, '').match(/</g) || []).length - (header.replace(/=>/g, '').match(/>/g) || []).length;
+      if (angles > 0 || /\)\s*:\s*$/.test(header) || /:\s*$/.test(header) && !/[=]/.test(header)) { i = close; continue; }
       if (/[^=!<>]=[^=>]/.test(header) && !/=>\s*$/.test(header)) { i = close; continue; } // initializer block of a field
       out.push({ hs, he: i, bs: i, be: close }); i = close; hs = close + 1;
     } else if (c === ';' && depth === 0) { out.push({ hs, he: i, bs: null, be: null }); hs = i + 1; }
@@ -322,11 +325,11 @@ const NG_DECOS = ['Component', 'Injectable', 'NgModule', 'Directive', 'Pipe'];
 function tsFacts(src) {
   const { code, skel } = mask(src, 'ts');
   const line = lineIndex(src);
-  const imports = {};
+  const imports = {}, aliases = {};
   for (const m of code.matchAll(/\bimport\s+(?:type\s+)?([\s\S]*?)\s*from\s*['"]([^'"]+)['"]/g)) {
     const spec = m[2]; const what = m[1];
     const br = /\{([\s\S]*)\}/.exec(what);
-    if (br) for (const part of br[1].split(',')) { const p = part.trim().replace(/^type\s+/, ''); if (!p) continue; const as = /^(\w+)\s+as\s+(\w+)$/.exec(p); imports[as ? as[2] : p] = spec; }
+    if (br) for (const part of br[1].split(',')) { const p = part.trim().replace(/^type\s+/, ''); if (!p) continue; const as = /^(\w+)\s+as\s+(\w+)$/.exec(p); imports[as ? as[2] : p] = spec; if (as) aliases[as[2]] = as[1]; }
     const def = /^([A-Za-z_$][\w$]*)\s*(,|$)/.exec(what.trim()); if (def) imports[def[1]] = spec;
   }
   const decos = [];
@@ -361,6 +364,12 @@ function tsFacts(src) {
         continue;
       }
       if (type || fieldName) out.push([type || ('this.' + fieldName), meth, line(s + m.index)]);
+    }
+    for (const m of body.matchAll(/\bthis\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/g)) out.push(['this', m[1], line(s + m.index)]); // same-class call
+    // an HttpClient returned by a helper: this.httpWithoutErrors().get(...)
+    for (const m of body.matchAll(/\bthis\s*\.\s*([A-Za-z_$]*[Hh]ttp[\w$]*)\s*\(\s*\)\s*\.\s*(get|post|put|patch|delete|head)\s*(?:<[^()]*?>)?\s*\(/g)) {
+      const open = s + m.index + m[0].length - 1; const close = matchClose(skel, open); const args = splitTop(code, skel, open + 1, close);
+      if (args[0]) http.push({ method: m[2].toUpperCase(), url: args[0].text.replace(/\s+/g, ' ').slice(0, 300), line: line(s + m.index) });
     }
     return { calls: out, http };
   }
@@ -445,7 +454,7 @@ function tsFacts(src) {
   for (const f of fns) symbols.push([f.name, 'function', f.line]);
   for (const m of skel.matchAll(/^export\s+(?:interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm)) symbols.push([m[1], 'type', line(m.index)]);
   symbols.sort((a, b) => a[2] - b[2]);
-  return { lang: 'ts', imports, classes, fns, routeArrays: routeArrays.length ? routeArrays : undefined, symbols };
+  return { lang: 'ts', imports, aliases: Object.keys(aliases).length ? aliases : undefined, classes, fns, routeArrays: routeArrays.length ? routeArrays : undefined, symbols };
 }
 function parseRoutes(code, skel, open, line) {
   const close = matchClose(skel, open); const out = [];
@@ -777,8 +786,9 @@ function angular(map, tsFiles, F, repo, opts) {
   const fnAt = new Map();
   for (const rel of tsFiles) { const f = F(rel); for (const c of f.classes || []) { if (!classAt.has(c.name)) classAt.set(c.name, []); classAt.get(c.name).push({ rel, cls: c, f }); } for (const fn of f.fns || []) { if (!fnAt.has(fn.name)) fnAt.set(fn.name, []); fnAt.get(fn.name).push({ rel, fn, f }); } }
   // the class a name refers to in a file: its import, else the only one in the repo
-  const lookup = (name, fromRel, idx) => {
-    const f = F(fromRel); const spec = f && f.imports && f.imports[name];
+  const lookup = (name0, fromRel, idx) => {
+    const f = F(fromRel); const spec = f && f.imports && f.imports[name0];
+    const name = (f && f.aliases && f.aliases[name0]) || name0;
     const list = idx.get(name) || [];
     if (spec) { const target = resolveTs(fromRel, spec, fileSet, tsPaths); const hit = list.find(x => x.rel === target); if (hit) return hit; }
     const local = list.find(x => x.rel === fromRel); if (local) return local;
@@ -808,15 +818,14 @@ function angular(map, tsFiles, F, repo, opts) {
     const direct = svcCalls.get(svc.cls.name + '.' + meth + '@' + svc.rel) || [];
     const m = svc.cls.methods.find(x => x.name === meth); if (!m) return direct;
     const more = [];
-    for (const [t, mm] of m.calls) { if (t === 'this.' + mm || t.startsWith('this.')) { if (t === 'this.' + mm.split('.')[0]) continue; } }
-    for (const [t, mm] of m.calls) if (/^this\./.test(t) && !svc.cls.fields[t.slice(5)]) { /* this.helper(): same class */ more.push(...httpOfMethod(svc, t.slice(5) === mm ? mm : mm, seen)); }
+    for (const [t, mm] of m.calls) if (t === 'this') more.push(...httpOfMethod(svc, mm, seen)); // this.helper(): same class
     return direct.concat(more);
   };
   // what a class or function calls, through injected services, down to HTTP calls
   function reach(calls, fromRel) {
     const services = new Set(); const http = [];
     for (const [type, meth] of calls) {
-      if (type.startsWith('this.')) continue;
+      if (type === 'this' || type.startsWith('this.')) continue;
       const svc = lookup(type, fromRel, classAt); if (!svc) continue;
       services.add(type);
       for (const h of httpOfMethod(svc, meth)) http.push({ ...h, viaService: type + '.' + meth });
