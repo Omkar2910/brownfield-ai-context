@@ -1,0 +1,108 @@
+---
+name: ctx-story
+description: Do a user story, bug or task end to end in this one chat - read the work item, find the code, list what is still unknown, ask the person only what would change the plan, show a short plan, build it tests first, get a fresh-eyes review, and draft the pull request. Use when asked to "start story <id>", "do this story", "fix bug <id>", "pick up <work item>" or "implement this".
+---
+
+# Story
+
+Goal: the change a careful developer on this team would make, at close to the cost of a plain agent. You
+work the way you normally would. This skill adds three things a plain agent skips: it asks the questions that
+change the result, it shows a short plan before a risky change, and it gets a fresh-eyes review at the end.
+Everything happens in this chat. There is no story pack and no plan file, and no separate session per phase.
+
+**Team settings:** read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missing key takes
+the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (auto), `openspec` (off),
+`sensitivePaths` ([]), `baseBranch` (ask once), `learning` (propose, at most 3).
+
+## 1. Read
+- The work item: if an Azure DevOps, Jira or GitHub tool is connected, read it (title, description,
+  acceptance criteria, comments). Otherwise ask the person to paste it. Restate it in 2 to 4 lines and number
+  the acceptance checks (AC1, AC2...).
+- `AGENTS.md` of each repo you may change (and the home repo's, in a product workspace). Open a file it
+  points to only when this story needs it.
+- The code. Search the way you normally would: names from the work item, the screen text, the endpoint, the
+  table. Follow calls across repos open in the window (a UI's HTTP call to the service's endpoint). Stop
+  exploring once you can name the files to change, the tests to add, and who else uses what you change.
+  Do not read whole context folders or past stories.
+
+## 2. Keep an uncertainty ledger
+While you read, list what you still do not know. Keep it short and in your head or a scratch note. Do not
+show it in full unless asked. For each item, note:
+- **Impact:** high (the answer changes which files, data or behaviour you produce), medium (it changes a
+  detail you can state and the person can correct), or low (any sensible choice works).
+- **Kind:** is it a *sensitive* kind? Permissions and roles, data and migrations (including what happens to
+  existing rows), API or event contracts other code relies on, money and amounts, personal data.
+
+Answer what the code can answer, and remember where you found it ("from `LoanService.close`").
+
+## 3. Ask what changes the plan
+| Item | What you do |
+| --- | --- |
+| High impact, the code cannot answer it | Ask |
+| Sensitive kind | Always ask, even when you think you know. Say what you would do and why. |
+| Medium impact | Do not ask. Write it in the plan as an assumption the person can correct. |
+| Low impact | Decide, and move on |
+
+- Ask in rounds of up to 5 questions, most important first. With `questions: popup` and a question tool (VS
+  Code's ask-questions tool, Claude Code's `AskUserQuestion`), ask each one as a prompt with 2 to 4 options
+  you found in the code, your recommendation first. Otherwise ask them as one numbered list.
+- There is no cap on rounds. An answer can open a new question: ask it in the next round. Stop when no open
+  item would change the plan. A small story often needs no question at all; do not invent one.
+- Edge cases a work item leaves open are the usual high-impact items: an invalid or partial row in an
+  import, an empty list, a record in a state the work item does not mention, a user without permission.
+  Ask what should *happen*, not only whether to reject it.
+- **No person in the chat** (a cloud or background agent): take the most reasonable answer for each item and
+  list every one under "Assumptions" in the plan and the pull request text.
+
+## 4. Plan in the chat
+5 to 10 lines: what changes in each file (with links), the tests you add first, the assumptions from step 3,
+and the branch name. With `.ai-kit/conventions.json` (here or in the home repo), get the branch name and pull
+request title from `node .ai-kit/context-tools.cjs conventions name --type <type> --id <id> --summary "<what
+changes>"`.
+
+**When to wait for a yes** (`planStop`):
+- `sensitive` (default): wait only if the change touches a sensitive kind from step 2, a path in
+  `sensitivePaths`, or more than one repo. Otherwise say "Starting now; stop me if this is wrong" and go on.
+- `always`: wait every time. `never`: go on unless the person said to wait.
+
+**OpenSpec** (only when `openspec` is `on` and the repo has `openspec/`): write the plan as an OpenSpec change
+instead, following `references/openspec.md`. Otherwise do not create OpenSpec files.
+
+## 5. Build
+- Create the branch from the base branch, if the person has not already. Never push.
+- Tests first where the code has a test seam: write the test, see it fail, write the code. For a bug, the
+  first test reproduces it.
+- While building, run only the tests related to the files you change. Run the full test command from
+  `AGENTS.md` once at the end. Fix what this change broke; report failures that were there before.
+- Follow `AGENTS.md`, the rule files that apply to the files you change, and the patterns of the
+  neighbouring code (the same permission check, error format and naming).
+- A request mid-story that is not part of it: say so in one line and ask whether to add it, park it, or do
+  it later on its own branch. One pull request, one piece of work.
+
+## 6. Fresh-eyes review
+`review`: `auto` (default) runs it for every story except a small one (one or two files in one layer, with no
+API, data or permission change); `on` always; `off` never, unless the person asks.
+- Run the `ctx-reviewer` agent as a subagent, giving it only the work item text, the repo, the base branch
+  and the acceptance checks. Do not pass your chat or your reasoning: it must judge the diff on its own.
+- Also run `ctx-security` when the story is a security fix or the change touches a sensitive kind or a
+  `sensitivePaths` entry.
+- No subagents in this tool (for example Codex): tell the person to open a new chat and run `ctx-reviewer`
+  (or its skill) on the branch, and carry on with step 7 while they do.
+- Fix every Blocker. Show Should-fix items and fix the ones the person picks. Never write "approved".
+
+## 7. Finish
+- Pull request text: the work item link (from `conventions name`, such as `AB#48213`), what changed and why,
+  each acceptance check with the test that covers it, the assumptions, the review findings and what was done
+  about them, and how it was tested.
+- **Learn** (`learning`; `off` skips this): look back for corrections the person made and review findings
+  they accepted. Draft at most `maxPerStory` (default 3) lines for `AGENTS.md` or a rule file, each as
+  `ctx-learn` writes it: one line, its reason, and the code it names. Ask keep / change / drop for each and
+  save only what they keep. Nothing from your own guess, and nothing that is about this story only.
+- The person commits, pushes and opens the pull request. If they ask you to, show each command first.
+
+## Finish
+End your reply with this block, filled in:
+- **What changed:** files changed and tests added, as links; the branch.
+- **Checks:** tests run (related and full) and their result; review findings by severity; questions asked
+  and assumptions made.
+- **Next:** what the person does next (review the diff, commit, push, open the pull request).

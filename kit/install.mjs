@@ -30,6 +30,8 @@
 //                         readiness weights; --upgrade re-syncs from the path recorded in .ai-kit/kit.json
 //   --source <url>        optional: where your team keeps its copy of the kit (an internal repo), recorded in
 //                         .ai-kit/kit.json so people know where upgrades come from. Nothing is recorded without it.
+//   --with <a,b>|all      optional kit parts beyond the thin default (kit/optional/): the 3.x story skills and agents,
+//                         in-depth pages, the UI mapper and the rest. Recorded in .ai-kit/kit.json, so --upgrade keeps them.
 //   --dry-run             show what would happen, change nothing
 //   --no-git-hook         do not set up the git hooks
 //
@@ -49,7 +51,7 @@ const filesDir = path.join(kitDir, 'files');
 const args = process.argv.slice(2).flatMap(a => /^--[a-z-]+=/.test(a) ? a.split(/=(.*)/s).slice(0, 2) : [a]);
 const opt = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
 const has = n => args.includes(n);
-const VALUE_FLAGS = ['--tool', '--create-hub', '--create-org', '--org', '--ci', '--create-workspace', '--workspace', '--source'];
+const VALUE_FLAGS = ['--tool', '--create-hub', '--create-org', '--org', '--ci', '--create-workspace', '--workspace', '--source', '--with'];
 const dry = has('--dry-run');
 let target = args.find((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1]));
 let homeMode = false; // true while setting up a product workspace's home repo
@@ -180,6 +182,20 @@ function forTool(t, rel, text) {
 }
 // The kit's agents, and the names earlier versions used (an upgrade removes those).
 const KIT_AGENTS = ['ctx-dev', 'ctx-researcher', 'ctx-reviewer', 'ctx-security', 'ctx-context', 'ctx-plan-reviewer', 'ctx-ui-mapper'];
+// Optional parts (kit/optional/skills/<name>/, kit/optional/agents/<name>.agent.md): installed only with --with,
+// or when an earlier install recorded them in .ai-kit/kit.json "extras".
+const optDir = path.join(kitDir, 'optional');
+const OPTIONAL_SKILLS = (() => { try { return fs.readdirSync(path.join(optDir, 'skills')).filter(n => n.startsWith(KIT_PREFIX)); } catch { return []; } })();
+const OPTIONAL_AGENTS = (() => { try { return fs.readdirSync(path.join(optDir, 'agents')).filter(n => n.endsWith('.agent.md')).map(n => n.replace('.agent.md', '')); } catch { return []; } })();
+const OPTIONAL = [...OPTIONAL_SKILLS, ...OPTIONAL_AGENTS];
+const withArg = opt('--with');
+if (has('--with') && !withArg) { console.log(`--with needs a list: all, or any of ${OPTIONAL.join(', ')}`); process.exit(1); }
+const asked = withArg ? (withArg.trim() === 'all' ? OPTIONAL : withArg.split(',').map(x => x.trim()).filter(Boolean)) : [];
+const unknownExtras = asked.filter(x => !OPTIONAL.includes(x));
+if (unknownExtras.length) { console.log(`--with: unknown part(s) ${unknownExtras.join(', ')}. Choose from: all, ${OPTIONAL.join(', ')}`); process.exit(1); }
+const previousExtras = stampObj && Array.isArray(stampObj.extras) ? stampObj.extras.filter(x => OPTIONAL.includes(x)) : [];
+// A team that had a 3.x kit (no "extras" recorded) keeps the parts it had on --upgrade only if it asks; see the note below.
+const extras = [...new Set([...previousExtras, ...asked])].sort();
 const OLD_AGENTS = ['ctx-lead', 'ctx-pr-reviewer', 'ctx-security-reviewer', 'ctx-steward', 'ctx-design-reviewer'];
 // Codex has no custom agents: each kit agent (except ctx-context) becomes a skill there.
 function agentAsSkill(text, name = 'ctx-design-review') {
@@ -190,8 +206,12 @@ function agentAsSkill(text, name = 'ctx-design-review') {
 
 // Every file to place, for every tool: [destRel, text]
 const plan = [];
-for (const src of walk(filesDir)) {
-  const rel = path.relative(filesDir, src).split(path.sep).join('/');
+const sources = walk(filesDir).map(src => [src, path.relative(filesDir, src).split(path.sep).join('/')]);
+for (const x of extras) {
+  if (OPTIONAL_SKILLS.includes(x)) for (const src of walk(path.join(optDir, 'skills', x))) sources.push([src, `.github/skills/${x}/` + path.relative(path.join(optDir, 'skills', x), src).split(path.sep).join('/')]);
+  if (OPTIONAL_AGENTS.includes(x)) sources.push([path.join(optDir, 'agents', x + '.agent.md'), `.github/agents/${x}.agent.md`]);
+}
+for (const [src, rel] of sources) {
   let text = fs.readFileSync(src, 'utf8');
   if (rel.startsWith('.githooks/') || rel.endsWith('.cjs')) text = text.replace(/\r\n/g, '\n'); // sh needs LF even if the kit was cloned with CRLF
   if (rel.startsWith('.github/skills/')) {
@@ -223,6 +243,13 @@ log('');
 if (upgrade && !memberOf) {
   for (const p of ['.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs']) rm(p);
   for (const a of OLD_AGENTS) { rm(`.github/agents/${a}.agent.md`); rm(`.claude/agents/${a}.md`); rm(`.agents/skills/${a}`); } // renamed in 3.0
+  // 4.0: kit skills and agents that are not part of this install (the thin default plus --with extras) go.
+  const planned = new Set(plan.map(([d]) => d.split('/').slice(0, 3).join('/')));
+  const KNOWN = [...new Set([...OPTIONAL, ...KIT_AGENTS, 'ctx-design-review'])];
+  const dropped = [];
+  for (const n of KNOWN) for (const p of [...Object.values(SKILL_DIRS).map(d => `${d}/${n}`), `.github/agents/${n}.agent.md`, `.claude/agents/${n}.md`])
+    if (!planned.has(p) && rm(p)) dropped.push(n);
+  if (dropped.length) notes.push(`Kit ${kitVersion} is thin by default: removed ${[...new Set(dropped)].join(', ')}. To keep any of them, run the upgrade again with --with <names> (or --with all); they are recorded and kept on later upgrades.`);
   for (const f of OLD_STAMPS) rm(f);
   const oldWeights = path.join(root, '.github', 'context-readiness.json');
   if (fs.existsSync(oldWeights) && !fs.existsSync(path.join(root, '.ai-kit', 'readiness.json'))) {
@@ -287,11 +314,13 @@ if (uses('claude') && !memberOf) {
     let changed = false;
     if (upgrade) {
       cur.hooks = cur.hooks || {};
-      for (const [ev, entries] of Object.entries(kitHooks)) {
+      for (const ev of new Set([...Object.keys(kitHooks), ...Object.keys(cur.hooks)])) { // also drops kit hooks on events the kit no longer uses
+        const entries = kitHooks[ev] || [];
         const list = cur.hooks[ev] || [];
         const mine = list.filter(e => JSON.stringify(e).includes('context-tools.cjs'));
         if (JSON.stringify(mine) === JSON.stringify(entries)) continue;
         cur.hooks[ev] = list.filter(e => !JSON.stringify(e).includes('context-tools.cjs')).concat(entries);
+        if (!cur.hooks[ev].length) delete cur.hooks[ev];
         changed = true;
       }
     }
@@ -302,7 +331,7 @@ if (uses('claude') && !memberOf) {
     cur.hooks = cur.hooks || {};
     for (const [ev, entries] of Object.entries(kitHooks)) cur.hooks[ev] = (cur.hooks[ev] || []).concat(entries);
     write(rel, JSON.stringify(cur, null, 2) + '\n');
-    (text === null ? created : updated).push(`${rel} (kit hooks: SessionStart, PostToolUse, Stop)`);
+    (text === null ? created : updated).push(`${rel} (kit hooks: ${Object.keys(kitHooks).join(', ')})`);
   }
 }
 
@@ -571,11 +600,13 @@ const OLD_SOURCE = /github\.com\/[^/]+\/brownfield-ai-context/i;
 const keptSource = stampObj && stampObj.source && !OLD_SOURCE.test(stampObj.source) ? stampObj.source : null;
 const sourceNext = opt('--source') ? cleanUrl(opt('--source')) : keptSource;
 const sourceChanged = (stampObj && stampObj.source || null) !== sourceNext || (stampObj && stampObj.kit && stampObj.kit !== 'ai-context-kit');
-if (!memberOf && ((writeVersion && (previous !== kitVersion || stampFrom !== '.ai-kit/kit.json')) || toolsChanged || orgChanged || (homeMode && !(stampObj && stampObj.mode)) || (stampObj && sourceChanged && (upgrade || opt('--source'))))) {
+const extrasChanged = JSON.stringify(extras) !== JSON.stringify(previousExtras);
+if (!memberOf && ((writeVersion && (previous !== kitVersion || stampFrom !== '.ai-kit/kit.json')) || toolsChanged || orgChanged || extrasChanged || (homeMode && !(stampObj && stampObj.mode)) || (stampObj && sourceChanged && (upgrade || opt('--source'))))) {
   const next = { kit: 'ai-context-kit', version: writeVersion ? kitVersion : previous, tools: [...new Set([...previousTools, ...tools])] };
   if (sourceNext) next.source = sourceNext;
   if (isHome) next.mode = 'workspace';
   if (orgRecord) next.org = orgRecord;
+  if (extras.length) next.extras = extras;
   write('.ai-kit/kit.json', JSON.stringify(next, null, 2) + '\n');
 }
 if (previous && previous !== kitVersion && !upgrade) notes.push(`This repo has kit ${previous}; this is ${kitVersion}. Run again with --upgrade to update the kit's own files${previous.startsWith('1.') ? ' and move to the 2.x layout' : ''}.`);
@@ -638,9 +669,9 @@ if (memberOf) {
 } else {
 log(`  1. Run: node ${TOOL_PATH} doctor        (checks hooks, git hook, skills and CI are wired up)`);
 if (uses('copilot')) log('  2. VS Code: in Chat, run "Chat: Open Customizations" and confirm the skills, agents and hooks are listed.');
-if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hooks and the ctx- agents (ctx-dev is the one to start a story with).');
+if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hook and the ctx- agents (ctx-reviewer, ctx-security).');
 if (uses('codex')) log('  2. Codex: run /skills in the repo to confirm the kit skills are listed.');
-log('  3. In agent mode, type /ctx-create and review what it writes. Every kit skill ends with');
+log('  3. In agent mode, type /ctx-create and review what it writes; then /ctx-story <id> for each story. Every kit skill ends with');
 log('     "What changed · Checks · Next", so you can see what it did without relying on hooks.');
 log(`  4. Pull request check: ${ci === 'github' ? '.github/workflows/ai-context.yml was added; make it a required check later.' : 'create a pipeline from .ai-kit/ci/azure-pipelines.yml and add it as build validation (or use --ci github).'}`);
 log('  5. Commit everything on a branch and open a pull request for review.');

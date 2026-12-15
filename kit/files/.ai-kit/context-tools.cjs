@@ -773,7 +773,7 @@ function hookSessionStart(input) {
   try { const home = workspaceHome(repo) || repo; const w = [...waitingExternal(home), ...(home !== repo ? waitingExternal(repo) : [])];
     if (w.length) lines.push(`Context files given, no pack yet: ${w.map(x => x.file).join(', ')}. Offer: ${waitingStep(w[0])}.`); } catch { /* best effort */ }
   // The one next step for the setup, when there is one (cheap: no database scan at chat start).
-  try { const n = nextSteps(repo, { quick: true }).todo[0]; if (n && !/ctx-story-start/.test(n.say)) lines.push(`Setup, next: ${n.say} (${n.why}). Full list: node .ai-kit/context-tools.cjs next`); } catch { /* best effort */ }
+  try { const n = nextSteps(repo, { quick: true }).todo[0]; if (n && !/ctx-story/.test(n.say)) lines.push(`Setup, next: ${n.say} (${n.why}). Full list: node .ai-kit/context-tools.cjs next`); } catch { /* best effort */ }
   addContext('SessionStart', lines.join('\n'), user);
   return { notes: lines.length, broken: a.broken.length };
 }
@@ -1665,7 +1665,9 @@ function nextSteps(repo, { quick = false } = {}) {
   const ws = !!home;
   const root = home || repo;
   const done = [], todo = [];
-  const step = (say, why, give) => todo.push({ say, why, give });
+  // Steps that need an optional skill (kit/optional/, added with install --with) are offered only where it is installed.
+  const skillHere = n => ['.github/skills', '.claude/skills', '.agents/skills'].some(d => exists(path.join(root, d, n, 'SKILL.md')) || exists(path.join(repo, d, n, 'SKILL.md')));
+  const step = (say, why, give) => { const m = /^\/(ctx-[a-z-]+)/.exec(say); if (m && m[1] !== 'ctx-create' && !skillHere(m[1])) return; todo.push({ say, why, give }); };
   if (!exists(path.join(repo, '.ai-kit', 'kit.json')) && !ws) { step('set up the AI context kit', 'the kit is not installed here'); return { done, todo }; }
   done.push(ws ? `kit installed (workspace, home repo ${path.basename(home)})` : 'kit installed');
   const cat = ws && readJson(path.join(home, 'catalog.json'));
@@ -1739,7 +1741,10 @@ function nextSteps(repo, { quick = false } = {}) {
     }
   }
   if (drafts && !todo.length) step('ask each page\'s owner to review it: node .ai-kit/context-tools.cjs review <page>  (in their own terminal)', `${drafts} page(s) still draft`);
-  if (!todo.length) step('/ctx-story-start <work item id>', 'the context is ready: start a story. More in-depth pages: /ctx-deep all now, or when a story needs one (/ctx-story-finish offers it)');
+  if (!todo.length) {
+    if (skillHere('ctx-story')) todo.push({ say: '/ctx-story <work item id>', why: 'the context is ready: start a story' });
+    else todo.push({ say: '/ctx-story-start <work item id>', why: 'the context is ready: start a story. More in-depth pages: /ctx-deep all now, or when a story needs one (/ctx-story-finish offers it)' });
+  }
   return { done, todo };
 }
 function cmdNext() {

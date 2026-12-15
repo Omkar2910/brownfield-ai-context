@@ -5,7 +5,8 @@ description: Turn a mistake, review comment, incident or repeated question into 
 
 # Context learn
 
-Goal: fix a gap in the context once, for everyone, without bloating it.
+Goal: fix a gap in the context once, for everyone, without bloating it. `ctx-story` calls this at the end of
+a story with at most 3 lessons; a person can also call it at any time.
 
 **Guardrails:** a rule comes from a person's correction, an accepted review finding or an incident, never
 from the agent's own guess. A person approves each one before it is saved. One case is not a pattern: if it
@@ -23,8 +24,9 @@ the check flags it when that code goes, and a rule nobody can explain is removed
    - only for certain files → the matching rule file (create one with a tight glob if none fits). If the
      repo is also used with Codex, which reads only `AGENTS.md` files, put it in a nested `AGENTS.md` in
      that folder instead.
-   - a trap in one area, with history → `docs/context/known-traps.md`
-   - a fact about one table → its page in `docs/context/data/tables/`, outside the generated markers
+   - a trap in one area, with history → `AGENTS.md` "Traps" (or `docs/context/known-traps.md` if the repo has it)
+   - a fact about one table → its page in `docs/context/data/tables/` if the repo has table pages, outside
+     the generated markers; otherwise a rule file for the data-access code
    - a multi-step procedure → suggest a new skill instead of a rule
    - only about the current task → do not add it to permanent context; say so
    - true for every repo in the organisation → do not add it here; draft it for the org context repo

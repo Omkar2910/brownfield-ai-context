@@ -18,6 +18,7 @@
 //                                 azure/github = add a separate pull request pipeline file
 //   --openspec init|skip          run `openspec init` where it is missing (needs the OpenSpec CLI)
 //   --graphify yes|no  --mcp yes|no  --upgrade yes|no  --org <path>  --source <url>
+//   --with a,b|all                optional kit parts beyond the default (kit/optional/), e.g. ctx-deep,ctx-ui-mapper
 //   --context a,b                 repos to write context for after install (the agent does this; listed as next steps)
 //   --allow-dirty                 also change repos that have uncommitted changes (normally skipped)
 //   --answers <file.json>         the same choices as a JSON file
@@ -115,7 +116,7 @@ function readChoices() {
   set('setup', opt('--setup')); set('repos', list(opt('--repos'))); set('home', opt('--home'));
   set('tools', opt('--tools') === 'all' ? ALL_TOOLS : list(opt('--tools'))); set('productContext', yes(opt('--product-context')));
   set('ci', opt('--ci')); set('openspec', opt('--openspec')); set('graphify', yes(opt('--graphify'))); set('mcp', yes(opt('--mcp')));
-  set('upgrade', yes(opt('--upgrade'))); set('org', opt('--org')); set('source', opt('--source')); set('context', list(opt('--context')));
+  set('upgrade', yes(opt('--upgrade'))); set('org', opt('--org')); set('source', opt('--source')); set('context', list(opt('--context'))); set('with', opt('--with'));
   if (flag('--allow-dirty')) c.allowDirty = true;
   return c;
 }
@@ -169,7 +170,7 @@ function plan(s, c) {
     const wantTools = [...new Set([...homeTools, ...c.tools])];
     if (!homeRepo) {
       if (exists(homeDir)) skipped.push({ repo: c.home, why: `${c.home} exists but is not a git repo: choose another home name, or delete the folder` });
-      else add(c.home, 'Create the home repo (skills, agents, hooks, context tool, product pages)', node('--create-workspace', homeDir, '--tool', wantTools.join(','), ...(c.org ? ['--org', c.org] : []), ...(c.source ? ['--source', c.source] : [])));
+      else add(c.home, 'Create the home repo (skills, agents, hooks, context tool, product pages)', node('--create-workspace', homeDir, '--tool', wantTools.join(','), ...(c.org ? ['--org', c.org] : []), ...(c.source ? ['--source', c.source] : []), ...(c.with ? ['--with', c.with] : [])));
     } else if (homeRepo.mode !== 'home') {
       skipped.push({ repo: c.home, why: `${c.home} is a code repo, not a home repo: choose another home name` });
     } else {
@@ -214,7 +215,7 @@ function plan(s, c) {
       if (r.mode === 'member') { skipped.push({ repo: name, why: `belongs to the workspace ${r.workspace}: choose the workspace setup to keep it there` }); continue; }
       const mine = [];
       const wantTools = [...new Set([...r.tools, ...c.tools])];
-      const extra = [...(c.graphify ? ['--graphify'] : []), ...(c.mcp ? ['--mcp'] : []), ...ciFlag, ...(c.org ? ['--org', c.org] : []), ...(c.source ? ['--source', c.source] : [])];
+      const extra = [...(c.graphify ? ['--graphify'] : []), ...(c.mcp ? ['--mcp'] : []), ...ciFlag, ...(c.org ? ['--org', c.org] : []), ...(c.source ? ['--source', c.source] : []), ...(c.with ? ['--with', c.with] : [])];
       if (opensp(name, r.dir, wantTools.map(t => OPENSPEC_TOOL[t]).join(','))) mine.push(steps.pop());
       if (r.mode === 'none') mine.push({ repo: name, label: `Install the kit for ${wantTools.join(', ')}`, ...node(r.dir, '--tool', wantTools.join(','), ...extra) });
       else {
@@ -223,7 +224,7 @@ function plan(s, c) {
         if (wantTools.length > r.tools.length) why.push(`add ${wantTools.filter(t => !r.tools.includes(t)).join(', ')}`);
         if (ciFlag.length && !r.kitPipeline) why.push('add the pull request pipeline file');
         if (mine.length) why.push('add the kit\'s OpenSpec settings');
-        if (c.graphify || c.mcp || c.org || c.source) why.push('apply the chosen options');
+        if (c.graphify || c.mcp || c.org || c.source || c.with) why.push('apply the chosen options');
         if (why.length) mine.push({ repo: name, label: why[0][0].toUpperCase() + why.join('; ').slice(1), why: 'replaces only the kit\'s own files', ...node(r.dir, '--upgrade', '--tool', wantTools.join(','), ...extra) });
         if (r.old && c.upgrade && String(r.version).startsWith('1.')) mine.push({ repo: name, label: 'Move pages to the new format (no AI)', bin: process.execPath, args: [tool(r.dir), 'migrate', '--repo', r.dir], cwd: r.dir });
       }
@@ -239,8 +240,8 @@ function plan(s, c) {
   const changed = [...new Set(steps.map(x => x.repo))];
   const rank = n => { const t = (s.repos.find(r => r.name === n) || {}).type || ''; return t.startsWith('service') ? 0 : t.startsWith('ui') ? 2 : 1; };
   const ctx = c.context.filter(n => c.repos.includes(n) && !skipped.some(k => k.repo === n)).sort((a, b) => rank(a) - rank(b));
-  if (ctx.length) after.push(`Write context, one repo per chat: /ctx-create in ${ctx.join(', ')} (services first). Then /ctx-deep, one page at a time.`);
-  for (const r of s.repos.filter(x => c.repos.includes(x.name) && x.schemaFile && !x.schemaSource)) after.push(`${r.name} has ${r.schemaFile}: /ctx-deep data turns it into table pages.`);
+  if (ctx.length) after.push(`Write context, one repo per chat: /ctx-create in ${ctx.join(', ')} (services first). Then start stories with /ctx-story <id>.`);
+  if (c.with) for (const r of s.repos.filter(x => c.repos.includes(x.name) && x.schemaFile && !x.schemaSource)) after.push(`${r.name} has ${r.schemaFile}: /ctx-deep data turns it into table pages (if ctx-deep was added).`);
   if (c.setup === 'workspace' && c.productContext) after.push(`Product pages: /ctx-product in ${c.home}${homeRepo && homeRepo.pages ? ' update (only the pages new repos affect)' : ''}.`);
   if (c.setup === 'workspace' && !c.productContext) after.push(`Product pages skipped. Run /ctx-product in ${c.home} whenever you want them.`);
   if (c.ci === 'existing') {

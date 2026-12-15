@@ -3,6 +3,13 @@
 The user guide is **[GUIDE.md](GUIDE.md)** (setup, skills, a story from start to finish, in every agent).
 This page is the reference for the installer and the files it adds.
 
+**Kit 4.0 is thin by default.** A default install adds 4 skills (`ctx-create`, `ctx-story`, `ctx-learn`,
+`ctx-setup`), 2 agents (`ctx-reviewer`, `ctx-security`), one post-edit hook, the context tool and the git hook.
+A story runs in one chat with `/ctx-story <id>`: read, list the unknowns, ask what changes the plan (no cap),
+a short plan, build tests first, a fresh-eyes review, the pull request text. Everything else from 3.x (the
+`ctx-dev` flow, story packs, plan review, in-depth pages, the UI mapper, research agents) is in `optional/` and
+is added with `--with <names>` or `--with all`. Why: [`../docs/design/DESIGN-4.0-THIN.md`](../docs/design/DESIGN-4.0-THIN.md).
+
 **Two setups.** A **product workspace** (one home repo holds every tool and the product context; each repo
 holds only its own knowledge), or **one repo** with its own copy of everything.
 
@@ -17,7 +24,7 @@ node kit/setup.mjs apply [choices] --yes
 
 Choices: `--setup workspace|repo --repos a,b --home <name> --tools copilot,claude,codex --product-context yes|no
 --ci none|existing|azure|github --openspec init|skip --graphify yes|no --upgrade yes|no --org <path> --source <url>
---context a,b --allow-dirty --root <folder>`. An agent follows `SETUP-AGENT.md` to ask you and run it.
+--context a,b --with a,b|all --allow-dirty --root <folder>`. An agent follows `SETUP-AGENT.md` to ask you and run it.
 `--ci existing` installs nothing: it points you to `snippets/ci-step-*.yml` to add to the pipeline you already have.
 
 By hand:
@@ -37,6 +44,7 @@ node kit/install.mjs <repo> --graphify               # also connect the Graphify
 node kit/install.mjs <repo> --ci azure               # optional: a separate pull request pipeline file (--ci github for Actions)
 node kit/install.mjs <repo> --mcp                    # register the kit's MCP server (preview)
 node kit/install.mjs <repo> --org ../org-context     # copy the org's rules and readiness weights in, stamped
+node kit/install.mjs <repo> --with ctx-deep,ctx-dev  # add optional parts (kit/optional/); --with all adds every one
 node kit/install.mjs <repo> --upgrade                # replace the kit's own files; moves a 1.x repo to 2.x
 node kit/install.mjs <repo> --dry-run                # show what it would do, change nothing
 node kit/install.mjs <repo> --no-git-hook            # skip the git hooks
@@ -49,7 +57,7 @@ them and tells you what to merge by hand. `--upgrade` also replaces the files th
 optional: run `openspec init` first so the installer can add the story workflow.
 
 ## Naming: the `ctx-` prefix
-Every skill and agent the kit installs is named `ctx-…` (`/ctx-story-start`, `/ctx-deep`, `ctx-context`). Type
+Every skill and agent the kit installs is named `ctx-…` (`/ctx-story`, `/ctx-create`, `ctx-reviewer`). Type
 `/ctx` in the chat to see them all. The prefix keeps them apart from the agents' own built-in commands (Claude
 Code, for example, has its own `code-review`) and from your team's skills.
 
@@ -63,11 +71,11 @@ team's own skill or agent names with `ctx-`; anything else is left alone.
 | `files/.ai-kit/context-tools.cjs` | `.ai-kit/` (every tool) | The context tool: check, status, doctor, readiness, pages-for, migrate, schema-import, review, ci, mcp, and the agent hooks. Node 18+, no dependencies |
 | `files/.ai-kit/ci/` | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | (generated) | `.ai-kit/kit.json` | Kit version, tools, org rules carried (with their fingerprints). No address unless you pass `--source <url>` (for example your internal copy of the kit) |
-| `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-learn`, `ctx-external`, `ctx-story-start`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-onboard`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
-| `files/.github/agents/ctx-context.agent.md` | `.github/agents/`, `.claude/agents/ctx-context.md` | Agent that edits context files only (a guard hook enforces it) |
-| `files/.github/agents/ctx-plan-reviewer.agent.md` | `.github/agents/`, `.claude/agents/ctx-plan-reviewer.md`, Codex: `.agents/skills/ctx-design-review/` | Fresh-eyes, read-only review of a story's plan before code |
-| `files/.github/hooks/ai-context.json` | `.github/hooks/` (Copilot) | Copilot hooks: session start, after edit, before finishing |
-| `optional/claude-code-settings.json` | merged into `.claude/settings.json` (Claude Code) | The same hooks in Claude Code's format |
+| `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-story`, `ctx-learn`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
+| `files/.github/agents/ctx-reviewer.agent.md`, `ctx-security.agent.md` | `.github/agents/`, `.claude/agents/<name>.md`, Codex: `.agents/skills/<name>/` | Fresh-eyes review of a finished branch; security review for sensitive changes. Read-only |
+| `optional/skills/*`, `optional/agents/*` (with `--with`) | the same places as the default skills and agents | `ctx-dev`, `ctx-context`, `ctx-plan-reviewer`, `ctx-researcher`, `ctx-ui-mapper`; `ctx-story-start`, `ctx-grill`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-external`, `ctx-onboard` |
+| `files/.github/hooks/ai-context.json` | `.github/hooks/` (Copilot) | Copilot hook: after edit |
+| `optional/claude-code-settings.json` | merged into `.claude/settings.json` (Claude Code) | The same hook in Claude Code's format |
 | `files/.githooks/pre-commit` | `.githooks/` + `git config core.hooksPath .githooks` | Refuses commits with broken anchors (every tool) |
 | `files/.githooks/post-commit`, `post-merge`, `post-checkout`, `graph-refresh` | `.githooks/` | Refresh the Graphify code map in the background; no-op without Graphify |
 | `files-graphify/` | `.vscode/mcp.json` / `.mcp.json`, `.graphifyignore` (with `--graphify`) | Graphify MCP server and ignore file; adds `graphify-out/` to `.gitignore` |
@@ -96,6 +104,12 @@ node kit/install.mjs <repo> --upgrade
 node .ai-kit/context-tools.cjs migrate            # convert context pages to the current page format (no AI)
 node .ai-kit/context-tools.cjs doctor
 ```
+
+From 3.x to 4.0, `--upgrade` removes the kit skills and agents that are no longer in the default (it lists them)
+and the session-start and stop hooks; your own hooks stay. To keep any of them, run the upgrade with
+`--with <names>` (or `--with all`): the choice is recorded in `.ai-kit/kit.json` `extras` and kept on later
+upgrades. `workflow.json` is yours and is not changed: add `planStop`, `review` and `sensitivePaths` from
+`files/.ai-kit/workflow.json` if you want other than the defaults.
 
 From 2.0, `--upgrade` switches OpenSpec back to its default documents (see below). From 1.x, `--upgrade` moves the context tool to `.ai-kit/`, the version stamp to `.ai-kit/kit.json` and the
 readiness weights to `.ai-kit/readiness.json`; renames the skills (`context-bootstrap` and
@@ -126,7 +140,8 @@ The kit uses OpenSpec's **default** documents (proposal, specs, a design when ne
 a short block to `openspec/config.yaml`: read `AGENTS.md` first, write each test before its code, update
 context lines before archiving. Kit 2.0 used a custom "story-tdd" schema; `--upgrade` switches a repo back
 to `schema: spec-driven` and leaves `openspec/schemas/story-tdd/` for changes already started with it.
-After the change's documents exist, `/ctx-story-start` asks the `ctx-plan-reviewer` agent for a fresh-eyes review.
+OpenSpec is off by default in 4.0: `/ctx-story` writes an OpenSpec change only when `workflow.json` has
+`"openspec": "on"` and the repo has `openspec/`.
 
 ## The context tool
 
@@ -226,6 +241,8 @@ orchestrators) ask the same questions the hooks answer in the editor. Register i
 agents, add the same command in the hosting service's MCP settings.
 
 ## Hooks
+
+Kit 4.0 installs only `post-edit`. The other hooks stay in the context tool for teams that wire them up by hand.
 
 | Hook | Copilot event | Claude Code event | What happens |
 | --- | --- | --- | --- |

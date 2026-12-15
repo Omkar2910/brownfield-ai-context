@@ -26,7 +26,7 @@ out=$(echo "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"s1-$$\",\"cwd
 out=$(cd "$T/a" && node $CT doctor); has "$out" "session-start: last run" "doctor shows last hook run"
 
 echo "2. All tools, MCP, Graphify"
-mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify >/dev/null
+mkrepo "$T/b"; $I "$T/b" --tool all --mcp --graphify --with all >/dev/null
 for p in .github/skills/ctx-story-start .claude/skills/ctx-story-start .agents/skills/ctx-story-start .github/skills/ctx-bug-start .claude/skills/ctx-bug-start .agents/skills/ctx-bug-start .github/skills/ctx-pr-review .claude/skills/ctx-pr-review .agents/skills/ctx-pr-review .agents/skills/ctx-design-review .claude/agents/ctx-plan-reviewer.md .claude/settings.json .mcp.json .vscode/mcp.json; do
   [ -e "$T/b/$p" ] && ok "$p" || bad "$p"; done
 [ -f "$T/b/.claude/skills/ctx-story-start/references/openspec.md" ] && [ -f "$T/b/.github/skills/ctx-story-start/references/openspec.md" ] && ok "OpenSpec driver installed for each tool" || bad "OpenSpec driver installed for each tool"
@@ -89,7 +89,7 @@ $I --create-hub "$T/hub" >/dev/null; (cd "$T/hub" && node scripts/hub.mjs map >/
 
 echo "9. Product workspace"
 mkrepo "$T/w-svc"; mkrepo "$T/w-ui"; echo '{}' > "$T/w-ui/angular.json"
-$I --create-workspace "$T/w-home" --tool copilot,claude >/dev/null
+$I --create-workspace "$T/w-home" --tool copilot,claude --with all >/dev/null
 git -C "$T/w-home" add -A; git -C "$T/w-home" -c user.email=a@b -c user.name=a commit -qm home --no-verify
 [ -f "$T/w-home/.github/skills/ctx-product/SKILL.md" ] && [ -f "$T/w-home/.claude/skills/ctx-story-start/SKILL.md" ] && ok "home has all skills, per tool" || bad "home skills"
 has "$(cat "$T/w-home/.ai-kit/kit.json")" '"workspace"' "home stamp says workspace"
@@ -283,7 +283,7 @@ printf 'CREATE TABLE orders.orders (id bigint NOT NULL, status integer NOT NULL)
 printf 'CREATE TABLE payments.payment (id bigint NOT NULL, order_id bigint NOT NULL);\n' > "$N/orders/docs/context/data/payments/schema.sql"
 printf '# Traps\n1. `OrderService.remove` hard-deletes; never use it for customers.\n2. `NoSuchThing` is planned. <!-- names: ignore NoSuchThing -->\n' > "$N/orders/docs/context/known-traps.md"
 for r in orders billing; do git -C "$N/$r" add -A; git -C "$N/$r" commit -qm code --no-verify; done
-node "$KIT/kit/setup.mjs" apply --root "$N" --setup workspace --tools claude --product-context yes --yes >/dev/null 2>&1
+node "$KIT/kit/setup.mjs" apply --root "$N" --setup workspace --tools claude --product-context yes --with all --yes >/dev/null 2>&1
 NT="$N/product-context/.ai-kit/context-tools.cjs"
 (cd "$N/orders" && node "$NT" schema-import docs/context/data/orders/schema.sql --out docs/context/data/orders >/dev/null && node "$NT" schema-import docs/context/data/payments/schema.sql --out docs/context/data/payments >/dev/null)
 git -C "$N/orders" add -A; git -C "$N/orders" commit -qm "kit and exports" --no-verify
@@ -418,14 +418,14 @@ for r in orders billing; do [ -f "$N/$r/AGENTS.md" ] || printf '# %s\n' "$r" > "
 out=$(node "$NT" next --repo "$N/product-context"); has "$out" "/ctx-deep api  (in orders)" "next: the API page of a service other repos call"
 has "$out" "/ctx-deep area placing-orders  (in orders)" "next: the area page a product flow links to"
 rm "$N/product-context/context/flows/placing2.md"
-[ -f "$KIT/kit/files/.github/skills/ctx-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/files/.github/skills/ctx-deep/SKILL.md" && ok "/ctx-deep starts with the menu" || bad "/ctx-deep starts with the menu"
+[ -f "$KIT/kit/optional/skills/ctx-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/optional/skills/ctx-deep/SKILL.md" && ok "/ctx-deep starts with the menu" || bad "/ctx-deep starts with the menu"
 
 echo "20. Bugs, code review, staying on track"
-S="$KIT/kit/files/.github/skills"
-grep -q "failing test first" "$S/ctx-bug-start/SKILL.md" && grep -q "Propose, then wait" "$S/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: reproduce first, approval before code" || bad "/ctx-bug-start steps"
-grep -q "conventions type --work-item-type Bug" "$S/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: hotfix or bugfix from the convention" || bad "/ctx-bug-start convention"
-grep -q "check --base" "$S/ctx-pr-review/SKILL.md" && grep -q "Never write \"approved\"" "$S/ctx-pr-review/SKILL.md" && ok "/ctx-pr-review: runs the checks, never approves" || bad "/ctx-pr-review"
-grep -q "## Staying on track" "$S/ctx-create/references/AGENTS.template.md" && grep -q "## Staying on track" "$S/ctx-story-start/SKILL.md" && ok "staying on track in AGENTS.md and /ctx-story-start" || bad "staying on track"
+S="$KIT/kit/files/.github/skills"; O="$KIT/kit/optional/skills"
+grep -q "failing test first" "$O/ctx-bug-start/SKILL.md" && grep -q "Propose, then wait" "$O/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: reproduce first, approval before code" || bad "/ctx-bug-start steps"
+grep -q "conventions type --work-item-type Bug" "$O/ctx-bug-start/SKILL.md" && ok "/ctx-bug-start: hotfix or bugfix from the convention" || bad "/ctx-bug-start convention"
+grep -q "check --base" "$O/ctx-pr-review/SKILL.md" && grep -q "Never write \"approved\"" "$O/ctx-pr-review/SKILL.md" && ok "/ctx-pr-review: runs the checks, never approves" || bad "/ctx-pr-review"
+grep -q "not part of it" "$S/ctx-story/SKILL.md" && grep -q "## Staying on track" "$O/ctx-story-start/SKILL.md" && ok "staying on track in /ctx-story and /ctx-story-start" || bad "staying on track"
 out=$(node "$HT" conventions type --work-item-type Bug --found-in QA --repo "$P/orders"); has "$out" "bugfix" "convention: a QA bug is a bugfix"
 miss=""; for f in "$S"/*/SKILL.md; do n=$(basename "$(dirname "$f")")
   case "$n" in ctx-*) ;; *) miss="$miss $n(no ctx- prefix)";; esac
@@ -436,18 +436,18 @@ mkdir -p "$T/b/.claude/skills/team-own" && echo x > "$T/b/.claude/skills/team-ow
 $I "$T/b" --tool all --upgrade >/dev/null; [ -f "$T/b/.claude/skills/team-own/SKILL.md" ] && ok "upgrade leaves the team's own skills alone" || bad "upgrade removed a team skill"
 
 echo "21. Related stories"
-grep -q "just this story" "$S/ctx-story-start/SKILL.md" && grep -q "## Several stories" "$S/ctx-story-start/SKILL.md" && ok "/ctx-story-start offers related stories" || bad "related stories"
-grep -q "## Story set" "$S/ctx-story-start/references/story-pack.template.md" && grep -q "Story set" "$S/ctx-story-finish/SKILL.md" && ok "story set tracked in the pack and finished in order" || bad "story set"
+grep -q "just this story" "$O/ctx-story-start/SKILL.md" && grep -q "## Several stories" "$O/ctx-story-start/SKILL.md" && ok "/ctx-story-start offers related stories" || bad "related stories"
+grep -q "## Story set" "$O/ctx-story-start/references/story-pack.template.md" && grep -q "Story set" "$O/ctx-story-finish/SKILL.md" && ok "story set tracked in the pack and finished in order" || bad "story set"
 
 echo "22. External context: the files you have"
-X="$T/xt"; mkrepo "$X"; $I "$X" --tool copilot >/dev/null
+X="$T/xt"; mkrepo "$X"; $I "$X" --tool copilot --with all >/dev/null
 out=$(cd "$X" && node $CT external partner-format --new); has "$out" "docs/context/external/partner-format/sources/" "external --new: creates the folder and says where to put files"
 printf 'Rows: id;status\npassword: hunter2hunter2\n' > "$X/docs/context/external/partner-format/sources/spec.txt"
 out=$(cd "$X" && node $CT external); has "$out" "files given, no pack written yet" "external: files given, pack not written"
 has "$out" "spec.txt looks like it holds a secret" "external: checks the files you were given for secrets"
 printf '{"name":"partner-format","version":"1","kind":"reference"}' > "$X/docs/context/external/partner-format/pack.json"; echo '# Partner format' > "$X/docs/context/external/partner-format/README.md"
 out=$(cd "$X" && node $CT external); has "$out" "partner-format (reference): pack 1" "external: a reference pack, sources counted"
-grep -q "## share <name>" "$KIT/kit/files/.github/skills/ctx-external/SKILL.md" && grep -q "sources/" "$KIT/kit/SETUP-AGENT.md" && ok "/ctx-external share; setup says where to put files" || bad "share/setup"
+grep -q "## share <name>" "$KIT/kit/optional/skills/ctx-external/SKILL.md" && grep -q "sources/" "$KIT/kit/SETUP-AGENT.md" && ok "/ctx-external share; setup says where to put files" || bad "share/setup"
 
 cp "$X/docs/context/external/partner-format/sources/spec.txt" "$X/docs/context/external/notify-notes.md"
 out=$(cd "$X" && node $CT next); has "$out" "for docs/context/external/notify-notes.md" "next: a file dropped into the external folder"
@@ -463,7 +463,7 @@ mkdir -p "$W/unrelated"; echo keep > "$W/AGENTS.md.bak"; rm "$W/AGENTS.md" "$W/C
 (cd "$W" && node "$KIT/kit/install.mjs" svc-a --workspace pc >/dev/null); [ ! -f "$W/AGENTS.md" ] && ok "no note when the folder holds other things" || bad "note written next to unrelated folders"
 
 echo "24. Story agents (3.0)"
-S="$T/agents3"; mkrepo "$S"; $I "$S" --tool all >/dev/null
+S="$T/agents3"; mkrepo "$S"; $I "$S" --tool all --with all >/dev/null
 for p in .github/agents/ctx-dev.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-dev.md .claude/agents/ctx-security.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-design-review/SKILL.md .github/skills/ctx-grill/SKILL.md .claude/skills/ctx-grill/SKILL.md .ai-kit/workflow.json; do
   [ -e "$S/$p" ] && ok "$p" || bad "$p"; done
 grep -q '^tools: Read, Grep, Glob, Bash$' "$S/.claude/agents/ctx-researcher.md" && ok "Claude tool names for subagents" || bad "Claude tool names for subagents"
@@ -484,5 +484,28 @@ for p in .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-ui-mapper.md .
 grep -q '"visualCheck"' "$S/.ai-kit/workflow.json" || grep -q '"team":"kept"' "$S/.ai-kit/workflow.json" && ok "workflow.json has UI choices (or the team's own is kept)" || bad "workflow.json UI choices"
 echo '{"name":"ui","dependencies":{"@angular/core":"17"}}' > "$S/package.json"; touch "$S/angular.json"; git -C "$S" add -A; git -C "$S" commit -qm ui --no-verify
 out=$(cd "$S" && node $CT pages); has "$out" "design-system" "pages: a UI repo offers the design-system page"
+
+echo "25. Thin kit (4.0 default)"
+R="$T/thin"; mkrepo "$R"; $I "$R" --tool all >/dev/null
+miss=""; for p in .github/skills/ctx-story/SKILL.md .claude/skills/ctx-story/SKILL.md .agents/skills/ctx-story/SKILL.md .github/skills/ctx-create/SKILL.md .github/skills/ctx-learn/SKILL.md .github/skills/ctx-setup/SKILL.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-reviewer.md .agents/skills/ctx-reviewer/SKILL.md .github/skills/ctx-story/references/openspec.md; do [ -f "$R/$p" ] || miss="$miss $p"; done
+[ -z "$miss" ] && ok "thin default: 4 skills and 2 agents for each tool" || bad "thin default missing:$miss"
+extra=""; for n in ctx-story-start ctx-grill ctx-deep ctx-story-finish ctx-pr-review ctx-bug-start; do [ -e "$R/.github/skills/$n" ] && extra="$extra $n"; done
+for n in ctx-dev ctx-context ctx-plan-reviewer ctx-researcher ctx-ui-mapper; do [ -e "$R/.github/agents/$n.agent.md" ] && extra="$extra $n"; done
+[ -z "$extra" ] && ok "thin default: no optional parts" || bad "thin default has:$extra"
+grep -q '"PostToolUse"' "$R/.claude/settings.json" && ! grep -q '"SessionStart"\|"Stop"' "$R/.claude/settings.json" && ok "thin default: Claude post-edit hook only" || bad "thin Claude hooks"
+grep -q '"postToolUse"' "$R/.github/hooks/ai-context.json" && ! grep -q 'sessionStart\|agentStop' "$R/.github/hooks/ai-context.json" && ok "thin default: Copilot post-edit hook only" || bad "thin Copilot hooks"
+grep -q '"planStop"' "$R/.ai-kit/workflow.json" && grep -q '"review"' "$R/.ai-kit/workflow.json" && ok "workflow.json has planStop and review" || bad "workflow.json thin keys"
+printf '# thin\n' > "$R/AGENTS.md"; git -C "$R" add -A; git -C "$R" commit -qm ctx --no-verify
+out=$(cd "$R" && node $CT next); has "$out" "/ctx-story <work item id>" "next: start a story with /ctx-story"
+out=$($I "$R" --with ctx-nope 2>&1 || true); has "$out" "unknown part" "--with rejects an unknown part"
+$I "$R" --with ctx-deep,ctx-ui-mapper >/dev/null
+[ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-ui-mapper.agent.md" ] && grep -q '"ctx-deep"' "$R/.ai-kit/kit.json" && ok "--with adds optional parts and records them" || bad "--with adds optional parts"
+$I "$R" --upgrade >/dev/null; [ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-ui-mapper.agent.md" ] && ok "upgrade keeps recorded extras" || bad "upgrade keeps recorded extras"
+U="$T/from3"; mkrepo "$U"; $I "$U" --tool claude,copilot --with all >/dev/null
+node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.version="3.0.0";delete j.extras;require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$U/.ai-kit/kit.json"
+node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));const c=s=>[{hooks:[{type:"command",command:"node .ai-kit/context-tools.cjs "+s}]}];j.hooks.SessionStart=c("session-start");j.hooks.Stop=c("stop").concat([{hooks:[{type:"command",command:"echo team"}]}]);require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$U/.claude/settings.json"
+out=$($I "$U" --upgrade); has "$out" "thin by default: removed" "upgrade from 3.x says what it removed"
+[ ! -e "$U/.claude/agents/ctx-dev.md" ] && [ ! -e "$U/.github/skills/ctx-story-start" ] && [ -f "$U/.github/skills/ctx-story/SKILL.md" ] && ok "upgrade from 3.x: thin set only" || bad "upgrade from 3.x: thin set only"
+! grep -q 'session-start\|context-tools.cjs stop' "$U/.claude/settings.json" && grep -q 'echo team' "$U/.claude/settings.json" && ok "upgrade drops old kit hooks, keeps the team's own" || bad "upgrade hooks from 3.x"
 
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

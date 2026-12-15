@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.0.0-alpha.1 (December 2026): thin by default
+
+Built from the 3.1 vs no-kit test: a plain agent matched 3.1 on 3 of 5 stories at about a third of the tokens;
+3.1 won where it asked the right question. Design and evidence: `docs/design/DESIGN-4.0-THIN.md`.
+
+**Added**
+- **`ctx-story` skill:** the whole story in one chat: read, an uncertainty ledger, questions with no cap
+  (always for high-impact and sensitive unknowns, rounds of up to 5), a 5 to 10 line plan that waits for a yes
+  only for sensitive changes, tests first, a fresh `ctx-reviewer` subagent, pull request text, up to 3 lessons.
+- `install.mjs --with <names>|all` (and `setup.mjs --with`): adds parts from `kit/optional/`; recorded in
+  `.ai-kit/kit.json` `extras` and kept on `--upgrade`.
+- `workflow.json` keys `planStop` (sensitive | always | never), `sensitivePaths`, `review` (auto | on | off),
+  `openspec` (off | on), `security.framework`.
+
+**Changed**
+- Default install: 4 skills (`ctx-create`, `ctx-story`, `ctx-learn`, `ctx-setup`) and 2 agents (`ctx-reviewer`,
+  `ctx-security`). Every other 3.x skill and agent moved to `kit/optional/`.
+- `ctx-create` writes or prunes `AGENTS.md` only (under 100 lines, with a person's answers); in-depth pages are
+  optional (`ctx-deep`).
+- `ctx-reviewer` is a self-contained completion review (no plan mode, no dependency on `pages-for` or
+  `ctx-pr-review`); `ctx-security` reads `security.framework` and `AGENTS.md` instead of `pages-for`.
+- Hooks: only `post-edit` is installed. `--upgrade` removes the kit's session-start and stop entries and keeps the team's own.
+- `context-tools next` offers a step only when its skill is installed, and ends with `/ctx-story`.
+
+**Upgrade note:** `--upgrade` from 3.x removes the kit skills and agents that left the default and lists them.
+Run it with `--with <names>` (or `--with all`) to keep any.
+
 ## 3.0.0 (December 2026): story agents, released
 
 First release of the 3.0 line on main. It holds everything in 3.0.0-alpha.1 to alpha.4 below and 2.9.2, plus:
