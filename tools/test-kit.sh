@@ -524,4 +524,19 @@ git -C "$L" commit -qm b --no-verify; printf 'class C {}\n' > "$L/src/C.java"; g
 out=$(cd "$L" && node $CT check --staged 2>&1 || true); ! echo "$out" | grep -q 'adds legacy pattern' && ok "guard ignores legacy code already there" || bad "guard flagged existing code"
 $I "$L" --upgrade >/dev/null; grep -q 'SQL strings' "$L/.ai-kit/legacy-patterns.json" && ok "upgrade keeps the team's legacy-patterns.json" || bad "upgrade replaced legacy-patterns.json"
 grep -q 'research the other repos' "$L/.github/skills/ctx-story/SKILL.md" && grep -q 'Which repos should I check' "$L/.github/skills/ctx-health/SKILL.md" && grep -q 'never blocks anything' "$L/.github/agents/ctx-context.agent.md" && grep -q 'fix health item H-' "$L/.github/agents/ctx-dev.agent.md" && grep -q '| H-1 |' "$L/.github/skills/ctx-health/references/health.template.md" && grep -q 'health backlog item' "$L/.github/skills/ctx-story/SKILL.md" && grep -q 'Legacy patterns' "$L/.github/agents/ctx-reviewer.agent.md" && grep -q 'refactor.md' "$L/.github/agents/ctx-dev.agent.md" && grep -q 'only when step 1b ran' "$L/.github/skills/ctx-create/SKILL.md" && ok "agents and ctx-create know the legacy rules" || bad "legacy rules in agents"
+echo "27. Locating context for vague wording (find, pages-for in the story flow)"
+V="$T/locate"; mkrepo "$V"; $I "$V" --tool all >/dev/null
+grep -q 'context-tools.cjs find <the work item' "$V/.github/skills/ctx-story/SKILL.md" && grep -q 'pages-for <files you will change>' "$V/.claude/skills/ctx-story/SKILL.md" && grep -q 'context-tools find <words>' "$V/.github/agents/ctx-dev.agent.md" && ok "ctx-story and ctx-dev name the term map, find and pages-for" || bad "locate step missing"
+mkdir -p "$V/src/assets/translations" "$V/docs/context"
+echo '{"labels":{"EMI":"Repayment schedule download"}}' > "$V/src/assets/translations/en-US.json"
+echo '{"labels":{"EMI":"Repayment schedule download"}}' > "$V/src/assets/translations/de-DE.json"
+echo '{"labels":{"EMI":"Repayment schedule download"}}' > "$V/src/assets/translations/fr-FR.json"
+git -C "$V" add -A; git -C "$V" commit -qm i18n --no-verify
+printf '| Words people use | Code |\n| --- | --- |\n| EMI schedule, instalments | `RepaymentScheduleTab` |\n' > "$V/docs/context/glossary.md"
+out=$(cd "$V" && node $CT find "download the EMI schedule"); has "$out" "term map.*glossary.md" "find: a term map that is not committed yet is found"
+has "$out" "en-US.json" "find: source-language screen text is kept"
+! echo "$out" | grep -q 'de-DE.json\|fr-FR.json' && ok "find: other languages are left out" || bad "find lists every locale"
+echo '{"findLocale":"de"}' > "$V/.ai-kit/workflow.json"; out=$(cd "$V" && node $CT find "download the EMI schedule"); has "$out" "de-DE.json" "find: findLocale picks the source language"
+printf 'docs/*\n' >> "$V/.gitignore"; out=$(cd "$V" && node $CT doctor 2>&1 || true); has "$out" "git ignores docs/context/" "doctor: warns when .gitignore hides docs/context/"
+printf '!docs/context/\n' >> "$V/.gitignore"; out=$(cd "$V" && node $CT doctor 2>&1 || true); ! echo "$out" | grep -q 'git ignores' && ok "doctor: quiet once docs/context/ is tracked" || bad "doctor still warns"
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

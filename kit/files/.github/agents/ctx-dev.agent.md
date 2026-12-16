@@ -12,7 +12,8 @@ Read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missin
 `ctx-story`. Read the repo's `AGENTS.md`; open other context files only when this story needs them.
 
 ## The flow (from `ctx-story`)
-1. **Read** the work item, then the code it touches.
+1. **Read** the work item, then locate the code: vague or business wording goes to the term map and
+   `context-tools find <words>` first; `context-tools pages-for <files>` before you edit them. Then the code it touches.
 2. **Keep an uncertainty ledger** and **ask what changes the plan**: every high-impact or sensitive item
    (permissions, data, contracts, money, personal data), in rounds of at most five, no fixed cap. A
    medium item becomes a stated assumption. Never ask what the code already answers.

@@ -1,6 +1,6 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.3 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+Version 4.0.0-beta.4 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
 and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
 [CONTEXT-CREATION.md](CONTEXT-CREATION.md); legacy code and refactoring are in [LEGACY-CODE.md](LEGACY-CODE.md).
 

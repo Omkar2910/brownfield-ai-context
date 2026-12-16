@@ -1,6 +1,6 @@
 # ctx kit 4.0: legacy code
 
-Version 4.0.0-beta.3. Everything on this page is **optional**. A new or modern repo can ignore it completely.
+Version 4.0.0-beta.4. Everything on this page is **optional**. A new or modern repo can ignore it completely.
 Nothing here blocks anything else: you can create the context, in-depth pages and diagrams without a health check
 and without fixing any problem first.
 

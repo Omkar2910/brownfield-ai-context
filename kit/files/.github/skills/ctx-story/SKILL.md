@@ -29,8 +29,15 @@ the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (
   the acceptance checks (AC1, AC2...).
 - `AGENTS.md` of each repo you may change (and the home repo's, in a product workspace). Open a file it
   points to only when this story needs it.
-- The code. Search the way you normally would: names from the work item, the screen text, the endpoint, the
-  table. Follow calls across repos open in the window (a UI's HTTP call to the service's endpoint). Stop
+- **Locate (no AI, a dozen lines each):** if the work item's words do not name the code (business or support
+  wording such as "borrower", "EMI", "the numbers look off"), open the term map that `AGENTS.md` points to
+  (`docs/context/glossary.md`, or the home repo's `context/glossary.md`) and run
+  `node .ai-kit/context-tools.cjs find <the work item's words>`. Read the top few hits; if two screens or entry
+  points compete, that is a high-impact question for step 3. Before you edit a file, run
+  `node .ai-kit/context-tools.cjs pages-for <files you will change>` and read the lines it lists. Skip `find`
+  when the work item already names the class, endpoint or table.
+- The code. Search the way you normally would: names from the work item, the term map's code names, the screen
+  text, the endpoint, the table. Follow calls across repos open in the window (a UI's HTTP call to the service's endpoint). Stop
   exploring once you can name the files to change, the tests to add, and who else uses what you change.
   Do not read whole context folders or past stories.
 - **Several repos:** read each other repo yourself: its `AGENTS.md`, then search it for the endpoint, event or

@@ -1,6 +1,6 @@
 # ctx kit 4.0: context creation
 
-Version 4.0.0-beta.3. This page explains the first half of the kit: how the context that agents read is created,
+Version 4.0.0-beta.4. This page explains the first half of the kit: how the context that agents read is created,
 which files are written, what each one is for, how the questions to people are asked, and how the context stays
 true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
@@ -234,7 +234,7 @@ flowchart TD
   H --> R["Repo AGENTS.md (always read)<br/>rules, traps, sensitive areas,<br/>Where to look = the index"]
   R --> M{"Does a Where to look line<br/>match this story?"}
   M -->|yes| P["Open only that page<br/>(and a sub-index if it has one,<br/>e.g. data → schema → one table)"]
-  M -->|no| C["Search the code by the story's names<br/>(screen text, endpoint, table)"]
+  M -->|no| C["Vague words: term map + find &lt;words&gt;<br/>then search the code by the names it gives<br/>(screen text, endpoint, table)"]
   P --> C
   C --> B["Build"]
 ```
@@ -257,8 +257,10 @@ needs: `node scripts/hub.mjs workspace <area|repo>` in the home repo writes a VS
 - `node .ai-kit/context-tools.cjs pages-for <file>...`: the context lines and pages tied to the files about to
   change (by a code name they mention or an anchor), including product pages in the home repo.
 
-Both are plain scripts (no AI, no tokens) and return a short list. The story skill does not run them by default
-today; a person or agent can run them at any time.
+Both are plain scripts (no AI, no tokens) and return a short list. The story skill (`ctx-story` step 1, "Locate")
+runs `find` when the work item's words do not name the code, and `pages-for` on the files it is about to change.
+`find` searches files that are not committed yet, and counts screen text in the source language only
+(`findLocale` in `workflow.json`, default `en`). `doctor` warns when `.gitignore` hides `docs/context/`.
 
 ## 9. Which level a team needs
 

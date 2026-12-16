@@ -1873,11 +1873,40 @@ function findTokens(words) {
   }
   return toks;
 }
+// Screen text in many languages: keep only the source language's file in each folder (the same key in 14 locale
+// files would otherwise fill the list). Source = workflow.json "findLocale" (default "en"); a folder with no file in
+// that language keeps all its files.
+const LOCALE_RE = /^(?:messages)?[_-]?([a-z]{2,3})(?:[-_][A-Za-z]{2,4})?\.(json|properties)$/;
+function findLocale(repo) {
+  for (const dir of [repo, workspaceHome(repo)].filter(Boolean)) {
+    try { const w = JSON.parse(fs.readFileSync(path.join(dir, '.ai-kit', 'workflow.json'), 'utf8')); if (w.findLocale) return String(w.findLocale).toLowerCase(); } catch { /* none */ }
+  }
+  return 'en';
+}
+function sourceLocaleOnly(repo, files) {
+  const src = findLocale(repo);
+  const byDir = new Map();
+  for (const f of files) {
+    const m = LOCALE_RE.exec(path.posix.basename(f));
+    if (!m || !/(^|\/)(i18n|translations?|locales?|lang|messages)(\/|$)|messages[^/]*\.properties$/i.test(f)) continue;
+    const d = path.posix.dirname(f); if (!byDir.has(d)) byDir.set(d, []); byDir.get(d).push({ f, lang: m[1].toLowerCase(), full: path.posix.basename(f).replace(/\.[^.]+$/, '').replace(/^messages[_-]?/, '').toLowerCase().replace('_', '-') });
+  }
+  const drop = new Set();
+  for (const list of byDir.values()) {
+    if (list.length < 2) continue;
+    const keep = list.filter(x => x.full === src || x.lang === src.split('-')[0] && (src.includes('-') ? x.full === src : true));
+    const exact = list.filter(x => x.full === src);
+    const chosen = exact.length ? exact : keep;
+    if (!chosen.length) continue;
+    for (const x of list) if (!chosen.includes(x)) drop.add(x.f);
+  }
+  return files.filter(f => !drop.has(f));
+}
 function findIn(repo, toks, label) {
   const files = listFilesPlain(repo);
   const kindOf = f => { for (const [re, k, w] of FIND_KINDS) if (re.test(f)) return [k, w]; return ['code', 1]; };
-  const wanted = files.filter(f => !/(^|\/)(node_modules|target|dist|build|graphify-out|openspec\/changes\/archive)\//.test(f) &&
-    (FIND_KINDS.some(([re]) => re.test(f)) && (/\.md$/.test(f) ? isContextFile(f) : true)));
+  const wanted = sourceLocaleOnly(repo, files.filter(f => !/(^|\/)(node_modules|target|dist|build|graphify-out|openspec\/changes\/archive)\//.test(f) &&
+    (FIND_KINDS.some(([re]) => re.test(f)) && (/\.md$/.test(f) ? isContextFile(f) : true))));
   const hits = new Map();
   const add = (file, line, text, n) => {
     const [kind, w] = kindOf(file);
@@ -1886,7 +1915,8 @@ function findIn(repo, toks, label) {
     if (!cur || score > cur.score) hits.set(file, { repo: label, file, line, text: text.trim().slice(0, 140), kind, score, matched: n });
   };
   if (wanted.length) {
-    const out = git(repo, ['grep', '-n', '-i', '-I', '-E', toks.map(escapeRe).join('|'), '--', ...wanted.slice(0, 4000)]);
+    // --untracked: a term map or page that is not committed yet is still found (git-ignored files stay out).
+    const out = git(repo, ['grep', '--untracked', '-n', '-i', '-I', '-E', toks.map(escapeRe).join('|'), '--', ...wanted.slice(0, 4000)]);
     for (const l of (out || '').split('\n')) {
       const m = /^(.*?):(\d+):(.*)$/.exec(l); if (!m) continue;
       const low = m[3].toLowerCase(); const n = toks.filter(t => low.includes(t)).length;
@@ -2745,6 +2775,9 @@ function cmdDoctor() {
   }
   const g = graphState(repo);
   if (g) g.stale ? warn('code map', `Graphify map is older than HEAD: graphify update .`) : ok('code map', 'Graphify map current');
+
+  const ignoredCtx = ['docs/context/x.md', 'context/x.md', 'AGENTS.md'].filter(p => git(repo, ['check-ignore', '-q', '--no-index', p]) !== null);
+  if (ignoredCtx.length) warn('context', `git ignores ${ignoredCtx.map(p => p.replace(/x\.md$/, '')).join(', ')}: context there is never committed and find cannot see it. Add a line such as !docs/context/ to .gitignore`);
 
   console.log(`Kit doctor: ${path.basename(repo)}`);
   for (const [s, a, m] of rows) console.log(`  ${s}  ${a.padEnd(10)} ${m}`);

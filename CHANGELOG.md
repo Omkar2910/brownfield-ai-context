@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.0-beta.4 (16 December 2026): the story flow locates context for vague wording
+
+**Changed**
+- `ctx-story` step 1 has a **Locate** step, and `ctx-dev` names it: when the work item's words do not name the code,
+  open the term map and run `context-tools find <words>`; run `context-tools pages-for <files>` before editing.
+  Skipped when the work item already names the class, endpoint or table.
+- `find` searches files that are not committed yet (`git grep --untracked`; git-ignored files stay out).
+- `find` counts screen text in the source language only: in a folder of locale files (`en-US.json`, `de-DE.json`,
+  `messages_fr.properties`...) it keeps the `findLocale` file (`workflow.json`, default `en`). A folder with no
+  file in that language keeps all of them.
+- `doctor` warns when `.gitignore` hides `docs/context/`, `context/` or `AGENTS.md`.
+
 ## 4.0.0-beta.3 (16 December 2026): legacy code support, diagrams, simpler docs
 
 **Added**
