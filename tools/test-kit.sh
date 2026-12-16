@@ -566,6 +566,7 @@ printf '# pay-api\n## Where to look\n- Product-wide rules: `../home/AGENTS.md`\n
 out=$(cd "$R/home" && $H routes --all)
 has "$out" '"Where to look" line AGENTS.md:[0-9]*  Login, tokens, permissions' "routes: platform page reached by its task line"
 has "$out" 'folder line' "routes: a flow page reached through the flows line"
+has "$out" 'Reached only through a folder line (1)' "routes: says which pages only a folder line reaches"
 has "$out" 'link from a page.*home/context/flows/refund.md' "routes: a repo page reached from a flow step"
 has "$out" 'old-notes.md' "routes: lists the page nothing points to"
 has "$out" 'NO ROUTE' "routes: says it has no route"

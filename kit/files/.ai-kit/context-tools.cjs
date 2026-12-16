@@ -1490,6 +1490,8 @@ function cmdRoutes() {
     for (const r of best.slice(0, 2)) console.log(`      ${ROUTE_LABEL[r.kind].padEnd(20)} ${r.from ? r.from + ':' + r.line + '  ' : ''}${r.when}`);
   }
   if (pending.length) { console.log(`\n  Pointed to but not written yet (${pending.length}): a "Where to look" line or a flow step names these pages`); pending.slice(0, 15).forEach(p => console.log(`      ${p.from}:${p.line}  ${p.path}${p.flow ? '   (write it: /ctx-deep area in that repo)' : ''}`)); }
+  const folderOnly = mine.filter(n => needsRoute(n) && n.routes.length && n.routes.every(r => r.kind === 'folder'));
+  if (folderOnly.length) console.log(`\n  Reached only through a folder line (${folderOnly.length}): the agent has to guess from the file name which one fits. Give each its own line worded by the task ("- Export a report (ui → service): context/flows/export-report.md"):\n${folderOnly.slice(0, 12).map(n => '      ' + (multi ? n.root.name + '/' : '') + n.rel).join('\n')}`);
   console.log(orphans.length ? `\n${orphans.length} page(s) with no route. Add a "Where to look" line to AGENTS.md worded by the task that needs it ("- Changing exports: docs/context/export.md"), or link it from a page that has a route. Otherwise no agent opens it unless find happens to rank it.` : `\nEvery context page has a route.`);
   console.log('From a file back to its pages: pages-for <file>. For a story in business words: find <words>.');
 }
@@ -3014,6 +3016,8 @@ function cmdDoctor() {
     const rt = computeRoutes(repo);
     const mineR = rt.nodes.filter(n => path.resolve(n.root.dir) === path.resolve(repo) && needsRoute(n));
     const orph = mineR.filter(n => !n.routes.length);
+    const weak = mineR.filter(n => n.routes.length && n.routes.every(r => r.kind === 'folder'));
+    if (weak.length) info('routes', `${weak.length} page(s) reached only through a folder line, so the agent guesses by file name: ${weak.slice(0, 3).map(n => n.rel).join(', ')}${weak.length > 3 ? ' …' : ''}. Give each its own "Where to look" line (${toolCmd} routes)`);
     if (mineR.length) (orph.length ? warn : ok)('routes', orph.length ? `${orph.length} of ${mineR.length} context page(s) have no route, so no agent opens them: ${orph.slice(0, 3).map(n => n.rel).join(', ')}${orph.length > 3 ? ' …' : ''} (${toolCmd} routes)` : `every one of ${mineR.length} context page(s) has a route (a "Where to look" line, a story step or a link)`);
     const lg = readsLogPath(repo); let reads = 0; try { reads = fs.readFileSync(lg, 'utf8').trim().split('\n').filter(Boolean).length; } catch { /* none */ }
     if (mineR.length) info('routes', reads ? `${reads} page read(s) logged by the agents: which pages are used and which never: ${toolCmd} usage` : `no page reads logged yet; after a few stories, ${toolCmd} usage shows which pages agents open and which never`);

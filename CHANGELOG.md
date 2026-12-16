@@ -8,7 +8,8 @@ needs and nothing else? Every file now has a written route, and a script checks 
 **Added**
 - `context-tools routes [--all] [--json]`: every context file with what sends the agent to it (every chat, a file
   path, a story step, a "Where to look" line, a link from a page) and the line that says when; pages with no route;
-  pages a "Where to look" line or a flow step names that are not written yet.
+  pages a "Where to look" line or a flow step names that are not written yet; pages reached only through a folder
+  line (the agent would guess by file name).
 - `check` warns about a page in `docs/context/` or `context/` that nothing points to (`--no-routes` skips it);
   `doctor` adds a routes summary and says whether page reads are being logged.
 - Home repo: a "Where to look" section with one task-worded line per page: system map, architecture, term map,
