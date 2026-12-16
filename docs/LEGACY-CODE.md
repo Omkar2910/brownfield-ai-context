@@ -42,6 +42,18 @@ flowchart TD
 
 The agents never pick up an item on their own: a person names it.
 
+### Several repos (product workspace)
+
+| Question | Answer |
+| --- | --- |
+| Does it check every repo? | No. The first question is "Which repos should I check?" (the ones you name, the ones open in the window, or pick from the catalogue). |
+| One document or one per repo? | One per repo: each repo checked gets its own `docs/context/health.md`, backlog and "do not copy" lines, reviewed and committed by that repo's team. |
+| Is there a single view? | Yes: the home repo's `context/health.md` has one row per repo (open items, top item, link) and an **Across repos** list. |
+| A problem in several repos? | One backlog item in each repo (each is its own pull request), grouped once in the overview, for example "Angular 14 to 17: `web-app H-1`, `admin-ui H-2`". |
+| Questions per repo? | Asked once for the whole set; competing patterns are shown grouped by repo. |
+| How do I pick an item? | Name the repo: **ctx-dev** "fix health item web-app H-2". "Show the health backlog" lists all repos from the overview. |
+| A rule for every repo? | A pattern confirmed for all repos goes once in the home repo's `AGENTS.md` and `.ai-kit/legacy-patterns.json`. |
+
 ## Who does what
 
 `ctx-health` is a **skill** (a step-by-step procedure), not an agent. The **ctx-context** agent runs it when you ask
@@ -52,7 +64,7 @@ upgrade stories are run by the **ctx-dev** agent, which follows the `ctx-story` 
 
 | File | Written when | What it holds | Read by |
 | --- | --- | --- | --- |
-| `docs/context/health.md` | the health check ran (quick: one page; full: complete) | findings (F-1...) with evidence; the **backlog** (H-1, H-2... with rank, type, done-when, plan link and status); the level each module should reach | people; ctx-dev when you name an item |
+| `docs/context/health.md` (one per repo checked) | the health check ran (quick: one page; full: complete) | findings (F-1...) with evidence; the **backlog** (H-1, H-2... with rank, type, done-when, plan link and status); the level each module should reach | people; ctx-dev when you name an item |
 | `AGENTS.md`, section "Legacy patterns: do not copy" | only when a person confirmed a legacy pattern | 3 to 8 lines: legacy pattern, where it is, the target for new code | every agent chat |
 | `.ai-kit/workflow.json` `legacyPaths` | only when a person named frozen or legacy areas | globs | ctx-dev, ctx-reviewer |
 | `.ai-kit/legacy-patterns.json` | only when the team wants the commit-time guard | patterns a regular expression can catch | the commit and pull request check |

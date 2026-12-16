@@ -241,10 +241,13 @@ flowchart TD
 
 | Step | What the agent reads | Why it stays small |
 | --- | --- | --- |
-| 1 | `AGENTS.md` of the repo it changes (the tool loads it; in a workspace also the home repo's) | under 100 lines, 150 with in-depth pages |
+| 1 | `AGENTS.md` of each repo the story changes, plus the home repo's in a workspace; never the other repos' | under 100 lines each, 150 with in-depth pages; a two-repo story reads about 300 lines |
 | 2 | the one page a "Where to look" line names for this kind of task | one line per page, worded by task, so the agent matches the story to a line |
 | 3 | a sub-index only if that page has one (data, external packs) | it links pages by table or topic; the agent opens one |
 | 4 | the code | the story skill says: stop once you can name the files to change; never read whole context folders |
+
+Some tools also load the `AGENTS.md` at the root of every folder open in the window, so open only the repos a story
+needs: `node scripts/hub.mjs workspace <area|repo>` in the home repo writes a VS Code workspace with just those.
 
 **`docs/context/README.md`** lists every page for people browsing; agents use the lines in `AGENTS.md`.
 

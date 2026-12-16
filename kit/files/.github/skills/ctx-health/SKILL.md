@@ -10,6 +10,23 @@ Goal: know what is wrong with the code before agents build on it, and stop agent
 for a large repo). You change no code and run nothing that writes. Read `health` in `.ai-kit/workflow.json` (in a
 product workspace, the home repo's) for the depth the team chose; if it is not set, ask.
 
+## 0. Which repos (product workspace only)
+In a single repo, skip this step. In a product workspace (a home repo with `catalog.json`), ask first, as one
+question: "Which repos should I check?" Options: the repos the person already named; the repos open in this window;
+let me pick from the catalogue (name, type, owner). Never check every repo by default. Then:
+- Collect the signals per repo, one repo at a time; never load several repos' code at once.
+- Ask the questions in step 2 once for the whole set, not once per repo: group the competing patterns by repo,
+  and ask appetite and blockers once.
+- Each repo gets its own files (step 3) in its own folder: its `docs/context/health.md` with its own backlog
+  (H-1, H-2... per repo), its own "Legacy patterns: do not copy" lines, its own `legacyPaths`. Its own team
+  reviews and commits them.
+- The home repo gets one overview, `context/health.md`: one row per repo checked (date, depth, open items, top
+  item, link to the repo's `health.md`), and **Across repos**: a problem found in several repos (for example the
+  same old framework version in four UIs) is written as one backlog item in each repo and listed here once, with
+  those items (`web-app H-1`, `admin-ui H-2`). A pattern confirmed for every repo goes once in the home repo's
+  `AGENTS.md` and `.ai-kit/legacy-patterns.json`, not in each repo.
+- In a workspace an item is named with its repo: "fix health item web-app H-2".
+
 ## 1. Signals (read-only, from git and the code)
 Collect each one per module and keep the evidence (file, count, command):
 | Signal | How |
