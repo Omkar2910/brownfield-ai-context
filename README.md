@@ -35,7 +35,7 @@ flowchart TB
 
 ctx-dev does the work. The five helpers run only when a story needs them (dotted lines), each in a fresh context.
 
-## What is in this version (4.0.0-beta.4)
+## What is in this version (4.0.0-beta.5)
 
 | Part | What it is |
 | --- | --- |
@@ -85,5 +85,5 @@ For several repos, or to let an agent do the setup, see [docs/HOW-IT-WORKS.md](d
 
 ## Status
 
-4.0.0-beta.4, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
+4.0.0-beta.5, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
 MIT licence.

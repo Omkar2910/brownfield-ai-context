@@ -1,6 +1,6 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.4 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+Version 4.0.0-beta.5 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
 and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
 [CONTEXT-CREATION.md](CONTEXT-CREATION.md); legacy code and refactoring are in [LEGACY-CODE.md](LEGACY-CODE.md).
 
@@ -321,7 +321,7 @@ Both review agents use one report format:
 | `.github/agents/ctx-*.agent.md` (6) | the agents in section 8 |
 | `.github/skills/ctx-{story,create,learn,health,setup}/` | the skills in section 9 (`ctx-story/references/openspec.md` for OpenSpec mode, `ctx-story/references/refactor.md` for refactor and upgrade stories, `ctx-create/references/` for prune checklist and templates) |
 | `.github/hooks/ai-context.json` | the post-edit hook: after the agent edits a file, it names any context line about that file, so the agent can keep it true |
-| `.ai-kit/context-tools.cjs` | the context script (no dependencies, no network). Main commands: `check`, `doctor`, `status`, `next`, `conventions`, `ci` |
+| `.ai-kit/context-tools.cjs` | the context script (no dependencies, no network). Main commands: `find` (with `--explain`), `pages-for`, `lookups`, `check`, `doctor`, `status`, `next`, `conventions`, `ci` |
 | `.ai-kit/workflow.json`, `conventions.json` | team settings (section 10) |
 | `.githooks/pre-commit` + `git config core.hooksPath .githooks` | runs `context-tools check --staged` at commit: a broken reference in context fails the commit |
 | pull request check (with `--ci github` or `--ci azure`) | runs `context-tools ci` on each pull request |

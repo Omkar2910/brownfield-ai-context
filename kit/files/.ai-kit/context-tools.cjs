@@ -13,6 +13,9 @@
  *   pages-for <file> [<file> ...]  Context lines and pages that describe these files (anchored to them, or naming them).
  *   find <words...> [--json]       Where a story's words appear: term map, screen text, routes, endpoints, templates,
  *                                  context pages and file names, ranked. The start for a vaguely worded story.
+ *                                  --explain shows the search terms, the weights and each hit's score.
+ *   lookups [--last N] [--json]    Every find and pages-for call in this clone (agent or person, which tool), and the
+ *                                  top answers: the log that shows how an agent found its context.
  *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
  *                                  missing, draft or reviewed. The menu of /ctx-deep.
  *   next [--json]                  Where the setup stands and the one thing to do next (what to say to the agent).
@@ -839,6 +842,28 @@ function saveTouched(input, list) { try { fs.writeFileSync(sessionFile(input), J
 // so `usage` can show the pages that help and the ones nobody opens.
 const looksLikeRead = name => !!name && /^(read|view|open)|read_?file|readfile|view_?file/i.test(name);
 function readsLogPath(repo) { const d = gitDir(repo); return d ? path.join(d, 'ai-kit', 'reads.jsonl') : null; }
+// Every find / pages-for call (from an agent, a person or MCP): .git/ai-kit/lookups.jsonl, never committed. The proof
+// that the routing ran, and what it answered, whatever AI tool is in use. `lookups` prints it.
+function lookupsLogPath(repo) { const d = gitDir(repo); return d ? path.join(d, 'ai-kit', 'lookups.jsonl') : null; }
+function callerHint() {
+  const e = process.env;
+  if (flag('--self-test')) return 'self-test';
+  if (e.CI || e.TF_BUILD || e.GITHUB_ACTIONS) return 'ci';
+  if (e.CLAUDECODE === '1' || e.CLAUDE_CODE_ENTRYPOINT) return 'claude-code';
+  if (e.CODEX_SANDBOX || e.CODEX_HOME || e.CODEX_THREAD_ID) return 'codex';
+  if (e.TERM_PROGRAM === 'vscode' || e.VSCODE_PID || e.VSCODE_IPC_HOOK_CLI) return 'vscode';
+  return 'terminal';
+}
+function logLookup(repo, entry) {
+  const lp = lookupsLogPath(repo); if (!lp) return;
+  try {
+    fs.mkdirSync(path.dirname(lp), { recursive: true });
+    const session = process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || undefined;
+    fs.appendFileSync(lp, JSON.stringify({ t: new Date().toISOString(), caller: callerHint(), session, ...entry }) + '\n');
+    const st = fs.statSync(lp);
+    if (st.size > 1024 * 1024) { const lines = fs.readFileSync(lp, 'utf8').trim().split('\n'); fs.writeFileSync(lp, lines.slice(-3000).join('\n') + '\n'); }
+  } catch { /* logging never breaks a lookup */ }
+}
 // A shell command an agent ran (Claude Code Bash, Copilot bash/powershell, VS Code run_in_terminal).
 function shellCommand(input) {
   let args = input.tool_input !== undefined ? input.tool_input : input.toolArgs;
@@ -1844,6 +1869,7 @@ function cmdPagesFor() {
   const files = argv.slice(1).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--repo');
   if (!files.length) { console.log('Usage: node .ai-kit/context-tools.cjs pages-for <file> [<file> ...]'); process.exitCode = 2; return; }
   const res = pagesFor(repo, files);
+  logLookup(repo, { cmd: 'pages-for', files: res.map(r => r.file), pages: [...new Set(res.flatMap(r => r.pages))], lines: res.reduce((n, r) => n + r.lines.length, 0) });
   if (flag('--json')) { console.log(JSON.stringify(res, null, 2)); return; }
   for (const r of res) {
     console.log(`${r.file}: ${r.pages.length ? r.pages.join(', ') : 'no context page anchors or names this file'}`);
@@ -1941,9 +1967,25 @@ function cmdFind() {
   for (const r of roots) all = all.concat(findIn(r.dir, toks, roots.length > 1 ? r.name : ''));
   all.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
   const top = all.slice(0, Number(opt('--limit') || 12));
+  logLookup(repo, { cmd: 'find', words: words.join(' '), terms: toks, places: all.length,
+    top: top.slice(0, 5).map(h => ({ file: (h.repo ? h.repo + '/' : '') + h.file + (h.line ? ':' + h.line : ''), kind: h.kind, score: h.score })) });
   if (flag('--json')) { console.log(JSON.stringify({ words: toks, results: top }, null, 2)); return; }
+  const explain = flag('--explain');
+  if (explain) {
+    const dropped = words.join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !toks.includes(w) && !toks.includes(w.replace(/ies$/, 'y').replace(/s$/, '')));
+    console.log(`How find ranked this (no AI, one git grep per repo):`);
+    console.log(`  1. Search terms: ${toks.join(', ')}${dropped.length ? `   (left out as too short or carrying no location: ${[...new Set(dropped)].join(', ')})` : ''}`);
+    console.log(`  2. Repos searched: ${roots.map(r => r.name).join(', ')}`);
+    console.log(`  3. Places searched and their weight: ${FIND_KINDS.map(([, k, w]) => `${k} ${w}`).join(', ')}, file name 3, other code 1`);
+    console.log(`     Screen text: only the source language (${findLocale(repo)}) in each folder of locale files.`);
+    console.log(`  4. Score of a line = (terms it holds)^2 x weight of its place. Each file keeps its best line.`);
+    console.log('');
+  }
   console.log(`Where "${toks.join(' ')}" appears (${all.length} place(s), best ${top.length}):`);
-  for (const h of top) console.log(`  ${String(h.matched + '/' + toks.length).padStart(5)}  ${h.kind.padEnd(12)} ${h.repo ? h.repo + '/' : ''}${h.file}${h.line ? ':' + h.line : ''}  ${h.text}`);
+  for (const h of top) {
+    const why = explain ? `  [${h.matched}^2 x ${h.score / (h.matched * h.matched)} = ${h.score}]` : '';
+    console.log(`  ${String(h.matched + '/' + toks.length).padStart(5)}  ${h.kind.padEnd(12)} ${h.repo ? h.repo + '/' : ''}${h.file}${h.line ? ':' + h.line : ''}${why}  ${h.text}`);
+  }
   if (!top.length) console.log('  Nothing found. Ask the person which screen or report they mean, then add the words to the term map.');
   else console.log('  Read the top few, confirm the entry point with the person if two compete, and add new words to the term map.');
 }
@@ -2542,7 +2584,7 @@ function dataFreshness(repo, a, { changedOnly = false } = {}) {
 // Records the OKF review event and sets the page to stable. Only in a terminal a person types in: a review
 // says a person checked the page against the code, so an agent must not run it for them.
 function positional() {
-  const takes = new Set(['--by', '--repo', '--out', '--base', '--format', '--date']);
+  const takes = new Set(['--by', '--repo', '--out', '--base', '--format', '--date', '--limit', '--days', '--last']);
   const out = [];
   for (let i = 1; i < argv.length; i++) { if (argv[i].startsWith('--')) { if (takes.has(argv[i])) i++; continue; } out.push(argv[i]); }
   return out;
@@ -2830,7 +2872,7 @@ function cmdMcp() {
   const send = m => process.stdout.write(JSON.stringify(m) + '\n');
   const text = t => ({ content: [{ type: 'text', text: t }] });
   const call = (name, args) => {
-    if (name === 'context_for_files') return text(JSON.stringify(pagesFor(repo, [].concat(args.files || [])), null, 2));
+    if (name === 'context_for_files') { const res = pagesFor(repo, [].concat(args.files || [])); logLookup(repo, { cmd: 'pages-for', via: 'mcp', files: res.map(r => r.file), pages: [...new Set(res.flatMap(r => r.pages))], lines: res.reduce((n, r) => n + r.lines.length, 0) }); return text(JSON.stringify(res, null, 2)); }
     if (name === 'context_check') { const r = runCheck(repo, { base: args.base }); return { ...text(printCheck(repo, r, { base: args.base }).join('\n')), isError: !!r.fatal }; }
     if (name === 'context_readiness') return text(readinessLines(computeReadiness(repo)).join('\n'));
     if (name === 'context_status') return text(statusLines(repo).join('\n'));
@@ -2862,8 +2904,29 @@ function cmdMcp() {
 
 // ---------------------------------------------------------------- main
 const hooks = { 'session-start': hookSessionStart, 'post-edit': hookPostEdit, stop: hookStop, guard: hookGuard };
+// ---------------------------------------------------------------- lookups: the routing log
+function cmdLookups() {
+  const repo = resolveRepo({});
+  const n = Number(opt('--last') || 20);
+  let rows = [];
+  try { rows = fs.readFileSync(lookupsLogPath(repo), 'utf8').trim().split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { /* none yet */ }
+  if (!flag('--all')) rows = rows.filter(r => r.caller !== 'self-test');
+  if (flag('--json')) { console.log(JSON.stringify(rows.slice(-n), null, 2)); return; }
+  console.log(`Lookups in ${path.basename(repo)} (find and pages-for calls; newest last; log: .git/ai-kit/lookups.jsonl)`);
+  if (!rows.length) { console.log('  None yet. Agents log here when they run find or pages-for (any AI tool), and so do you.'); return; }
+  for (const r of rows.slice(-n)) {
+    const when = r.t.replace('T', ' ').slice(0, 19);
+    if (r.cmd === 'find') {
+      console.log(`  ${when}  ${String(r.caller).padEnd(11)} find "${r.words}"  -> ${r.places} place(s)`);
+      (r.top || []).slice(0, 3).forEach(h => console.log(`  ${' '.repeat(33)}${h.kind.padEnd(12)} ${h.file}  (score ${h.score})`));
+    } else {
+      console.log(`  ${when}  ${String(r.caller).padEnd(11)} pages-for ${r.files.join(' ')}  -> ${r.pages.length ? r.pages.join(', ') : 'no page'} (${r.lines} line(s))`);
+    }
+  }
+}
+
 const commands = { find: cmdFind, check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
-  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
+  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, lookups: cmdLookups, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;

@@ -1,6 +1,6 @@
 # ctx kit 4.0: context creation
 
-Version 4.0.0-beta.4. This page explains the first half of the kit: how the context that agents read is created,
+Version 4.0.0-beta.5. This page explains the first half of the kit: how the context that agents read is created,
 which files are written, what each one is for, how the questions to people are asked, and how the context stays
 true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
@@ -261,6 +261,11 @@ Both are plain scripts (no AI, no tokens) and return a short list. The story ski
 runs `find` when the work item's words do not name the code, and `pages-for` on the files it is about to change.
 `find` searches files that are not committed yet, and counts screen text in the source language only
 (`findLocale` in `workflow.json`, default `en`). `doctor` warns when `.gitignore` hides `docs/context/`.
+
+**Proof that the route ran:** `find --explain` prints the search terms, the weight of each kind of place and each
+hit's score. Every `find` and `pages-for` call (by an agent in any tool, by a person, or through MCP) is appended to
+`.git/ai-kit/lookups.jsonl` with the time, the caller (claude-code, vscode, codex, ci, terminal) and the top answers;
+`node .ai-kit/context-tools.cjs lookups` prints them. Context pages an agent opens go to `reads.jsonl` (`usage`).
 
 ## 9. Which level a team needs
 

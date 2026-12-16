@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.0-beta.5 (16 December 2026): see how context was found
+
+**Added**
+- `find --explain`: the search terms (and the words left out), the repos searched, the weight of each kind of place,
+  and each hit's score as `[terms^2 x weight = score]`.
+- Lookup log: every `find` and `pages-for` call (agent, person or MCP `context_for_files`) is appended to
+  `.git/ai-kit/lookups.jsonl` with time, caller hint (claude-code, vscode, codex, ci, terminal), session id when the
+  tool sets one, and the top answers. New command `lookups [--last N] [--json]` prints it.
+
+**Fixed**
+- `find --limit N`: N is no longer read as a search word.
+
 ## 4.0.0-beta.4 (16 December 2026): the story flow locates context for vague wording
 
 **Changed**

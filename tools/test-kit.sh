@@ -539,4 +539,11 @@ has "$out" "en-US.json" "find: source-language screen text is kept"
 echo '{"findLocale":"de"}' > "$V/.ai-kit/workflow.json"; out=$(cd "$V" && node $CT find "download the EMI schedule"); has "$out" "de-DE.json" "find: findLocale picks the source language"
 printf 'docs/*\n' >> "$V/.gitignore"; out=$(cd "$V" && node $CT doctor 2>&1 || true); has "$out" "git ignores docs/context/" "doctor: warns when .gitignore hides docs/context/"
 printf '!docs/context/\n' >> "$V/.gitignore"; out=$(cd "$V" && node $CT doctor 2>&1 || true); ! echo "$out" | grep -q 'git ignores' && ok "doctor: quiet once docs/context/ is tracked" || bad "doctor still warns"
+out=$(cd "$V" && node $CT find "download the EMI schedule" --limit 5 --explain); has "$out" "Score of a line = (terms it holds)" "find --explain: says how it scores"
+has "$out" "\[1^2 x 6 = 6\]\|\[2^2 x 6 = 24\]" "find --explain: shows each hit's score"
+! echo "$out" | grep -q 'Search terms:.* 5' && ok "find: the --limit value is not a search word" || bad "find counts the --limit value"
+(cd "$V" && node $CT pages-for src/assets/translations/en-US.json >/dev/null)
+out=$(cd "$V" && node $CT lookups); has "$out" 'find "download the EMI schedule"' "lookups: find calls are logged"
+has "$out" "pages-for src/assets/translations/en-US.json" "lookups: pages-for calls are logged"
+[ -f "$V/.git/ai-kit/lookups.jsonl" ] && ! git -C "$V" status --porcelain | grep -q lookups && ok "lookups log lives in .git (never committed)" || bad "lookups log location"
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]
