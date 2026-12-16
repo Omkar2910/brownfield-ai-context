@@ -26,7 +26,7 @@ Plus, at any level: **external context** for services the team calls but does no
 Why Level 1 is short: studies of coding agents found that long, generated overview files make agents slower and
 often no more accurate, while short, human-checked facts help. In the 15 December test, the kit with only Level 1
 context passed 107 of 114 hidden upstream tests, against 97 and 96 for a plain agent. Levels 2 and 3 were not
-part of that test; section 8 says when they are worth it.
+part of that test; section 9 says when they are worth it.
 
 ## 2. The flow
 
@@ -218,7 +218,46 @@ the menu recommends only the pages the next stories need. Agents open a page onl
 code must follow (a partner's file format, a regulation), the team drops the files they have into
 the home repo's `context/external/<name>/sources/` (or `docs/context/external/<name>/sources/` in a single repo) and the skill builds a short context pack from them.
 
-## 8. Which level a team needs
+## 8. How an agent finds the right page (it never reads them all)
+
+There is one index, and it is the file the agent already reads: **`AGENTS.md`, section "Where to look"**. Each
+in-depth page adds one line there, worded by task, for example
+"Changing repayment or interest rules → `docs/context/areas/loan-repayment.md`". Big pages have their own small
+index one level down (the data page links one index per schema, which links one page per table). Nothing under
+`docs/context/` is loaded into a chat by itself.
+
+```mermaid
+flowchart TD
+  S["A story arrives<br/>(ctx-dev reads the work item)"] --> W{"Product workspace?"}
+  W -->|yes| H["Home repo AGENTS.md<br/>points to: catalog.json, system map,<br/>platform rules, contracts, flow pages"]
+  W -->|no| R
+  H --> R["Repo AGENTS.md (always read)<br/>rules, traps, sensitive areas,<br/>Where to look = the index"]
+  R --> M{"Does a Where to look line<br/>match this story?"}
+  M -->|yes| P["Open only that page<br/>(and a sub-index if it has one,<br/>e.g. data → schema → one table)"]
+  M -->|no| C["Search the code by the story's names<br/>(screen text, endpoint, table)"]
+  P --> C
+  C --> B["Build"]
+```
+
+| Step | What the agent reads | Why it stays small |
+| --- | --- | --- |
+| 1 | `AGENTS.md` of the repo it changes (the tool loads it; in a workspace also the home repo's) | under 100 lines, 150 with in-depth pages |
+| 2 | the one page a "Where to look" line names for this kind of task | one line per page, worded by task, so the agent matches the story to a line |
+| 3 | a sub-index only if that page has one (data, external packs) | it links pages by table or topic; the agent opens one |
+| 4 | the code | the story skill says: stop once you can name the files to change; never read whole context folders |
+
+**`docs/context/README.md`** lists every page for people browsing; agents use the lines in `AGENTS.md`.
+
+**Lookups without AI**, for when the wording of a story does not match any line:
+- `node .ai-kit/context-tools.cjs find <words>`: where the story's words appear (screen text, routes,
+  endpoints, context pages, file names), ranked.
+- `node .ai-kit/context-tools.cjs pages-for <file>...`: the context lines and pages tied to the files about to
+  change (by a code name they mention or an anchor), including product pages in the home repo.
+
+Both are plain scripts (no AI, no tokens) and return a short list. The story skill does not run them by default
+today; a person or agent can run them at any time.
+
+## 9. Which level a team needs
 
 | The team says | Add |
 | --- | --- |
@@ -231,7 +270,7 @@ Levels 2 and 3 cost reviewer time and go stale faster. The proposed test for the
 stories where nobody answers the agent's questions, with and without the pages, and keep a page only if it changes
 the result.
 
-## 9. How context stays true
+## 10. How context stays true
 
 | Mechanism | When | What it does | AI? |
 | --- | --- | --- | --- |
@@ -246,7 +285,7 @@ from the agent's own guess. One case may be an exception, so the agent asks whet
 contradicts an old one replaces it only after the person says which is right. Every rule names its code, so the
 check flags it when that code goes.
 
-## 10. Commands
+## 11. Commands
 
 | Ask | What runs |
 | --- | --- |
