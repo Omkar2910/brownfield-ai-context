@@ -23,6 +23,8 @@ stories. Everything else from 3.x is an opt-in extra.
 | Questions | a fixed budget by story size | no fixed limit; only what changes the plan |
 | Story files | story pack, plan file | none: the story runs in one chat |
 | Context | `AGENTS.md`, many in-depth pages, code map | a short `AGENTS.md`; in-depth pages are an extra |
+| Finding context for vague wording | `find` in the story skill | `find` and `pages-for` in the Locate step; source-language screen text only; `--explain`; every lookup logged |
+| Helpers | at fixed steps | researcher only when you ask (`research: ask`); a review on any story when you say "review this" |
 | Legacy code | not covered | optional health check, "do not copy" patterns, refactor and upgrade stories with tests first |
 | Diagrams | none | optional Mermaid diagrams in product and in-depth pages |
 
@@ -139,7 +141,7 @@ A team on the alpha keeps `"review": "auto"`, which 4.0 reads as `sensitive`.
 
 ```mermaid
 flowchart TD
-  A["1. Read<br/>work item, AGENTS.md, the code"] --> X{"more than one repo?<br/>design linked?"}
+  A["1. Read and locate<br/>work item, AGENTS.md;<br/>vague words: term map + find;<br/>pages-for before editing"] --> X{"more than one repo?<br/>design linked?"}
   X -->|repos, and you asked| RS["ctx-researcher per repo<br/>(parallel)"]
   X -->|design| UM["ctx-ui-mapper per screen"]
   X -->|no| B
@@ -164,9 +166,16 @@ flowchart TD
 Step by step (the full text is `ctx-story/SKILL.md`):
 
 1. **Read.** The work item from a connected Azure DevOps, Jira or GitHub tool, or pasted. Restated in 2 to 4
-   lines with numbered acceptance checks (AC1, AC2...). Then `AGENTS.md`, then the code, searching by the work
-   item's names, screen text, endpoint or table. It stops reading once it can name the files to change, the tests
-   to add, and who else uses what it changes.
+   lines with numbered acceptance checks (AC1, AC2...). Then `AGENTS.md` (already in the chat), then the code.
+   - **Locate** (since beta.4): when the work item's words do not name the code ("borrower", "EMI", "the numbers
+     look off"), it opens the term map `AGENTS.md` points to and runs `context-tools find <words>`, which ranks
+     where those words live (term map first, then screen text, routes, endpoints, templates). Two competing screens
+     become a question for you. Before editing, `context-tools pages-for <files>` lists the context lines about
+     those files. Both are plain scripts: no AI, no tokens, a dozen lines of output. Skipped when the work item
+     already names the class, endpoint or table.
+   - It stops reading once it can name the files to change, the tests to add, and who else uses what it changes.
+   - **Proof:** every `find` and `pages-for` call is logged to `.git/ai-kit/lookups.jsonl` (`context-tools
+     lookups` prints it, with which tool called); `find --explain` shows how each hit was scored.
    - **Several repos:** ctx-dev reads each other repo itself (its `AGENTS.md`, then search). One `ctx-researcher`
      per other repo, in parallel, each returning a 40-line brief, only when you say "research the other repos"
      or `research` is `parallel`. Our two cross-repo test stories (H4, H5) scored full marks without it.
@@ -301,6 +310,7 @@ Both review agents use one report format:
 | `sensitivePaths` | `[]` | globs where every change waits for a yes and gets the `ctx-security` review, for example `**/security/**`, `**/db/migration/**` |
 | `review` | `sensitive` | `sensitive`, `always`, `off` (section 7) |
 | `research` | `ask` | `ask` (ctx-dev reads other repos itself; researcher on request), `parallel` (one researcher per other repo) |
+| `findLocale` | `en` | the source language whose screen text `find` searches (other locale files in the same folder are skipped) |
 | `openspec` | `off` | `on`: the plan is written as an OpenSpec change in repos that have `openspec/` |
 | `baseBranch` | empty | the branch work starts from; empty means ask once |
 | `learning` | `{ mode: propose, maxPerStory: 3 }` | `off` or `propose` |

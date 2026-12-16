@@ -41,6 +41,7 @@ ctx-dev does the work. The five helpers run only when a story needs them (dotted
 | --- | --- |
 | 6 agents | `ctx-dev` (lead), `ctx-context` (context), `ctx-researcher` (other repos, when you ask), `ctx-ui-mapper` (designs), `ctx-reviewer` and `ctx-security` (one fresh review: automatic for a sensitive change, and on any story when you say "review this") |
 | 5 skills (procedures the agents follow; also usable as `/ctx-...` commands) | `ctx-create` (context), `ctx-story` (stories, including refactor and upgrade), `ctx-learn` (lessons), `ctx-health` (health check of existing code), `ctx-setup` (install and upgrade) |
+| Finding context, no AI | `find <story words>` ranks where vague wording lives (term map first); `pages-for <files>` lists the context lines about the files to change; both run in the story's Locate step. `find --explain` shows the scoring; `lookups` lists every lookup an agent made |
 | Checks with no AI | a hook after each edit, a check at each commit, an optional pull request check |
 | Team settings | `.ai-kit/workflow.json`: questions, when to stop for a yes, reviews, sensitive and legacy areas, refactor tools, diagrams |
 | Extras (`--with`) | in-depth pages with optional diagrams (`ctx-deep`), plan review, external service context, readiness score |
@@ -48,7 +49,9 @@ ctx-dev does the work. The five helpers run only when a story needs them (dotted
 **Changed since 3.1:** stories run in one chat; questions have no fixed limit but only what changes the plan is
 asked; at most one fresh review per story, only for a sensitive change; context is a short `AGENTS.md` instead of
 many pages; new in this version: the health check, refactor and upgrade stories with safety rules, an optional
-commit-time guard against legacy patterns, and optional Mermaid diagrams. Details: [CHANGELOG.md](CHANGELOG.md).
+commit-time guard against legacy patterns, optional Mermaid diagrams, the Locate step (term map, `find`,
+`pages-for`) with `find --explain` and the lookup log, the researcher only when you ask, and a review on any story
+when you say "review this". Details: [CHANGELOG.md](CHANGELOG.md).
 
 ## Documents
 
