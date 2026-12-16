@@ -1,7 +1,7 @@
 # Product context hub (template)
 
 One small repo per product that holds the context shared by all its micro-frontends and services.
-Full explanation: `MULTI-REPO.md` in the kit repository.
+Full explanation: `docs/CONTEXT-CREATION.md` (section 6) in the kit repository.
 
 ## Create it (30 minutes)
 1. Create an empty repo, for example `product-context`, next to your other repos.

@@ -1,0 +1,231 @@
+# ctx kit 4.0: context creation
+
+Version 4.0.0-beta.2. This page explains the first half of the kit: how the context that agents read is created,
+which files are written, what each one is for, how the questions to people are asked, and how the context stays
+true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
+
+## 1. What "context" means here
+
+Context is what a person on the team knows and the code does not say: the command that really runs the tests,
+the rule every endpoint follows, the code that looks wrong but is deliberate, the folder nobody may edit by hand,
+the areas where a change needs a person's yes. An agent in a new chat knows none of it. Without it, each chat
+re-discovers the repo and makes the same mistakes reviewers have corrected before.
+
+The kit writes context in **three levels**. Level 1 is the default for every repo. Levels 2 and 3 are added when
+the team needs them.
+
+| Level | Where | Written by | Default? | What it holds | Read by agents |
+| --- | --- | --- | --- | --- | --- |
+| **1. Repo essentials** | each repo: `AGENTS.md`, rule files, `CLAUDE.md`, `sensitivePaths` | `ctx-create` (agent `ctx-context`) | **yes** | commands, layout, rules that are not obvious, traps, sensitive areas, where to look | every chat, at the start |
+| **2. Product picture** | the home repo of a product workspace: `context/` | `ctx-product` | yes, in a workspace | architecture across repos, end-to-end flows as contracts between repos, glossary, platform rules (auth, errors, logging), cross-service decisions, which service owns which database schema | when a story crosses repos |
+| **3. In-depth pages** | each repo: `docs/context/` | `ctx-deep` (extra: `--with ctx-deep`) | no | one page per dimension (domain and business rules, data, API, security, testing, screens, design system, operations, dependencies, decisions) and one page per feature area | only when a task needs that page |
+
+Plus, at any level: **external context** for services the team calls but does not own (`ctx-external`, extra), and
+**lessons** added after each story (`ctx-learn`, default).
+
+Why Level 1 is short: studies of coding agents found that long, generated overview files make agents slower and
+often no more accurate, while short, human-checked facts help. In the 15 December test, the kit with only Level 1
+context passed 107 of 114 hidden upstream tests, against 97 and 96 for a plain agent. Levels 2 and 3 were not
+part of that test; section 8 says when they are worth it.
+
+## 2. The flow
+
+```mermaid
+flowchart TD
+  S["Setup<br/>/ctx-setup or setup.mjs<br/>scan, questions, install"] --> G["1. Gather facts from the code<br/>(writes nothing)"]
+  G --> Q["2. Ask the people who know the code<br/>5 questions, one per prompt"]
+  Q --> D["3. Draft AGENTS.md<br/>+ rule files, CLAUDE.md,<br/>sensitivePaths"]
+  D --> P["4. Prune<br/>every line through the checklist"]
+  P --> C["5. Check<br/>context-tools check"]
+  C --> R(["Owner reviews and commits<br/>on a branch"])
+  R --> W{"Product workspace?"}
+  W -->|yes| PR["ctx-product<br/>architecture, flows, glossary,<br/>platform rules, data ownership"]
+  W -->|no| X
+  PR --> X{"In-depth pages wanted?"}
+  X -->|yes| DP["ctx-deep<br/>menu, then one page at a time"]
+  X -->|no| ST
+  DP --> ST["Stories start<br/>ctx-dev / ctx-story"]
+  ST --> L["After each story:<br/>up to 3 lessons, person keeps or drops"]
+  L --> ST
+  H["Hooks and checks<br/>(no AI)"] -.->|"keep context true"| R
+```
+
+Time: about 30 minutes of agent time and 30 to 45 minutes of a person's time per repo for Level 1.
+
+## 3. Setup: where context creation starts
+
+`/ctx-setup` (or `node kit/setup.mjs`) scans the folder, shows each repo with its kind and whether it has context,
+then asks one question at a time, recommended answer first. The questions that shape context:
+
+| Setup question | What it decides |
+| --- | --- |
+| One home repo, or each repo on its own | whether Level 2 (product picture) exists |
+| Product context: write the product pages after install? | runs `ctx-product` in the home repo |
+| Context now: which repos | runs `ctx-create` in those repos (default: those without `AGENTS.md`) |
+| In-depth context: recommended for the first stories, all, pick, none | runs `ctx-deep` with that choice after `ctx-create`, and installs it as an extra |
+| Databases: do the services use them? | works out which service owns each schema and gives export commands (structure only, read-only user, never production) |
+| Context from outside your repos | creates a folder per external service or document, for `ctx-external` |
+| Sensitive paths | the globs written to `workflow.json` `sensitivePaths` |
+
+## 4. Level 1: `ctx-create`, step by step
+
+Run it by picking the `ctx-context` agent and saying "create", or typing `/ctx-create`.
+
+### Step 1. Gather facts (writes nothing)
+- Build, test, lint and run commands, taken from the build files and pipeline files. It runs the test command
+  once if it is quick, to confirm it works, and notes how to run one test class or file.
+- Layout: each top-level module or folder and what it is for, one line each.
+- Conventions the code follows every time: how an endpoint checks permissions, the error format, where
+  migrations live, how a screen calls the API.
+- Traps: generated code, released migrations, `WHY`/`HACK`/`NOTE` comments, time zones, caches, size limits.
+- Existing `AGENTS.md`, `CLAUDE.md`, README and docs are read as a source, never copied: every line kept must be
+  confirmed in today's code.
+
+### Step 2. Ask a person: the part only people can do
+**How the questions are asked:** with the tool's question pop-up when it has one (VS Code's ask-questions tool,
+Claude Code's `AskUserQuestion`), one question per prompt, with what the agent found in the code as the first
+option, so the person often only confirms. Without a pop-up, all questions come as one numbered list and the
+agent waits. A question the code already answers clearly is skipped, and the agent says what it took from the
+code.
+
+| # | Question | Why it is asked | Where the answer goes |
+| --- | --- | --- | --- |
+| 1 | Which mistakes do reviewers correct again and again in pull requests here? | the most valuable rules are the ones agents (and new people) get wrong | "Rules that are not obvious" |
+| 2 | Which rules must every change follow (permissions, logging, error format, data access)? | the code shows the pattern, not that it is mandatory | "Rules that are not obvious" |
+| 3 | Is there code that looks wrong but is deliberate? (the agent names odd spots it found) | stops an agent "fixing" a deliberate choice | "Traps", with the reason |
+| 4 | Which files or folders must an agent never change by hand? | generated clients, released migrations, vendored code | "Rules that are not obvious" |
+| 5 | Which areas are sensitive, where a change needs a person's yes before code? | money, permissions, personal data, shared contracts | "Sensitive areas", and `workflow.json` `sensitivePaths` if the person agrees |
+
+### Step 3. Draft `AGENTS.md`
+From the template, under 100 lines (the check warns above 150). Every rule is written as
+`<rule>. <reason in a few words>.` and names the code it is about in backticks (`OrderService.remove`,
+`orders.status`), so an agent can search for it and the check warns when that code changes. A rule that applies
+only to some files goes in a scoped rule file instead. The agent shows a diff before changing a file that exists.
+
+### Step 4. Prune
+Every line goes through the prune checklist and is deleted unless every answer is yes:
+1. Would a capable engineer **not** find this with a search or by opening the obvious file within a minute?
+2. Is it true today (the command runs, the path exists, the code follows the rule)?
+3. Would getting it wrong cause a real bug, a failed review or a wasted hour?
+4. Is it said only once?
+5. Is it in the narrowest place (always-on only if it applies to most tasks)?
+
+Always deleted: directory trees, dependency and version lists, generic advice ("write clean code"), text copied
+from platform docs. Target: at least 70% of lines pass question 1. When pruning an existing file, the agent lists
+what it removed and why, so the person can keep a line.
+
+### Step 5. Check
+`node .ai-kit/context-tools.cjs check` must show no errors (a referenced file or name that does not exist is an
+error). The agent never invents a command or rule it did not see in the code or hear from a person. It ends with
+what changed (files and line counts), which answers came from a person and which from the code, and the next step:
+the owner reviews and commits it on a branch.
+
+## 5. The files Level 1 creates
+
+| File | Created when | What it is for | Who reads it |
+| --- | --- | --- | --- |
+| `AGENTS.md` | always | the repo's essentials (sections below), read at the start of every chat | Copilot, Codex, Claude Code (through `CLAUDE.md`), Cursor and others that read `AGENTS.md` |
+| `CLAUDE.md` | the repo is set up for Claude Code | one line, `@AGENTS.md`, so Claude Code reads the same file | Claude Code |
+| `.github/instructions/*.instructions.md` | a rule applies only to some files (Copilot) | scoped rules with an `applyTo` glob, for example all migration files | Copilot |
+| `.claude/rules/*.md` | the same, for Claude Code | scoped rules with a path glob | Claude Code |
+| nested `AGENTS.md` in a folder | a scoped rule must also reach Codex | Codex reads only `AGENTS.md` files, the nearest one wins | Codex and others |
+| `.ai-kit/workflow.json` `sensitivePaths` | the person agreed in question 5 | globs where every change waits for a yes and gets the security review | ctx-dev, ctx-security |
+
+**The sections of `AGENTS.md`:**
+
+| Section | What goes in it | Example (illustrative) |
+| --- | --- | --- |
+| Title and one or two lines | what the repo does, who calls it, main stack | "Loan servicing API, called by the web app and the batch jobs. Java 21, Spring Boot." |
+| Commands | build and unit tests, one test, run locally, lint and integration tests, exactly as the build files say | `./gradlew :fineract-provider:test --tests '*LoanTest'` |
+| Layout | one line per module or folder | "`fineract-loan/`: loan products, schedules, repayments" |
+| Rules that are not obvious from the code | answers to questions 1, 2 and 4, each with its reason and the code it names | "Permissions are checked through `PlatformSecurityContext.authenticatedUser().validateHasReadPermission`, never in controllers. Audit relies on it." |
+| Traps | numbered, each with why it bites | "1. Released Liquibase changesets are never edited; add a new one. Checksums fail on every installed system." |
+| Sensitive areas | answers to question 5, with globs | "Repayment allocation: `**/loanaccount/domain/**`. Money moves." |
+| Where to look | which file to open first for a kind of task; product context path in a workspace | "New API endpoint: copy the pattern in `LoansApiResource`" |
+| Definition of done | the test command passes, new behaviour has tests, update this file when a command, rule, trap or contract changes | |
+
+## 6. Level 2: the product picture (`ctx-product`, product workspace)
+
+In a product workspace the home repo holds what no single repo owns. `ctx-product` first agrees the list of pages
+with the person, then writes one page at a time, architecture first, each fact naming code in a repo.
+
+| Page | What it is for |
+| --- | --- |
+| `context/architecture.md` | the repos, what each does, what calls what (from `catalog.json` and the code) |
+| `context/flows/<flow>.md` | one per important end-to-end flow (usually the 3 to 6 things users do most or that break most), written as contracts between repos: which repo calls which endpoint with which fields, which events go where, what happens when one side fails. About ten steps; what happens inside one repo stays in that repo |
+| `context/glossary.md` | the product's words and the code names behind them, so "rating summary" in a story leads to the right screen and endpoint |
+| `context/platform/*.md` | platform rules every repo follows: authentication, errors and logging, micro-frontend loading |
+| `context/decisions/` | product-wide decisions and their reasons |
+| `context/data/across-services.md` | data shared between services, and which service owns each database schema (worked out from migrations and entities, confirmed by the person) |
+| `catalog.json`, `context/system-map.md` | every repo with type, owner and calls/uses/loads; the generated system map |
+
+Every page starts as `status: draft`. Its owner (the tech lead of the repos it covers) reviews it and marks it
+reviewed. `node scripts/hub.mjs check` lists names no repo has any more and references that no longer resolve.
+When a repo joins later, `/ctx-product update` changes only the pages that repo affects.
+
+## 7. Level 3: in-depth pages (`ctx-deep`, extra)
+
+Installed with `--with ctx-deep`. It starts with a menu (`context-tools pages`): the pages this kind of repo can
+have, each missing, draft or reviewed. The person picks **recommended for the next stories** (data if the repo
+migrates a schema, API if other repos call it, the area pages for the features the next stories touch,
+architecture if missing), **all pages**, **let me pick**, or **none for now**. Then a discovery pass over the
+repo (stack, file kinds, domains, style per file kind) and one page at a time, each with the questions it needs
+asked in one message.
+
+| Page | What it holds |
+| --- | --- |
+| architecture | layers, entry points, main flows, integrations |
+| domain | business concepts, calculation and validation rules, status lifecycles: the business logic a new chat cannot guess |
+| data | one page per table from a schema export (`schema-import`), with what people wrote kept on refresh |
+| api | endpoints, permissions, error codes, who calls them |
+| security | authentication, permission model, secrets handling, personal data |
+| testing | test layers, fixtures, how to run what |
+| screens, design system | routes and components; design tokens and the design-to-code map (UI repos) |
+| operations, dependencies, decisions | how it runs, what it depends on, why things are the way they are |
+| area pages | one per feature area: the rules and places a story in that area touches |
+
+Each page takes its owner about 30 to 60 minutes to review; unreviewed drafts count little and can mislead, so
+the menu recommends only the pages the next stories need. Agents open a page only when the task needs it.
+
+**External context** (`ctx-external`, extra): for a service the team calls but does not own, or a document the
+code must follow (a partner's file format, a regulation), the team drops the files they have into
+the home repo's `context/external/<name>/sources/` (or `docs/context/external/<name>/sources/` in a single repo) and the skill builds a short context pack from them.
+
+## 8. Which level a team needs
+
+| The team says | Add |
+| --- | --- |
+| "Agents keep making the mistakes reviewers already correct" | Level 1 is the fix; grow it with lessons |
+| "Stories cross a service and a UI, and agents miss the other side" | Level 2 flows and glossary |
+| "Nobody in the chat knows the business rule; it is only in the code" | Level 3 domain and area pages for those areas, reviewed by the person who knows them |
+| "We call another team's service and agents guess its API" | external context for that service |
+
+Levels 2 and 3 cost reviewer time and go stale faster. The proposed test for them is the "no-person" test: run
+stories where nobody answers the agent's questions, with and without the pages, and keep a page only if it changes
+the result.
+
+## 9. How context stays true
+
+| Mechanism | When | What it does | AI? |
+| --- | --- | --- | --- |
+| post-edit hook | after the agent edits a file | names any context line about that file, so the agent can keep it true | no |
+| pre-commit check | at every commit | `context-tools check --staged`: a reference to a file or name that no longer exists fails the commit | no |
+| pull request check (optional) | each pull request | `context-tools ci`: the same check plus a readiness summary | no |
+| `ctx-learn` after a story | end of each story | up to 3 lessons from the person's corrections or accepted review findings; each saved only if the person says keep, in the narrowest place | yes |
+| `ctx-context` audit and prune | on request (for example each quarter) | labels each line broken, stale, duplicated, findable by search, too broad, or fine; removes what the person agrees to | yes |
+
+Rules for lessons: a lesson comes from a person's correction, an accepted review finding or an incident, never
+from the agent's own guess. One case may be an exception, so the agent asks whether it is a rule. A new rule that
+contradicts an old one replaces it only after the person says which is right. Every rule names its code, so the
+check flags it when that code goes.
+
+## 10. Commands
+
+| Ask | What runs |
+| --- | --- |
+| ctx-context: "create" or `/ctx-create` | Level 1 for this repo |
+| ctx-context: "audit" / "prune" | review or trim the existing context |
+| `/ctx-learn` | turn one correction into one rule now |
+| `/ctx-product`, `/ctx-product update` | Level 2, in the home repo |
+| `/ctx-deep`, `/ctx-deep data`, `/ctx-deep area <feature>` | Level 3 (extra) |
+| `node .ai-kit/context-tools.cjs check` / `status` / `doctor` | check context against the code; sizes; is the kit wired up |

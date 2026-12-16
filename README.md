@@ -1,81 +1,53 @@
-# Brownfield AI Context
+# ctx kit (brownfield AI context kit) 4.0
 
-**ctx kit**: a practical kit and guide for building user stories in **existing (brownfield) services** with AI agents.
-It works with **GitHub Copilot** (VS Code, CLI and cloud agent), **Claude Code** and **OpenAI Codex**, and
-keeps the parts that matter in plain files any agent can read:
+The ctx kit helps coding agents (GitHub Copilot, Claude Code, OpenAI Codex) work on existing codebases the way a
+careful developer on the team would. It has two halves:
 
-- small context files the agent reads, and reviewed in-depth pages it opens when a task needs them, every
-  fact naming the code it describes, with a check that warns when a change removes it;
-- a **Graphify** code map it can query;
-- **OpenSpec** (its default workflow) to agree on the plan before code, with a fresh-eyes review of every
-  plan and tasks written test-first;
-- reusable **skills**, all named `ctx-…` so they are easy to find (type `/ctx`) and never clash with an agent's built-in commands, a **ctx-context** agent, and **checks** (git hook, pull request check, agent
-  hooks) that keep the context true, plus a readiness score that measures it.
+1. **Context creation:** a short, human-checked `AGENTS.md` per repo (commands, rules that are not obvious,
+   traps, sensitive areas), a product picture across repos in a workspace, and in-depth pages when a team
+   needs them. Read **[docs/CONTEXT-CREATION.md](docs/CONTEXT-CREATION.md)**.
+2. **Stories:** the `ctx-dev` agent runs a story in one chat: reads, asks only what changes the plan, shows a
+   short plan, builds with tests first, gets one fresh review only for a sensitive change, and drafts the pull
+   request. Helper agents run only when a story needs them. Read **[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**.
 
-## Start here
-
-| I want to… | Open |
-| --- | --- |
-| Use the kit: both setups, every skill, a story start to finish in each agent | **[kit/GUIDE.md](kit/GUIDE.md)** (web page: [docs/kit-guide.html](docs/kit-guide.html)) |
-| Kit 4.0: architecture, the story flow, what each agent, skill and file does, install | **[docs/design/DESIGN-4.0.md](docs/design/DESIGN-4.0.md)** (the thin alpha and its test: [DESIGN-4.0-THIN.md](docs/design/DESIGN-4.0-THIN.md)) |
-| Run stories the 3.x way (story packs, plan files, plan review; optional in 4.0, `--with all`) | **[STORY-AGENTS.md](STORY-AGENTS.md)**; full design in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md) |
-| See how kit 3.0 did on real open-source code, story by story | [docs/reports/e2e-3.0/REPORT.md](docs/reports/e2e-3.0/REPORT.md) |
-| Make a short video about the kit | [docs/video/3.0/](docs/video/3.0/VIDEO-SCRIPT.md): script, slides and sample images |
-| Set it up in one repo and run a story, step by step, in plain English | **[GUIDE.md](GUIDE.md)** (web page: [docs/index.html](docs/index.html)) |
-| Understand how to create, use and maintain context for any task, with or without OpenSpec | **[CONTEXT-GUIDE.md](CONTEXT-GUIDE.md)** (web page: [docs/context.html](docs/context.html)) |
-| See every tool (core, recommended, optional), Graphify in depth, and which workflow fits which task | **[TOOLBOX.md](TOOLBOX.md)** (web page: [docs/toolbox.html](docs/toolbox.html)) |
-| See how the kit is built: components, layers, when each part runs, where it came from | **[ARCHITECTURE.md](ARCHITECTURE.md)** (web page: [docs/architecture.html](docs/architecture.html)) |
-| Roll it out across the organisation: org rules, product hubs, repos, measuring readiness | **[ORG-LEVEL.md](ORG-LEVEL.md)** (web page: [docs/org-level.html](docs/org-level.html)) |
-| Set it up across many repos: micro-frontends, backend services, shared libraries | **[MULTI-REPO.md](MULTI-REPO.md)** (web page: [docs/multi-repo.html](docs/multi-repo.html)) |
-| Run a pilot from scratch: install, repo, data, product and external context, then a story end to end | **[PILOT-WALKTHROUGH.md](PILOT-WALKTHROUGH.md)** (web page: [docs/pilot.html](docs/pilot.html)) |
-| Use context from outside your repos: another team's service, a vendor product, a partner's document, any file you were given | **[EXTERNAL-CONTEXT.md](EXTERNAL-CONTEXT.md)** (web page: [docs/external.html](docs/external.html)) |
-| Fix a bug or review a change before the pull request | `/ctx-bug-start <id>`, `/ctx-pr-review` — see [kit/GUIDE.md](kit/GUIDE.md#8-the-skills) |
-| Build an in-depth reference per repo and score context readiness | `/ctx-deep`, `/ctx-assess` — see [CONTEXT-GUIDE.md](CONTEXT-GUIDE.md#in-depth-context-the-baseline-area-pages-and-the-readiness-score) |
-| Install the kit into my repo | `node kit/install.mjs <path-to-your-repo>` — details in [kit/README.md](kit/README.md) |
-| Track my first story and present the results | [templates/story-log.md](templates/story-log.md), [templates/presentation-outline.md](templates/presentation-outline.md) |
-| Try everything in a sandbox first | [demo-kit/](demo-kit/README.md) (made-up UI + backend services) |
-| See where this is heading: AI-assisted now, AI-native next | **[ROADMAP.md](ROADMAP.md)** |
-| See what changed between versions and how to upgrade | **[CHANGELOG.md](CHANGELOG.md)** |
-| Read the research and sources | [docs/research/](docs/research/) — start with the [November 2026 update](docs/research/research-update-2026-11.md) |
+This branch holds only kit 4.0. Earlier versions (3.x guides, reports, demo, videos) are on `main` and the
+older branches.
 
 ## Quick start
 
-Put the kit next to your repos, open that folder in your agent (GitHub Copilot agent mode, Claude Code or
-Codex) and type:
+```bash
+git clone https://github.com/Omkar2910/brownfield-ai-context.git
+cd brownfield-ai-context && git checkout ctx/4.0
+node kit/install.mjs ../my-repo --tool copilot      # or claude, codex, all
+```
 
-> Set up the AI context kit for the repos in this folder. Follow brownfield-ai-context/kit/SETUP-AGENT.md.
+Or open the folder that holds your repos in your agent and say: "Set up the AI context kit for the repos in this
+folder. Follow brownfield-ai-context/kit/SETUP-AGENT.md." The setup agent scans the repos, asks one question at a
+time, shows the plan and runs it after your yes. Then, in each repo: the `ctx-context` agent, "create" (or
+`/ctx-create`); then stories with the `ctx-dev` agent, "start story <id>" (or `/ctx-story <id>`).
 
-The setup agent looks at every repo, asks once what you want (a product workspace or each repo on its own,
-which repos and agents, product context, a pull request check), shows the plan and runs it after your yes. In
-a terminal, `node brownfield-ai-context/kit/setup.mjs` asks the same questions. Then type `/ctx-create` in
-each repo. Everything else is in [kit/GUIDE.md](kit/GUIDE.md).
-
-## Repository layout
+## What is in this branch
 
 ```
-GUIDE.md            setup + story workflow (start here)
-CONTEXT-GUIDE.md    creating, using and maintaining context (any task, OpenSpec optional)
-TOOLBOX.md          every tool by tier, Graphify in depth, workflow per task type, module rewrites
-MULTI-REPO.md       many micro-frontends + services: product context hub, workspaces, cross-repo stories
-ORG-LEVEL.md        organisation layer: org rules synced into every repo, rollout, measuring
-PILOT-WALKTHROUGH.md a pilot from an empty folder to a merged story, with real output
-EXTERNAL-CONTEXT.md services you do not own: context packs, creating, publishing, updating
-ARCHITECTURE.md     how the kit is built and why, with sources
-ROADMAP.md          maturity levels: what the kit does at each, what comes next
-CHANGELOG.md        versions and upgrade notes
-kit/                installer, the files it adds to each repo, hub and org templates
-templates/          story log and presentation outline
-demo-kit/           sandbox: two made-up services and a shared context repo
-docs/*.html         the guides as web pages
-docs/research/      playbook, FAQ, research update, sources
-docs/design/        technical design per version (DESIGN-3.0.md)
-docs/reports/       end-to-end test reports per version (e2e-3.0/)
-docs/video/         video script and images per version (3.0/)
+README.md                 this page
+CHANGELOG.md              4.0 versions and upgrade notes
+docs/CONTEXT-CREATION.md  context creation: levels, flow, questions, files, how it stays true
+docs/HOW-IT-WORKS.md      architecture, story flow, review rule, every agent, skill, setting and file, install
+kit/install.mjs           the installer (one repo, or a product workspace with a home repo)
+kit/setup.mjs             the setup planner (scan, questions, plan, apply)
+kit/SETUP-AGENT.md        instructions for the setup agent (/ctx-setup)
+kit/README.md             installer reference: every flag, upgrade, removal
+kit/files/                what a default install adds: 6 agents, 4 skills, hook, .ai-kit/ tool and settings, git hooks
+kit/optional/             extras added with --with <name>: ctx-deep, ctx-plan-reviewer, ctx-external, ctx-assess,
+                          and the 3.x story skills for teams that still want story packs and plan files
+kit/hub-template/         the home repo of a product workspace: ctx-product, catalog.json, product pages
+kit/org-template/         an organisation rules repo (optional)
+kit/files-member/, kit/files-graphify/, kit/snippets/   pull request check files, code map hooks, CI snippets
+tools/test-kit.sh         the kit's own test suite (node, git, bash)
 ```
 
 ## Status
 
-Kit 3.0.0. Tested with OpenSpec 1.16, Graphify 0.9.100 and Node 22 on Linux (Node 18 or newer is required); written for Windows, macOS and Linux.
-Agent hooks are preview features in VS Code; the git hook, the pull request check and the skills work without
-them, and `context-tools.cjs doctor` shows whether they run. The MCP server is a preview.
-Last updated November 2026. MIT licence.
+Kit 4.0.0-beta.2 (December 2026). Tested with Node 22 on Linux (Node 18 or newer is required); written for
+Windows, macOS and Linux. Agent hooks are preview features in VS Code; the git hook, the pull request check and
+the skills work without them, and `node .ai-kit/context-tools.cjs doctor` shows whether they run. MIT licence.

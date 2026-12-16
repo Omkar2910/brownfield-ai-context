@@ -1,7 +1,8 @@
 # ctx kit (the AI context kit)
 
-The user guide is **[GUIDE.md](GUIDE.md)** (setup, skills, a story from start to finish, in every agent).
-This page is the reference for the installer and the files it adds.
+How the kit works: **[../docs/HOW-IT-WORKS.md](../docs/HOW-IT-WORKS.md)** (stories, agents, settings) and
+**[../docs/CONTEXT-CREATION.md](../docs/CONTEXT-CREATION.md)** (context). This page is the reference for the
+installer and the files it adds.
 
 **Kit 4.0.** A default install adds 4 skills (`ctx-create`, `ctx-story`, `ctx-learn`, `ctx-setup`), 6 agents
 (`ctx-dev`, `ctx-context`, `ctx-researcher`, `ctx-ui-mapper`, `ctx-reviewer`, `ctx-security`), one post-edit
@@ -10,7 +11,7 @@ or `/ctx-story <id>`: read, list the unknowns, ask what changes the plan (no cap
 first, one fresh review only for a sensitive change, the pull request text. Helper agents run only when a story
 needs them. Everything else from 3.x (story packs, plan review, in-depth pages, the 3.x story skills) is in
 `optional/` and is added with `--with <names>` or `--with all`. How it works, with diagrams:
-[`../docs/design/DESIGN-4.0.md`](../docs/design/DESIGN-4.0.md).
+[`../docs/HOW-IT-WORKS.md`](../docs/HOW-IT-WORKS.md).
 
 **Two setups.** A **product workspace** (one home repo holds every tool and the product context; each repo
 holds only its own knowledge), or **one repo** with its own copy of everything.
@@ -50,8 +51,8 @@ node kit/install.mjs <repo> --with ctx-deep,ctx-dev  # add optional parts (kit/o
 node kit/install.mjs <repo> --upgrade                # replace the kit's own files; moves a 1.x repo to 2.x
 node kit/install.mjs <repo> --dry-run                # show what it would do, change nothing
 node kit/install.mjs <repo> --no-git-hook            # skip the git hooks
-node kit/install.mjs --create-hub ../product-context # new product context hub (many repos, see MULTI-REPO.md)
-node kit/install.mjs --create-org ../org-context     # new organisation context repo (see ORG-LEVEL.md)
+node kit/install.mjs --create-hub ../product-context # new product context hub (older multi-repo setup; prefer --create-workspace)
+node kit/install.mjs --create-org ../org-context     # new organisation context repo (see org-template/README.md)
 ```
 
 The installer only adds files. Existing files are never overwritten (JSON settings are merged); it lists

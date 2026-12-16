@@ -137,7 +137,7 @@ new choices (pattern pages, screen pages) can be added with `/ctx-create`'s step
 | The person says | You do |
 | --- | --- |
 | "add repo X" / "we have a new repo" | Plan with that repo in `--repos`, run it, then context for it, then `/ctx-product update` |
-| "remove repo X" | Explain the three manual steps in `kit/GUIDE.md` section 11; do them only with a yes |
+| "remove repo X" | Explain the manual steps (remove it from the workspace file and `catalog.json`, then run `/ctx-product update`); do them only with a yes |
 | "add Claude Code" / "we also use Codex" | Plan with the extra tool in `--tools` |
 | "what's next?" / "where are we?" | `node .ai-kit/context-tools.cjs next` in the home repo (or the repo): say what is done, offer the next step with the words to say |
 | "is it working?" / "check everything" | `scan`, then `doctor` in the home repo (or each repo), explained in plain words |
@@ -147,7 +147,7 @@ new choices (pattern pages, screen pages) can be added with `/ctx-create`'s step
 | "upgrade the kit" | The upgrade steps above |
 | "add the pull request check" | Ask which of the three ways, then plan with `--ci` |
 | "a teammate cloned the repos" | `scan` and `apply` on their computer: it links the commit check |
-| anything else about the kit | Answer from `kit/GUIDE.md`; anything that changes files goes through the planner |
+| anything else about the kit | Answer from `docs/HOW-IT-WORKS.md` and `docs/CONTEXT-CREATION.md`; anything that changes files goes through the planner |
 
 ## Finish
 End every reply that changed something with:

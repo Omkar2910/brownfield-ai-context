@@ -1,8 +1,8 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.1 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
-and what each agent, skill and file does. The test that shaped it is in
-[DESIGN-4.0-THIN.md](DESIGN-4.0-THIN.md) (the thin alpha) and the test reports linked at the end.
+Version 4.0.0-beta.2 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
+[CONTEXT-CREATION.md](CONTEXT-CREATION.md).
 
 ## 1. In one paragraph
 
@@ -88,7 +88,8 @@ Four layers, each with one job:
    decides when; the skill says how. A skill also works without its agent (for example `/ctx-story` in a plain
    chat, or in Codex, which has no custom agents).
 3. **Context is what a person knows and the code does not say.** `AGENTS.md` per repo, rule files that apply to
-   certain paths, and lessons added after stories. Short on purpose: the agent finds the code by searching.
+   certain paths, and lessons added after stories; in a workspace, the product picture in the home repo.
+   Short on purpose: the agent finds the code by searching. Full detail: [CONTEXT-CREATION.md](CONTEXT-CREATION.md).
 4. **Scripts are the referee.** `context-tools.cjs` checks context against the code (broken references, size,
    staleness), runs in a hook after each edit, at commit, and in the pull request check. It uses no AI.
 
@@ -136,7 +137,7 @@ packaged as a plugin: that packaging is not part of 4.0.
 
 ```bash
 git clone https://github.com/Omkar2910/brownfield-ai-context.git
-cd brownfield-ai-context && git checkout ctx/thin
+cd brownfield-ai-context && git checkout ctx/4.0
 
 # One repo
 node kit/install.mjs ../my-repo --tool copilot          # or claude, codex, all, or a list: copilot,claude
@@ -161,7 +162,8 @@ After installing:
 1. Check it is wired up: `node .ai-kit/context-tools.cjs doctor`. In VS Code run "Chat: Open Customizations";
    in Claude Code run `/agents` and `/hooks`. You should see the six `ctx-` agents.
 2. Create the context: ask `ctx-context` to create it (or type `/ctx-create`). It writes `AGENTS.md` from the
-   code and asks the people who know the code a few questions. Review it and commit it.
+   code and asks the people who know the code five questions. Review it and commit it. In a workspace, then run
+   `/ctx-product` in the home repo. See [CONTEXT-CREATION.md](CONTEXT-CREATION.md).
 3. Set the team's choices in `.ai-kit/workflow.json` (section 9), especially `sensitivePaths` and
    `security.commands`.
 4. Run a story: pick the `ctx-dev` agent and say "start story <id>" (or type `/ctx-story <id>`).
