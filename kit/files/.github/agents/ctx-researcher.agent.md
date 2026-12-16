@@ -1,6 +1,6 @@
 ---
 name: ctx-researcher
-description: Read-only research for one story in one repo - finds where the story starts, the files it would change, the contracts with other repos and the questions the code cannot answer, and returns a short brief. Run by ctx-dev as a subagent, one per repo, in parallel, when a story touches more than one repo.
+description: Read-only research for one story in one repo - finds where the story starts, the files it would change, the contracts with other repos and the questions the code cannot answer, and returns a short brief. Run by ctx-dev as a subagent, one per repo, in parallel, only when the person asks ("research the other repos") or workflow.json sets research: parallel.
 tools: ['read', 'search', 'execute']
 user-invocable: false
 ---

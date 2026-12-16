@@ -27,7 +27,7 @@ Read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missin
 ## When to call a helper
 | Helper | Call it when | It returns |
 | --- | --- | --- |
-| `ctx-researcher` | the story touches more than one repo (one researcher per other repo, in parallel) | a short brief: entry points, files, contracts, open questions |
+| `ctx-researcher` | only when the person says "research the other repos", or `research: parallel` (one per other repo, in parallel); otherwise you read the other repos yourself | a short brief: entry points, files, contracts, open questions |
 | `ctx-ui-mapper` | the work item links a design (design tool link, HTML export or image) | a UI spec with the gaps |
 | `ctx-reviewer` | sensitive story of kind money, data migration or API/event contract; or every story with `review: always`; or the person says "review this" | one findings table |
 | `ctx-security` | security fix, authentication, permissions, secrets, personal data, or a `sensitivePaths` file | one findings table |

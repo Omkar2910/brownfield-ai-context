@@ -29,6 +29,8 @@
 - Health backlog items have stable IDs (H-1, H-3.2); pick one up with ctx-dev "fix health item H-3" and list them
   with "show the health backlog".
 - The health check is documented as optional everywhere; in-depth pages never wait for it.
+- `ctx-researcher` runs only when asked ("research the other repos") or with `research: parallel` in
+  `workflow.json`; by default ctx-dev reads the other repos itself.
 - A review can be asked for on any story: "review this" to ctx-dev, or `ctx-reviewer` / `ctx-security` in a fresh
   chat with a branch. The `review` setting only decides when one runs without being asked.
 - Health check in a product workspace: asks which repos to check; one `health.md` per repo plus an overview in

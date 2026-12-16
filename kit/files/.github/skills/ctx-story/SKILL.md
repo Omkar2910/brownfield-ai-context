@@ -33,9 +33,11 @@ the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (
   table. Follow calls across repos open in the window (a UI's HTTP call to the service's endpoint). Stop
   exploring once you can name the files to change, the tests to add, and who else uses what you change.
   Do not read whole context folders or past stories.
-- **Several repos:** when the story changes more than one repo and your tool has subagents, run the
-  `ctx-researcher` agent once per other repo, in parallel, with the work item, the answers so far and the
-  contract you expect from that repo. Merge their briefs; their questions go into your ledger.
+- **Several repos:** read each other repo yourself: its `AGENTS.md`, then search it for the endpoint, event or
+  field the story needs; stop once you can name its files and the contract. Run the `ctx-researcher` agent
+  (once per other repo, in parallel, with the work item, the answers so far and the contract you expect) only
+  when the person asks ("research the other repos") or `research` is `parallel`, and your tool has subagents.
+  Merge their briefs; their questions go into your ledger.
 - **A linked design** (a design tool link, an HTML export or an image in the work item): run the
   `ctx-ui-mapper` agent once per screen. Its Gaps go into your ledger.
 

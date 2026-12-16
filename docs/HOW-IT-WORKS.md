@@ -10,7 +10,7 @@ A developer talks to one agent, **ctx-dev**, and says "start story 4812". ctx-de
 procedure in one chat: it reads the work item and the code, keeps a private list of what it still does not know,
 asks the person only what would change the result, shows a short plan, builds with tests first, and drafts the
 pull request text. Five named helper agents exist, but each runs **only when the story needs it**: a researcher
-per extra repo, a UI mapper when a design is linked, and **at most one fresh review**, only for a sensitive
+per extra repo when you ask for one, a UI mapper when a design is linked, and **at most one fresh review**, only for a sensitive
 change. The context the agents read is short: one `AGENTS.md` per repo (under 100 lines) plus lessons added after
 stories. Everything else from 3.x is an opt-in extra.
 
@@ -34,7 +34,7 @@ gave the 4.0 flow 107 of 114 passing tests, against 97 and 96 for a plain agent.
 ```mermaid
 flowchart TB
   P([Developer]) -->|"start story 4812"| DEV["ctx-dev<br/>the agent you talk to<br/>runs ctx-story"]
-  DEV -.->|story spans several repos| R[ctx-researcher]
+  DEV -.->|you ask: research the other repos| R[ctx-researcher]
   DEV -.->|work item has a design| U[ctx-ui-mapper]
   DEV -.->|money, data, contract, refactor| V[ctx-reviewer]
   DEV -.->|security change| S[ctx-security]
@@ -140,7 +140,7 @@ A team on the alpha keeps `"review": "auto"`, which 4.0 reads as `sensitive`.
 ```mermaid
 flowchart TD
   A["1. Read<br/>work item, AGENTS.md, the code"] --> X{"more than one repo?<br/>design linked?"}
-  X -->|repos| RS["ctx-researcher per repo<br/>(parallel)"]
+  X -->|repos, and you asked| RS["ctx-researcher per repo<br/>(parallel)"]
   X -->|design| UM["ctx-ui-mapper per screen"]
   X -->|no| B
   RS --> B
@@ -167,7 +167,9 @@ Step by step (the full text is `ctx-story/SKILL.md`):
    lines with numbered acceptance checks (AC1, AC2...). Then `AGENTS.md`, then the code, searching by the work
    item's names, screen text, endpoint or table. It stops reading once it can name the files to change, the tests
    to add, and who else uses what it changes.
-   - **Several repos:** one `ctx-researcher` per other repo, in parallel, each returning a 40-line brief.
+   - **Several repos:** ctx-dev reads each other repo itself (its `AGENTS.md`, then search). One `ctx-researcher`
+     per other repo, in parallel, each returning a 40-line brief, only when you say "research the other repos"
+     or `research` is `parallel`. Our two cross-repo test stories (H4, H5) scored full marks without it.
    - **Design linked:** one `ctx-ui-mapper` per screen, returning a UI spec with gaps.
 2. **Uncertainty ledger.** A private list of unknowns, each with an impact (high: changes files, data or
    behaviour; medium: a detail the person can correct; low: any choice works) and whether it is a **sensitive
@@ -208,6 +210,12 @@ At most one review per story, by an agent that never saw the chat.
 
 The setting only decides when ctx-dev runs a review without being asked.
 
+**Keep the review fresh.** A review is useful because the reviewer has not seen the chat. Saying "review this" to
+ctx-dev runs the reviewer as a **subagent** with only the brief (VS Code and Claude Code), so it starts fresh.
+Switching the chat's agent picker to `ctx-reviewer` in the same chat does not: it carries on in the same session
+and sees the whole conversation. To pick the reviewer yourself, open a **new chat**. In a tool without subagents
+(for example Codex), ctx-dev tells you to open a new chat for it.
+
 | The story is | Reviewed by |
 | --- | --- |
 | a security fix, or touches authentication, permissions or roles, secrets, personal data, or a `sensitivePaths` file | `ctx-security` |
@@ -231,7 +239,7 @@ should-fix on a plain bug story (S5). Teams that want every story reviewed set `
 | Agent | Runs when | Input | Returns | Can change files | Tools |
 | --- | --- | --- | --- | --- | --- |
 | **ctx-dev** | the person starts a story or bug | the work item | the change, the PR text | yes (code and tests) | all |
-| **ctx-researcher** | the story touches more than one repo | brief + the repo + the expected contract | 40-line brief | no | read, search, execute |
+| **ctx-researcher** | you ask ("research the other repos"), or `research: parallel` | brief + the repo + the expected contract | 40-line brief | no | read, search, execute |
 | **ctx-ui-mapper** | the work item links a design | design source + acceptance checks | 60-line UI spec with gaps | no | read, search |
 | **ctx-reviewer** | sensitive story: money, data, contract; every refactor or upgrade story; every story with `review: always`; or on demand ("review this", or picked in a fresh chat) | review brief | findings table | no | read, search, execute |
 | **ctx-security** | sensitive story: security kinds; or on demand | review brief, or a branch, folder or scanner report | findings table | only an approved scanner fix | read, search, execute |
@@ -292,6 +300,7 @@ Both review agents use one report format:
 | `planStop` | `sensitive` | when the plan waits for a yes: `sensitive`, `always`, `never` |
 | `sensitivePaths` | `[]` | globs where every change waits for a yes and gets the `ctx-security` review, for example `**/security/**`, `**/db/migration/**` |
 | `review` | `sensitive` | `sensitive`, `always`, `off` (section 7) |
+| `research` | `ask` | `ask` (ctx-dev reads other repos itself; researcher on request), `parallel` (one researcher per other repo) |
 | `openspec` | `off` | `on`: the plan is written as an OpenSpec change in repos that have `openspec/` |
 | `baseBranch` | empty | the branch work starts from; empty means ask once |
 | `learning` | `{ mode: propose, maxPerStory: 3 }` | `off` or `propose` |
@@ -331,7 +340,7 @@ score), `ctx-onboard`, `ctx-update`, and the 3.x story skills (`ctx-story-start`
   finding). It is a sensitive story, so the plan waits for a yes and `ctx-security` reviews the result, running
   the team's scanners again on the changed files. To triage a whole scanner report first, ask ctx-security
   directly and give it the report.
-- **A story across a service and a UI:** open the workspace. ctx-dev runs a researcher for the other repo; the
+- **A story across a service and a UI:** open the workspace. ctx-dev reads the other repo itself (say "research the other repos" for a parallel researcher); the
   plan waits for a yes because more than one repo changes.
 - **A screen with a design:** put the design link or export in the work item; ctx-ui-mapper's gaps become
   questions.

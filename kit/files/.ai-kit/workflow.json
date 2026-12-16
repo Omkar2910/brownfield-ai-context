@@ -8,6 +8,8 @@
   "_sensitivePaths": "globs of code where every change waits for a yes and gets the ctx-security review (the story's one review), e.g. [\"src/main/java/**/security/**\", \"**/db/migration/**\"]",
   "review": "sensitive",
   "_review": "at most one fresh-eyes review per story, by one agent. sensitive (default): only sensitive stories - ctx-security for a security fix, authentication, permissions, secrets, personal data or a sensitivePaths file; ctx-reviewer for money, data and migrations, or an API or event contract | always: every story (ctx-reviewer unless the row for ctx-security applies) | off. Blockers and should-fix items go back to the builder once",
+  "research": "ask",
+  "_research": "the ctx-researcher agent for a story that spans several repos. ask (default): ctx-dev reads the other repos itself (their AGENTS.md, then search); the researcher runs only when the person says \"research the other repos\" | parallel: one researcher per other repo the story changes, in parallel (for big or unfamiliar repos; costs more tokens)",
   "openspec": "off",
   "_openspec": "on: the plan is written as an OpenSpec change in repos that have openspec/ | off (default): the plan stays in the chat",
   "baseBranch": "",
