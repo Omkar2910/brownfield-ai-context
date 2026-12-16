@@ -2123,6 +2123,8 @@ function followTermMap(all, roots) {
     const root = roots.find(r => (roots.length > 1 ? r.name : '') === h.repo) || roots[0];
     let line = ''; try { line = fs.readFileSync(path.join(root.dir, h.file), 'utf8').split(/\r?\n/)[h.line - 1] || ''; } catch { continue; }
     const names = pageNames(line).filter(n => n.kind !== 'dotted');
+    // A term map's Code column often names a one-word class (`Visit`, `Owner`): take those too, here only.
+    for (const m of line.matchAll(/`([A-Z][a-z0-9]{2,})`/g)) if (!names.some(n => n.name === m[1])) names.push({ name: m[1], kind: 'word' });
     if (!names.length) continue;
     for (const r of roots) {
       const files = listFilesPlain(r.dir).filter(f => !SKIP_CODE_RE.test(f) && !TEST_RE.test(f) && !isContextFile(f));
