@@ -17,6 +17,12 @@ the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (
 `sensitivePaths` ([]), `baseBranch` (ask once), `learning` (propose, at most 3).
 
 ## 1. Read
+- **A health backlog item** ("fix health item H-3", `/ctx-story H-3`, or "H-3.2" for one step of a large item):
+  read its row in `docs/context/health.md` (in a product workspace, the repo's own; ask which repo if several
+  have one) and its plan file if the row links one. The row is the work item: its Item is the title, Done when
+  is the acceptance checks, its Type (refactor or upgrade) selects step 3b. A large item without a plan file:
+  write the plan file first (`references/refactor.md`) and stop for a yes. "Show the health backlog": list the
+  open items by rank, with the next one to pick.
 - The work item: if an Azure DevOps, Jira or GitHub tool is connected, read it (title, description,
   acceptance criteria, comments). Otherwise ask the person to paste it. Restate it in 2 to 4 lines and number
   the acceptance checks (AC1, AC2...).

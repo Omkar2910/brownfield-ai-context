@@ -4,6 +4,10 @@ A **refactor** changes structure and keeps behaviour. An **upgrade** moves a fra
 newer version. Both are risky in legacy code: agents often believe a task is done when it is not, so every step
 below exists to prove behaviour did not change and to keep a way back.
 
+## Where the work comes from
+A person names it: "fix health item H-3" (the backlog in `docs/context/health.md`), a work item id from the
+board, or a description. The backlog row's Done when column is the acceptance checks.
+
 ## The rails (the team's `workflow.json` cannot turn these off)
 1. **Behaviour first, locked by tests.** Before changing anything, write characterization tests that record
    what the code does today: real inputs and the outputs, rows or calls they produce, including odd cases
@@ -19,7 +23,10 @@ below exists to prove behaviour did not change and to keep a way back.
 6. **A way back.** Each step is a pull request that can be reverted alone. A large change (a new data-access
    layer, a new HTTP client) goes in behind a switch with old and new side by side; the old path is deleted in a
    later step, after the new one has run in production.
-7. **Context follows.** When a legacy pattern is gone from a module, narrow or remove its line in `AGENTS.md`
+7. **Status follows.** For a health backlog item, set its Status in `docs/context/health.md` in the same pull
+   request: `in progress (<branch>)` when you start, `done (<PR title>)` when the last step is in the pull request;
+   for a large item, tick the step in its plan file.
+8. **Context follows.** When a legacy pattern is gone from a module, narrow or remove its line in `AGENTS.md`
    "Legacy patterns: do not copy", its `legacyPaths` entry and its `legacy-patterns.json` entry, through
    `ctx-learn`, in the same pull request.
 
@@ -43,6 +50,6 @@ No engine fits: change by hand, in the same small steps.
 - Rollback: revert the pull request, or the switch for a side-by-side change.
 
 ## A large refactor (weeks, not days)
-Write a short refactor plan first, in `docs/context/refactor-plans/<name>.md`, for the tech lead to review: the target, the steps in order, what each step
+Write a short refactor plan first, in `docs/context/refactor-plans/<H-id>-<name>.md`, for the tech lead to review: the target, the steps in order, what each step
 locks with tests, and the rollback for each. Then each step is its own story; tick the step in the plan file when its pull request merges. Never run more than one step
 without the person's yes.

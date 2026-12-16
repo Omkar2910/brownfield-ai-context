@@ -66,6 +66,20 @@ then asks one question at a time, recommended answer first. The questions that s
 
 Run it by picking the `ctx-context` agent and saying "create", or typing `/ctx-create`.
 
+**You talk to one agent, ctx-context, in plain words; it picks the skill.**
+
+| Say to ctx-context | It runs |
+| --- | --- |
+| "create the context" | `ctx-create` (Level 1) |
+| "health check" | `ctx-health` (optional, read-only) |
+| "deep context for data", "document the loan area" | `ctx-deep` (Level 3, needs the in-depth extra) |
+| "draw the repayment flow" | a Mermaid diagram in the right page |
+| "product context" (home repo of a workspace) | `ctx-product` (Level 2) |
+| "remember this" | `ctx-learn` |
+
+Each of these is optional and independent: deep pages and diagrams do not need the health check, and nothing
+waits for a problem to be fixed.
+
 `ctx-create` is a **skill** (a step-by-step procedure), not an agent. The **ctx-context** agent runs it when you
 pick that agent and say "create"; you can also type `/ctx-create` in any chat. The same holds for `ctx-learn`
 (lessons) and `ctx-health` (health check). Skills say how; agents decide when.

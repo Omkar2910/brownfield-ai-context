@@ -45,8 +45,13 @@ otherwise one numbered list. Skip what the code answers.
   legacy pattern that a regular expression can catch, `{ "name", "match", "paths", "use" }`. The commit check then
   warns when a change adds a matching line.
 - **`docs/context/health.md`** (people read it; agents open it only when asked): from
-  `references/health.template.md`: summary, findings table (area, problem, evidence, impact, effort, risk,
-  suggested fix), the ranked backlog, exit criteria per module, and what you did not check.
+  `references/health.template.md`: summary, findings (F-1, F-2...), the **backlog** with stable IDs (H-1, H-2...
+  in rank order; never renumber, new items get the next number), each with type (refactor or upgrade), exit
+  criteria and status `open`; the level each module should reach; and what you did not check. A large item
+  (more than one pull request) gets a plan file, `docs/context/refactor-plans/<H-id>-<name>.md`, with steps
+  H-n.1, H-n.2...; link it in the Plan column.
+- **`AGENTS.md` "Where to look"**: add one line, so every agent knows where the problems are: "Known problems and
+  the refactor backlog: `docs/context/health.md` (items H-1, H-2...). Pick one up with: fix health item H-n."
 - **Business-rule cards** (full depth, only for the areas the person names): in `docs/context/domain.md` or the
   area page, one card per rule: `Given / When / Then`, the code it lives in (`file:line`), and `confirmed by:` empty
   until a person confirms it. Flag a rule that looks like a defect as a question, never as a rule.
@@ -61,5 +66,5 @@ is a guess. Say which signals you could not collect.
 End your reply with this block, filled in:
 - **What changed:** each file created or edited, as a link (no code files).
 - **Checks:** `check` result; signals collected and skipped; which answers came from a person.
-- **Next:** the tech lead reviews `health.md` and the do-not-copy lines and commits them; refactor work starts
-  as stories (`/ctx-story`, type refactor or upgrade), one backlog item at a time.
+- **Next:** the tech lead reviews `health.md` and the do-not-copy lines and commits them. Then, with the ctx-dev
+  agent: "show the health backlog", and "fix health item H-1" (or `/ctx-story H-1`), one item at a time.

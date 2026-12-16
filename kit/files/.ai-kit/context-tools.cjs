@@ -78,7 +78,8 @@ const CONTEXT_GLOBS = [
 // What the ctx-context agent may edit.
 const STEWARD_GLOBS = CONTEXT_GLOBS.concat([
   '.github/skills/**', '.claude/skills/**', '.agents/skills/**', '.github/agents/**', '.claude/agents/**',
-  'openspec/**', 'CHANGELOG.md', 'docs/context/**',
+  'openspec/**', 'CHANGELOG.md', 'docs/context/**', 'context/**',
+  '.ai-kit/workflow.json', '.ai-kit/legacy-patterns.json',
 ]);
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'target', 'dist', 'build', 'out', '.angular', 'coverage', '.gradle', '.idea', '.vscode']);
 const OLD_TOOL_PATHS = ['.github/hooks/scripts/context-tools.cjs', '.claude/hooks/context-tools.cjs'];

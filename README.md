@@ -67,8 +67,20 @@ cd brownfield-ai-context && git checkout ctx/4.0
 node kit/install.mjs ../my-repo --tool copilot      # or claude, codex, all
 ```
 
-Then in the repo: pick the `ctx-context` agent and say "create" (or type `/ctx-create`), review and commit the
+Then in the repo: pick the `ctx-context` agent and say "create the context", review and commit the
 `AGENTS.md` it writes, and start stories with the `ctx-dev` agent: "start story <id>" (or `/ctx-story <id>`).
+All context work goes through one agent, **ctx-context**, in plain words; it picks the skill. No one needs to type
+a skill name.
+
+| Say to ctx-context | What happens |
+| --- | --- |
+| "create the context" | writes `AGENTS.md` (always the first step) |
+| "deep context for <area>" / "draw the <flow>" | in-depth pages and diagrams (needs `--with ctx-deep`) |
+| "health check" | optional check of existing problems, with a backlog |
+
+For legacy code (optional): **ctx-context** "health check", then **ctx-dev** "fix health item H-1"
+([docs/LEGACY-CODE.md](docs/LEGACY-CODE.md)). The health check never blocks anything: context, in-depth pages and
+diagrams can be created without it.
 For several repos, or to let an agent do the setup, see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) section 5.
 
 ## Status

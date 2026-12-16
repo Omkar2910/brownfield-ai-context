@@ -27,7 +27,9 @@ Asked as `/ctx-deep` (the menu), `/ctx-deep all`, `/ctx-deep <page>` (`data`, `a
 3. Ask who owns the pages (the reviewer), once.
 
 ## Before you start
-- `AGENTS.md` must exist (run `/ctx-create` first). In-depth pages add depth; they do not replace it.
+- `AGENTS.md` must exist (create it first with `ctx-create`). In-depth pages add depth; they do not replace it.
+- The health check is optional and never required. If `docs/context/health.md` exists, note in one line which
+  open backlog items touch the page you are writing (the page describes the code as it is today), and carry on.
 - Refresh the code map if Graphify is installed: `graphify update .`
 - Older documentation is a SOURCE, never copied: every line you keep must be confirmed in today's code.
 

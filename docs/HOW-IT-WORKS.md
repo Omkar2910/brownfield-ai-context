@@ -125,7 +125,7 @@ and runs the installer), or ask the agent `/ctx-setup`.
 After installing:
 1. Check it is wired up: `node .ai-kit/context-tools.cjs doctor`. In VS Code run "Chat: Open Customizations";
    in Claude Code run `/agents` and `/hooks`. You should see the six `ctx-` agents.
-2. Create the context: ask `ctx-context` to create it (or type `/ctx-create`). It writes `AGENTS.md` from the
+2. Create the context: ask `ctx-context` "create the context". It writes `AGENTS.md` from the
    code and asks the people who know the code five questions. Review it and commit it. In a workspace, then run
    `/ctx-product` in the home repo. See [CONTEXT-CREATION.md](CONTEXT-CREATION.md).
 3. Set the team's choices in `.ai-kit/workflow.json` (section 9), especially `sensitivePaths` and
@@ -227,7 +227,7 @@ should-fix on a plain bug story (S5). Teams that want every story reviewed set `
 | **ctx-ui-mapper** | the work item links a design | design source + acceptance checks | 60-line UI spec with gaps | no | read, search |
 | **ctx-reviewer** | sensitive story: money, data, contract; every refactor or upgrade story; or every story with `review: always` | review brief | findings table | no | read, search, execute |
 | **ctx-security** | sensitive story: security kinds; or on demand | review brief, or a branch, folder or scanner report | findings table | only an approved scanner fix | read, search, execute |
-| **ctx-context** | context setup, health check, approved lessons, audit, prune | a mode | context edits, What changed block | context files only (enforced by the `guard` hook) | read, search, edit, execute |
+| **ctx-context** | all context work from a plain request: create, health check, in-depth pages, diagrams, product pages, lessons, audit, prune; picks the skill itself | a plain request | context edits, What changed block | context files only (enforced by the `guard` hook) | read, search, edit, execute |
 
 **ctx-dev** (`agents/ctx-dev.agent.md`) is the lead. It holds the conversation, does the building, and decides
 when a helper runs (the trigger table lives in this file). It hands helpers a brief, never its chat, and relays
@@ -256,7 +256,10 @@ walks a short OWASP list. In a story it also confirms each acceptance check is m
 reviews a branch or folder, or sorts a scanner report (SARIF, JSON or pasted) into real, false positive or needs
 a person; the fixing is then a story for ctx-dev. A scanner's `fix` command runs only after the person says yes.
 
-**ctx-context** creates the context (`ctx-create`), adds approved lessons (`ctx-learn`), audits it (labels lines
+**ctx-context** is the one agent for all context work. The person asks in plain words ("create the context",
+"health check", "deep context for data", "draw the repayment flow") and it picks the skill: `ctx-create`,
+`ctx-health` (optional, never blocks anything), `ctx-deep`, `ctx-product`, `ctx-learn`. If a needed extra is not
+installed it says so and gives the install command. It also audits the context (labels lines
 as broken, stale, duplicated, findable by search, too broad, or fine) and prunes it. It may edit only context
 files; a hook refuses anything else.
 

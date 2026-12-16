@@ -9,12 +9,16 @@ verified: []
 <Two to four lines: the state of the code, the top risks, and what the team decided to do about them.>
 
 ## Findings
-| # | Area | Problem | Evidence | Impact | Effort | Risk | Suggested fix |
+| # | Area | Problem | Evidence | Impact | Effort | Risk | Backlog item |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `<module>` | <hotspot / competing pattern / untested / old platform / scanner finding> | <counts, files, command> | high/med/low | S/M/L | high/med/low | <refactor or upgrade, in one line> |
+| F-1 | `<module>` | <hotspot / competing pattern / untested / old platform / scanner finding> | <counts, files, command> | high/med/low | S/M/L | H-1 |
 
-## Ranked backlog
-1. <Refactor or upgrade item>: <why first>. Exit: <what done means>.
+## Backlog
+Pick an item up with the ctx-dev agent: "fix health item H-1" (or `/ctx-story H-1`). ctx-dev updates its status.
+
+| ID | Rank | Type | Item | Why this rank | Done when | Plan | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| H-1 | 1 | refactor / upgrade | <what to change, in one line> | <impact, risk> | <exit criteria> | <plan file for a large item, or -> | open |
 
 ## Do-not-copy patterns (mirrored in AGENTS.md)
 | Area | Legacy pattern (how it is) | Target for new code (how it should be) | Confirmed by |

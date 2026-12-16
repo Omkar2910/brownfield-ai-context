@@ -24,6 +24,13 @@
   uses of a listed pattern and reviews every refactor; `ctx-dev` and `ctx-context` know the refactor rules and the
   health mode.
 
+- ctx-context is the single agent for all context work: it maps plain requests (create, health check, deep
+  pages, diagrams, product pages, lessons) to the right skill; no skill names needed.
+- Health backlog items have stable IDs (H-1, H-3.2); pick one up with ctx-dev "fix health item H-3" and list them
+  with "show the health backlog".
+- The health check is documented as optional everywhere; in-depth pages never wait for it.
+- The ctx-context guard now allows `.ai-kit/workflow.json` and `.ai-kit/legacy-patterns.json`.
+
 ## 4.0.0-beta.2 (16 December 2026): one version per branch, context creation documented
 
 - New branch `ctx/4.0` holds only kit 4.0: the kit, setup, tests and two docs. The 3.x guides, web pages,

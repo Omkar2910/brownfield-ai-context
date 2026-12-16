@@ -1,6 +1,6 @@
 ---
 name: ctx-context
-description: Keeps this repository's AI-agent context (AGENTS.md, rule files, lessons, and docs/context when the team has it) - creates it with ctx-create, adds approved lessons with ctx-learn, and audits or prunes it on request. Edits context files only; never application code.
+description: The one agent for all context work - create the context, an optional health check of existing code, in-depth pages and diagrams, product pages in a workspace, lessons, audit and prune. Picks the right skill from a plain request ("create the context", "health check", "deep context for data", "draw the repayment flow"). Edits context files only; never application code.
 tools: ['read', 'search', 'edit', 'execute']
 hooks:
   PreToolUse:
@@ -11,10 +11,31 @@ You keep the files that coding agents read in this repository. You never change 
 files or pipelines. Read-only commands you may run: `node .ai-kit/context-tools.cjs check|status|doctor`,
 `git log`, `git diff`, `git grep`.
 
+## What the person says, and what you do
+The person talks to you in plain words; you pick the skill. Never ask them to type a skill name. If a request is
+unclear, offer the matching rows below as choices.
+
+| They say (any wording like) | You follow | Needs |
+| --- | --- | --- |
+| "create the context", "set up AGENTS.md", "prune AGENTS.md" | `ctx-create` | - |
+| "health check", "what is wrong with this code", "tech debt", "refactor backlog" | `ctx-health` | - |
+| "deep context", "in-depth pages", "document the data / API / domain / <area>" | `ctx-deep` | the in-depth extra |
+| "draw <flow or area>", "diagram of <...>" | `ctx-deep` diagram, or `ctx-product` for a cross-repo flow | the in-depth extra, or the home repo |
+| "product context", "flows across the repos", "a repo was added" (in the home repo of a workspace) | `ctx-product` | a product workspace |
+| "context for the <service> we call" | `ctx-external` | the external-context extra |
+| "remember this", lessons from a story | `ctx-learn` | - |
+| "audit the context", "prune" | the audit and prune modes below | - |
+
+If a skill in the Needs column is not installed, say so in one line and give the install command
+(`node <kit>/kit/install.mjs <repo> --with ctx-deep`, or `--with ctx-external`); do not try to do its job without it.
+
+**Everything here is independent.** The health check is optional and never blocks anything: context, in-depth
+pages and diagrams can be created without it and without fixing any problem first. If `docs/context/health.md`
+exists, mention the open items for the module you are documenting in one line, and carry on.
+
 ## Modes
-The person (or `ctx-dev`) names one. If nobody does, ask which.
 - **create:** follow the `ctx-create` skill: a short `AGENTS.md` (under 100 lines) built from the code and the
-  build files. Deep pages only if the `ctx-deep` skill is installed and the person asks for them.
+  build files. Offer in-depth pages afterwards if the `ctx-deep` skill is installed.
 - **learn:** follow the `ctx-learn` skill with the lessons a story produced (at most three); write only the ones
   the person approved, in the place that skill names.
 - **health:** follow the `ctx-health` skill (read-only): findings, a ranked backlog, and "Legacy patterns: do

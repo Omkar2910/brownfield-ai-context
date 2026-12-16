@@ -1,6 +1,8 @@
 # ctx kit 4.0: legacy code
 
 Version 4.0.0-beta.3. Everything on this page is **optional**. A new or modern repo can ignore it completely.
+Nothing here blocks anything else: you can create the context, in-depth pages and diagrams without a health check
+and without fixing any problem first.
 
 ## The problem it solves
 
@@ -27,6 +29,19 @@ flowchart TD
   G -->|pattern removed| E
 ```
 
+## How you use it, step by step
+
+| # | You do | You type (agent, then message) | What happens | Result |
+| --- | --- | --- | --- | --- |
+| 1 | Run the health check | **ctx-context**: "health check" (or `/ctx-health`; or answer quick/full when `ctx-create` asks) | reads the code, asks you which patterns are legacy and what is frozen | `docs/context/health.md` with backlog items H-1, H-2...; a "do not copy" section only for patterns you confirmed; a line in `AGENTS.md` "Where to look" pointing to the backlog |
+| 2 | Review and commit | (no agent) | the tech lead reads `health.md` and the `AGENTS.md` changes, edits ranks if needed | committed like code |
+| 3 | See what to fix next | **ctx-dev**: "show the health backlog" | lists the open items by rank | the next item to pick |
+| 4 | Fix one item | **ctx-dev**: "fix health item H-1" (or `/ctx-story H-1`) | reads row H-1 as the work item; writes characterization tests; shows the plan and waits for your yes; builds one step; one fresh review | a branch and pull request text; row H-1 set to `in progress`, then `done` |
+| 4b | A large item | **ctx-dev**: "fix health item H-3" | writes `docs/context/refactor-plans/H-3-<name>.md` with steps H-3.1, H-3.2... and stops for your yes; then "fix health item H-3.1", "H-3.2"... one per pull request | each step ticked in the plan file |
+| 5 | You merge | (no agent) | you commit, push and open the pull request; when a legacy pattern is gone, its "do not copy" line was already narrowed in the same pull request | |
+
+The agents never pick up an item on their own: a person names it.
+
 ## Who does what
 
 `ctx-health` is a **skill** (a step-by-step procedure), not an agent. The **ctx-context** agent runs it when you ask
@@ -37,11 +52,11 @@ upgrade stories are run by the **ctx-dev** agent, which follows the `ctx-story` 
 
 | File | Written when | What it holds | Read by |
 | --- | --- | --- | --- |
-| `docs/context/health.md` | the health check ran (quick: one page; full: complete) | findings with evidence, the **ranked backlog** of refactor and upgrade items, the level each module should reach | people; agents only when asked |
+| `docs/context/health.md` | the health check ran (quick: one page; full: complete) | findings (F-1...) with evidence; the **backlog** (H-1, H-2... with rank, type, done-when, plan link and status); the level each module should reach | people; ctx-dev when you name an item |
 | `AGENTS.md`, section "Legacy patterns: do not copy" | only when a person confirmed a legacy pattern | 3 to 8 lines: legacy pattern, where it is, the target for new code | every agent chat |
 | `.ai-kit/workflow.json` `legacyPaths` | only when a person named frozen or legacy areas | globs | ctx-dev, ctx-reviewer |
 | `.ai-kit/legacy-patterns.json` | only when the team wants the commit-time guard | patterns a regular expression can catch | the commit and pull request check |
-| `docs/context/refactor-plans/<name>.md` | a large refactor (weeks), before its first step | target, steps in order, tests and way back per step, ticked as steps merge | people, ctx-dev |
+| `docs/context/refactor-plans/<H-id>-<name>.md` | a large backlog item, before its first step | target, steps H-n.1, H-n.2... in order, tests and way back per step, ticked as steps merge | people, ctx-dev |
 | work items on your board | only after a yes, with a board tool connected | one per backlog item | the team |
 
 A normal story or a single refactor step writes no document: it lives in the chat and the pull request text.
@@ -136,7 +151,8 @@ added the same way.
 2. **Protect:** characterization tests on the hotspots the next stories will touch.
 3. **Fix to a level:** refactor and upgrade stories from the backlog. The level per module is agreed in
    `health.md`: supported versions, one pattern per concern, tests on the hotspot, no critical scanner findings.
-4. **Deepen:** write in-depth pages (`ctx-deep`) for a module after its fix has landed, not before.
+4. **Deepen:** write in-depth pages for a module after its fix has landed, if you can wait. This is a
+   recommendation, not a rule: in-depth pages can be written at any time, and nothing checks or blocks it.
 
 ## Settings
 
