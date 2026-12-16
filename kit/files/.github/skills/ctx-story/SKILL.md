@@ -27,21 +27,31 @@ the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (
 - The work item: if an Azure DevOps, Jira or GitHub tool is connected, read it (title, description,
   acceptance criteria, comments). Otherwise ask the person to paste it. Restate it in 2 to 4 lines and number
   the acceptance checks (AC1, AC2...).
-- `AGENTS.md` of each repo you may change (and the home repo's, in a product workspace). Open a file it
-  points to only when this story needs it.
+- `AGENTS.md` of each repo you may change (and the home repo's, in a product workspace). **Route by its
+  "Where to look" lines:** each line names a kind of task and the one file for it. Open the file of every line
+  whose task this story matches (a permission story matches the line for permissions, a new config property
+  the line for config) and no other. Do not open a folder's every file, and do not read context "to be safe".
+  Keep the list of what you opened: it goes in the plan as "Context read" (one line).
+- **Files tied to the code:** rule files load by themselves for the files they cover. Before you edit a file,
+  run `node .ai-kit/context-tools.cjs pages-for <files you will change>` and read the lines it lists (this
+  includes product pages in the home repo that name or anchor those files).
 - **Locate (no AI, a dozen lines each):** if the work item's words do not name the code (business or support
   wording such as "borrower", "EMI", "the numbers look off"), open the term map that `AGENTS.md` points to
   (`docs/context/glossary.md`, or the home repo's `context/glossary.md`) and run
-  `node .ai-kit/context-tools.cjs find <the work item's words>`. Read the top few hits; if two screens or entry
-  points compete, that is a high-impact question for step 3. Before you edit a file, run
-  `node .ai-kit/context-tools.cjs pages-for <files you will change>` and read the lines it lists. Skip `find`
-  when the work item already names the class, endpoint or table.
+  `node .ai-kit/context-tools.cjs find <the work item's words>`. find also follows the code names on a term map
+  row it hits, so the entry points come next. Read the top few hits; if two screens or entry points compete,
+  that is a high-impact question for step 3. Skip `find` when the work item already names the class, endpoint
+  or table.
 - The code. Search the way you normally would: names from the work item, the term map's code names, the screen
   text, the endpoint, the table. Follow calls across repos open in the window (a UI's HTTP call to the service's endpoint). Stop
   exploring once you can name the files to change, the tests to add, and who else uses what you change.
   Do not read whole context folders or past stories.
-- **Several repos:** read each other repo yourself: its `AGENTS.md`, then search it for the endpoint, event or
-  field the story needs; stop once you can name its files and the contract. Run the `ctx-researcher` agent
+- **Several repos:** in a product workspace, the home repo's "Where to look" leads the way: the system map for
+  which repos take part, the flow page of the feature for what passes between them (each flow step links the
+  repo page that does that step: open only the steps the story changes), and `contracts/<service>/` for the
+  API. For the order of work and the initiative note, follow the `ctx-cross-repo-story` skill. Then read each
+  other repo yourself: its `AGENTS.md` and its "Where to look", then search it for the endpoint, event or field
+  the story needs; stop once you can name its files and the contract. Run the `ctx-researcher` agent
   (once per other repo, in parallel, with the work item, the answers so far and the contract you expect) only
   when the person asks ("research the other repos") or `research` is `parallel`, and your tool has subagents.
   Merge their briefs; their questions go into your ledger.
@@ -86,7 +96,8 @@ Treat "tidy this while you are there" during a feature story as other work (step
 
 ## 4. Plan in the chat
 5 to 10 lines: what changes in each file (with links), the tests you add first, the assumptions from step 3,
-and the branch name. With `.ai-kit/conventions.json` (here or in the home repo), get the branch name and pull
+the branch name, and "Context read:" the context files you opened and why (one line, so a person can see the
+routing worked and correct it). With `.ai-kit/conventions.json` (here or in the home repo), get the branch name and pull
 request title from `node .ai-kit/context-tools.cjs conventions name --type <type> --id <id> --summary "<what
 changes>"`.
 
@@ -144,7 +155,9 @@ request.
 ## 7. Finish
 - Pull request text: the work item link (from `conventions name`, such as `AB#48213`), what changed and why,
   each acceptance check with the test that covers it, the assumptions, the review findings and what was done
-  about them, and how it was tested.
+  about them, how it was tested, and **Context impact**: a context page whose facts this change makes untrue
+  (a flow step, a contract, a platform rule, a page `pages-for` listed), or "none". Offer the fix to that page
+  as one of the Learn lines below.
 - **Learn** (`learning`; `off` skips this): look back for corrections the person made and review findings
   they accepted. Draft at most `maxPerStory` (default 3) lines for `AGENTS.md` or a rule file, each as
   `ctx-learn` writes it: one line, its reason, and the code it names. Ask keep / change / drop for each and

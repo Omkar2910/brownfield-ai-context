@@ -71,7 +71,7 @@ team's own skill or agent names with `ctx-`; anything else is left alone.
 
 | Kit file | Installed to | Purpose |
 | --- | --- | --- |
-| `files/.ai-kit/context-tools.cjs` | `.ai-kit/` (every tool) | The context tool: check, status, doctor, readiness, pages-for, migrate, schema-import, review, ci, mcp, and the agent hooks. Node 18+, no dependencies |
+| `files/.ai-kit/context-tools.cjs` | `.ai-kit/` (every tool) | The context tool: check, status, doctor, readiness, routes, find, pages-for, usage, migrate, schema-import, review, ci, mcp, and the agent hooks. Node 18+, no dependencies |
 | `files/.ai-kit/ci/` | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | (generated) | `.ai-kit/kit.json` | Kit version, tools, org rules carried (with their fingerprints). No address unless you pass `--source <url>` (for example your internal copy of the kit) |
 | `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-deep`, `ctx-story`, `ctx-learn`, `ctx-health`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
@@ -154,6 +154,7 @@ node .ai-kit/context-tools.cjs doctor                     # is everything wired 
 node .ai-kit/context-tools.cjs check [--base origin/main] [--staged] [--strict]
 node .ai-kit/context-tools.cjs readiness [--json]         # readiness score 0-100 over 12 dimensions
 node .ai-kit/context-tools.cjs pages-for <file> ...       # which context lines describe these files
+node .ai-kit/context-tools.cjs routes                     # what sends the agent to each context file; pages nothing points to
 node .ai-kit/context-tools.cjs migrate [--dry-run]        # upgrade page format after a kit upgrade
 node .ai-kit/context-tools.cjs schema-import <schema.sql|schema.json> [--out docs/context/data] [--no-code]   # table pages from a DDL dump or tbls, linked to the code
 node .ai-kit/context-tools.cjs review <page|folder> --by <name>   # a person marks pages reviewed (own terminal only)

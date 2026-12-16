@@ -1,6 +1,6 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.6 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+Version 4.0.0-beta.7 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
 and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
 [CONTEXT-CREATION.md](CONTEXT-CREATION.md); legacy code and refactoring are in [LEGACY-CODE.md](LEGACY-CODE.md).
 
@@ -24,6 +24,7 @@ stories. Everything else from 3.x is an opt-in extra.
 | Story files | story pack, plan file | none: the story runs in one chat |
 | Context | `AGENTS.md`, many in-depth pages, code map | a short `AGENTS.md`; in-depth pages are an extra |
 | Finding context for vague wording | `find` in the story skill | `find` and `pages-for` in the Locate step; source-language screen text only; `--explain`; every lookup logged |
+| Knowing what to read | "Where to look" lines, by habit | a route for every context file (section 6b): task-worded "Where to look" lines, story steps, links; `routes` lists them, `check` warns about a page nothing points to, `usage` shows what is never read |
 | Helpers | at fixed steps | researcher only when you ask (`research: ask`); a review on any story when you say "review this" |
 | Legacy code | not covered | optional health check, "do not copy" patterns, refactor and upgrade stories with tests first |
 | Diagrams | none | optional Mermaid diagrams in product and in-depth pages |
@@ -166,7 +167,8 @@ flowchart TD
 Step by step (the full text is `ctx-story/SKILL.md`):
 
 1. **Read.** The work item from a connected Azure DevOps, Jira or GitHub tool, or pasted. Restated in 2 to 4
-   lines with numbered acceptance checks (AC1, AC2...). Then `AGENTS.md` (already in the chat), then the code.
+   lines with numbered acceptance checks (AC1, AC2...). Then `AGENTS.md` (already in the chat): the agent opens
+   the file of each "Where to look" line the story matches, and no other (section 6b). Then the code.
    - **Locate** (since beta.4): when the work item's words do not name the code ("borrower", "EMI", "the numbers
      look off"), it opens the term map `AGENTS.md` points to and runs `context-tools find <words>`, which ranks
      where those words live (term map first, then screen text, routes, endpoints, templates). Two competing screens
@@ -200,6 +202,50 @@ Step by step (the full text is `ctx-story/SKILL.md`):
    made, each kept only if the person says keep. The person commits, pushes and opens the pull request.
 
 **The two stops:** the plan (sensitive stories only) and the end (the person owns commit, push and pull request).
+
+## 6b. How the agent knows what to read
+
+Every context file has a **route**: a rule that tells the agent to open it, written down before any story
+starts. Nothing is opened "to be safe", and nothing relies on the agent guessing. There are five routes:
+
+| Route | Who follows it | Files it opens |
+| --- | --- | --- |
+| **Every chat** | the AI tool, by itself | `AGENTS.md` (and `CLAUDE.md`, which holds `@AGENTS.md`). The only always-on cost, kept under 100 lines. |
+| **By file path** | the AI tool, by itself | rule files (`.github/instructions/*.instructions.md` with `applyTo`, `.claude/rules/*.md` with `paths`), nested `AGENTS.md`: only when the agent works on matching files. |
+| **Story step** | the agent, because `ctx-story` says so | `workflow.json` at the start; the term map (`glossary.md`) in Locate when the words do not name the code; `health.md` for "fix health item H-3"; `conventions.json` through a script at the end. |
+| **"Where to look" line** | the agent, matching the story to the line | one line per page in `AGENTS.md`, worded by the task that needs it: "Login, tokens, permissions, roles: `context/platform/auth.md`", "Changing tables, queries or migrations: `docs/context/data.md`", "Export a report (reports-mfe → report-service): `context/flows/export-report.md`". The agent opens the file of every line the story matches, and no other. |
+| **Link from a page** | the agent, reading a page it was routed to | a flow step links the repo page that does that step; `data.md` links one table page; a pack's `README.md` links its files. |
+
+Two lookups back the routes up. **`find <words>`** for stories whose words match no line (it searches the term
+map first and follows the code names on the row it hits). **`pages-for <files>`**, run before an edit, goes the
+other way: from the file to every line about it, in this repo and in the home repo (by anchor, by class or file
+name, or by an endpoint the file maps).
+
+**Why a "Where to look" line and not one big index.** The common alternative is a docs index that lists every
+file by what it contains. The lines here are the same index, with three differences: each line names a *task*
+(what a story says) rather than a file's topic, so the story matches the line; the index is in `AGENTS.md`, so it
+costs nothing extra to find; and a script checks it (below). VS Code's instruction files with a `description`, Claude Code
+skills and Cursor's "agent requested" rules route by description the same way, but each only in its own tool; the
+`AGENTS.md` lines work in every tool.
+
+**Checked, not hoped for.** `context-tools routes` prints every context file with the route that reaches it and
+the line that says when. `check` (commit and pull request) warns about any page in `docs/context/` or `context/`
+that nothing points to, and `doctor` summarises it. `ctx-create`, `ctx-deep` and `ctx-product` add the line for
+every page they write; `ctx-learn` sharpens a line when an agent missed a page. The agent writes "Context read:"
+in its plan and "Context impact:" in the pull request, so a person sees what it opened and which page the change
+makes out of date.
+
+**Measured, not assumed.** Every page an agent opens is logged in `.git/ai-kit/reads.jsonl` (Copilot through its
+hook; Claude Code since beta.7, through a `Read` matcher). `context-tools usage` lists the pages by how many chats
+opened them and the pages never opened: candidates to reword, merge or delete. `lookups` lists every `find` and
+`pages-for` call.
+
+**A product workspace, step by step** (story: "only users with the export permission can export the report"):
+the home `AGENTS.md` is in the chat; `workflow.json` says permissions are sensitive; the line for permissions
+opens `context/platform/auth.md` only (errors, config and micro-frontend pages stay closed); the system map shows
+which repos take part; the flow line opens `context/flows/export-report.md`; its steps 2 and 3 link the service's
+export page; `contracts/report-service/` gives the 403; `pages-for` on the controller lists the flow step that
+names its endpoint. Each file opened has a stated reason; the rest stay closed.
 
 ## 7. The review rule
 
@@ -332,7 +378,7 @@ Both review agents use one report format:
 | `.github/agents/ctx-*.agent.md` (6) | the agents in section 8 |
 | `.github/skills/ctx-{story,create,deep,learn,health,setup}/` | the skills in section 9 (`ctx-story/references/openspec.md` for OpenSpec mode, `ctx-story/references/refactor.md` for refactor and upgrade stories, `ctx-create/references/` for prune checklist and templates) |
 | `.github/hooks/ai-context.json` | the post-edit hook: after the agent edits a file, it names any context line about that file, so the agent can keep it true |
-| `.ai-kit/context-tools.cjs` | the context script (no dependencies, no network). Main commands: `find` (with `--explain`), `pages-for`, `lookups`, `check`, `doctor`, `status`, `next`, `conventions`, `ci` |
+| `.ai-kit/context-tools.cjs` | the context script (no dependencies, no network). Main commands: `find` (with `--explain`), `pages-for`, `routes`, `usage`, `lookups`, `check`, `doctor`, `status`, `next`, `conventions`, `ci` |
 | `.ai-kit/workflow.json`, `conventions.json` | team settings (section 10) |
 | `.githooks/pre-commit` + `git config core.hooksPath .githooks` | runs `context-tools check --staged` at commit: a broken reference in context fails the commit |
 | pull request check (with `--ci github` or `--ci azure`) | runs `context-tools ci` on each pull request |

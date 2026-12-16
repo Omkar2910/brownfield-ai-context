@@ -4,21 +4,22 @@
      Promotion between sprint and release branches: promote: feature_20 to release_20 -->
 
 ## What changed
-<!-- Grouped by area. /ctx-story-finish drafts this from openspec/changes/<change-id>/ -->
+<!-- Grouped by area. ctx-story (step 7) drafts this text. -->
 
-## Spec
-- OpenSpec change: `openspec/changes/<change-id>/`
-- [ ] The plan (OpenSpec proposal, specs, design if any, tasks; or `plan.md`) was reviewed before implementation, including the fresh-eyes design review
-- [ ] OpenSpec change verified against its scenarios (or a manual walk-through) done
+## Plan and checks
+- Acceptance checks: <!-- AC1 ... each with the test that covers it, or why it is manual -->
+- Assumptions: <!-- what the agent decided without asking; a reviewer can correct them -->
+- Review: <!-- "No review: not a sensitive change", or the ctx-reviewer / ctx-security findings and what was done -->
+- OpenSpec change (only with openspec: on): `openspec/changes/<change-id>/`
 
 ## AI context (same-PR rule)
-Did this PR change a command, convention, trap, contract or integration?
-- [ ] No
-- [ ] Yes, and the context files are updated in this PR
+- Context read: <!-- the context files the agent opened, from its plan -->
+- Context impact: <!-- a page this change makes untrue (flow step, contract, platform rule, a page pages-for listed), or "none" -->
+- [ ] No context change needed
+- [ ] The context files are updated in this PR
 - [ ] `node .ai-kit/context-tools.cjs check` shows no errors (the pull request check runs it too)
 
 ## Testing
-- [ ] Every spec scenario or acceptance check has a test that exists and passes, or says why it is manual
-<!-- Anything else about how it was tested -->
+<!-- How it was tested: related tests while building, the full test command once at the end -->
 
 <!-- Reviewers: tag comments where an AI agent got something wrong with #agent-miss -->

@@ -24,10 +24,16 @@
 ## Sensitive areas (a change here waits for a person's yes before code)
 - <area>: `<glob>`. <why>
 
-## Where to look (open only when the task needs it)
-- <Kind of task>: <file or folder to read first>
-- Product-wide context, if the product has a home repo or hub: <path>
-- Stories: `/ctx-story <id>`. Review a branch in a fresh chat: the `ctx-reviewer` agent.
+## Where to look (open a file only when the task matches its line)
+<!-- One line per context page or folder, worded by the TASK that needs it, so the agent can match a story to a
+line. Every page in docs/context/ needs a line here or a link from a page listed here: `context-tools check`
+warns about a page nothing points to, and `context-tools routes` lists every page with what sends the agent to it. -->
+- Story or bug in business words (not code names): `docs/context/glossary.md` (term map), then `node .ai-kit/context-tools.cjs find <words>`
+- Changing tables, queries or migrations: `docs/context/data.md`, then the one table page it links
+- Adding or changing an endpoint, or a call to another service: `docs/context/api.md`
+- <Kind of task, in the words a story would use>: `<docs/context/page.md>`
+- Product-wide rules, flows across repos, other repos' contracts (product workspace): `<../home-repo>/AGENTS.md`
+- Before editing a file: `node .ai-kit/context-tools.cjs pages-for <file>` lists every context line about it.
 
 ## Definition of done for agent work
 - `<test command>` passes; new behaviour has tests.

@@ -230,7 +230,7 @@ echo "15. Product pages in stories, page reads, branch and PR convention"
 P="$T/prod"; mkdir -p "$P"; mkrepo "$P/orders"; mkdir -p "$P/orders/src"; echo x > "$P/orders/src/Svc.java"; git -C "$P/orders" add -A; git -C "$P/orders" commit -qm code --no-verify
 node "$KIT/kit/setup.mjs" apply --root "$P" --setup workspace --tools claude,copilot --product-context yes --yes >/dev/null 2>&1
 [ "$(cat "$P/product-context/CLAUDE.md" 2>/dev/null)" = "@AGENTS.md" ] && ok "home repo gets CLAUDE.md for Claude Code" || bad "home repo gets CLAUDE.md for Claude Code"
-grep -q '"matcher": "Edit|Write|MultiEdit|NotebookEdit"' "$P/product-context/.claude/settings.json" && ok "Claude Code after-edit hook runs on edits only (fast)" || bad "Claude Code after-edit hook runs on edits only (fast)"
+grep -q '"matcher": "Edit|Write|MultiEdit|NotebookEdit|Read"' "$P/product-context/.claude/settings.json" && ok "Claude Code after-tool hook runs on edits and reads (reads feed usage)" || bad "Claude Code after-tool hook runs on edits and reads (reads feed usage)"
 mkdir -p "$P/product-context/context/flows"; printf '# Flow\n1. orders publishes OrderVoided [anchor: orders:src/Svc.java]\n' > "$P/product-context/context/flows/cancel.md"
 HT="$P/product-context/.ai-kit/context-tools.cjs"
 out=$(node "$HT" pages-for src/Svc.java --repo "$P/orders"); has "$out" "../product-context/context/flows/cancel.md" "pages-for lists the product flow page"
@@ -262,12 +262,12 @@ grep -q '"check": "block"' "$S2/.ai-kit/conventions.json" && grep -q '"_source"'
 U="$T/upg"; mkrepo "$U"; node "$KIT/kit/install.mjs" "$U" --tool claude >/dev/null 2>&1
 python3 - "$U/.claude/settings.json" <<'PY'
 import json,sys; p=sys.argv[1]; j=json.load(open(p))
-for e in j['hooks']['PostToolUse']: e['matcher']='Edit|Write|MultiEdit|NotebookEdit|Read|Bash'
+for e in j['hooks']['PostToolUse']: e['matcher']='Edit|Write|MultiEdit|NotebookEdit|Read|Bash|Glob'
 j['hooks']['PostToolUse'].append({'matcher':'Bash','hooks':[{'type':'command','command':'echo team-hook'}]})
 json.dump(j,open(p,'w'),indent=2)
 PY
 git -C "$U" add -A; git -C "$U" commit -qm kit --no-verify; node "$KIT/kit/install.mjs" "$U" --upgrade >/dev/null 2>&1
-grep -q '"Edit|Write|MultiEdit|NotebookEdit"' "$U/.claude/settings.json" && ! grep -q 'NotebookEdit|Read' "$U/.claude/settings.json" && grep -q 'team-hook' "$U/.claude/settings.json" && ok "upgrade refreshes kit hooks, keeps the team's own" || bad "upgrade refreshes kit hooks, keeps the team's own"
+grep -q '"Edit|Write|MultiEdit|NotebookEdit|Read"' "$U/.claude/settings.json" && ! grep -q 'Read|Bash|Glob' "$U/.claude/settings.json" && grep -q 'team-hook' "$U/.claude/settings.json" && ok "upgrade refreshes kit hooks, keeps the team's own" || bad "upgrade refreshes kit hooks, keeps the team's own"
 
 echo "16. Names check, product pages from services, schema ownership, data across services"
 N="$T/names"; mkdir -p "$N"
@@ -549,4 +549,38 @@ has "$out" "\[1^2 x 6 = 6\]\|\[2^2 x 6 = 24\]" "find --explain: shows each hit's
 out=$(cd "$V" && node $CT lookups); has "$out" 'find "download the EMI schedule"' "lookups: find calls are logged"
 has "$out" "pages-for src/assets/translations/en-US.json" "lookups: pages-for calls are logged"
 [ -f "$V/.git/ai-kit/lookups.jsonl" ] && ! git -C "$V" status --porcelain | grep -q lookups && ok "lookups log lives in .git (never committed)" || bad "lookups log location"
+echo "28. Routing: what sends the agent to each context file"
+R="$T/route"; mkdir -p "$R"; for n in pay-api pay-ui; do mkrepo "$R/$n"; done
+$I --create-workspace "$R/home" --tool copilot,claude >/dev/null
+printf '{"product":"pay","reposDir":"..","repos":[{"name":"pay-api","type":"service","owner":"a"},{"name":"pay-ui","type":"mfe-remote","owner":"b"}]}\n' > "$R/home/catalog.json"
+$I "$R/pay-api" --workspace "$R/home" >/dev/null; $I "$R/pay-ui" --workspace "$R/home" >/dev/null
+H="node $R/home/$CT"
+grep -q 'context/platform/runtime-config.md' "$R/home/AGENTS.md" && [ -f "$R/home/context/platform/runtime-config.md" ] && ok "home: runtime config page and its Where to look line" || bad "home: runtime config page"
+grep -q 'permissions, roles.*context/platform/auth.md' "$R/home/AGENTS.md" && grep -q 'context/architecture.md' "$R/home/AGENTS.md" && grep -q 'context/flows/' "$R/home/AGENTS.md" && ok "home: one task-worded line per platform page, architecture and flows" || bad "home: Where to look lines"
+mkdir -p "$R/home/context/flows" "$R/pay-api/docs/context" "$R/pay-api/src/main/java/com/ex"
+printf '@RestController\n@RequestMapping("/api/pay")\nclass RefundController {\n  @PostMapping("/{id}/refund") void refund(){}\n}\n' > "$R/pay-api/src/main/java/com/ex/RefundController.java"
+printf '# Flow: refund\n1. pay-ui calls `POST /api/pay/{paymentId}/refund`. → pay-api/docs/context/refunds.md\n2. pay-api records it. → pay-api/docs/context/ledger.md\n' > "$R/home/context/flows/refund.md"
+printf '# Refunds\n- `RefundController` checks the amount.\n' > "$R/pay-api/docs/context/refunds.md"
+printf '# Old notes\n' > "$R/pay-api/docs/context/old-notes.md"
+printf '# pay-api\n## Where to look\n- Product-wide rules: `../home/AGENTS.md`\n' > "$R/pay-api/AGENTS.md"
+out=$(cd "$R/home" && $H routes --all)
+has "$out" '"Where to look" line AGENTS.md:[0-9]*  Login, tokens, permissions' "routes: platform page reached by its task line"
+has "$out" 'folder line' "routes: a flow page reached through the flows line"
+has "$out" 'link from a page.*home/context/flows/refund.md' "routes: a repo page reached from a flow step"
+has "$out" 'old-notes.md' "routes: lists the page nothing points to"
+has "$out" 'NO ROUTE' "routes: says it has no route"
+has "$out" 'pay-api/docs/context/ledger.md' "routes: a flow step that links a page not written yet"
+out=$(cd "$R/pay-api" && $H check 2>&1 || true); has "$out" 'docs/context/old-notes.md  no route' "check: warns about a page with no route"
+! echo "$out" | grep -q 'refunds.md  no route' && ok "check: a page linked from a flow is routed" || bad "check: flow link not seen"
+printf -- '- Old decisions: `docs/context/old-notes.md`\n' >> "$R/pay-api/AGENTS.md"
+out=$(cd "$R/pay-api" && $H check 2>&1 || true); ! echo "$out" | grep -q 'no route' && ok "check: quiet once AGENTS.md points to the page" || bad "check: still warns"
+out=$(cd "$R/pay-api" && $H doctor 2>&1 || true); has "$out" 'routes.*every one of' "doctor: route summary"
+out=$(cd "$R/pay-api" && $H pages-for src/main/java/com/ex/RefundController.java); has "$out" 'home/context/flows/refund.md:2  (names it)' "pages-for: a flow step naming an endpoint is about the controller that maps it"
+printf '| Term | Meaning | Code |\n| --- | --- | --- |\n| give money back, chargeback | refund a payment | `RefundController`, `POST /api/pay/{id}/refund` |\n' > "$R/home/context/glossary.md"
+out=$(cd "$R/home" && $H find give money back --explain); has "$out" 'via term map.*pay-api/src/main/java/com/ex/RefundController.java' "find: follows the term map row's code names to the entry point"
+! (cd "$R/home" && $H names 2>&1) | grep -q 'context/flows/export-report.md\|context/architecture.md' && ok "names: pointers to context pages and HTML comments are not code names" || bad "names: flags pointers"
+for d in "$R/home/.github/skills" "$R/home/.claude/skills"; do ! grep -rq 'ctx-story-start\|ctx-story-finish' "$d" || { bad "a default skill still names a 3.x skill ($d)"; continue; }; ok "no default skill names a skill that is not installed ($(basename $(dirname $d)))"; done
+grep -q 'Context read' "$R/home/.github/skills/ctx-story/SKILL.md" && grep -q 'Context impact' "$R/home/.github/skills/ctx-story/SKILL.md" && grep -q 'Route by its' "$R/home/.github/skills/ctx-story/SKILL.md" && ok "ctx-story: routes by Where to look, names Context read and Context impact" || bad "ctx-story routing text"
+grep -q 'Starter term map' "$R/home/.github/skills/ctx-create/SKILL.md" && grep -q 'Route every page' "$R/home/.github/skills/ctx-deep/SKILL.md" && grep -q 'Route every page' "$R/home/.claude/skills/ctx-product/SKILL.md" && ok "ctx-create writes a term map; ctx-deep and ctx-product route every page" || bad "page-writing skills: routing"
+grep -q 'NotebookEdit|Read"' "$R/home/.claude/settings.json" && ok "Claude Code: page reads are logged (usage works in Claude Code too)" || bad "Claude read logging"
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

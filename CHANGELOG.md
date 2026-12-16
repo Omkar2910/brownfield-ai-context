@@ -1,5 +1,45 @@
 # Changelog
 
+## 4.0.0-beta.7 (16 December 2026): a route for every context file
+
+The question this answers: how does the agent know when to read each context file, so it opens what the story
+needs and nothing else? Every file now has a written route, and a script checks it.
+
+**Added**
+- `context-tools routes [--all] [--json]`: every context file with what sends the agent to it (every chat, a file
+  path, a story step, a "Where to look" line, a link from a page) and the line that says when; pages with no route;
+  pages a "Where to look" line or a flow step names that are not written yet.
+- `check` warns about a page in `docs/context/` or `context/` that nothing points to (`--no-routes` skips it);
+  `doctor` adds a routes summary and says whether page reads are being logged.
+- Home repo: a "Where to look" section with one task-worded line per page: system map, architecture, term map,
+  flows (one line per flow, added by `ctx-product`), each platform page, data across services, contracts,
+  external packs, initiatives, decisions. It replaces "read the relevant file in context/platform/".
+- Home repo: `context/platform/runtime-config.md` template (config sources, new properties, environment
+  variables, secrets, feature flags, profiles).
+- `ctx-create` writes a starter term map (`docs/context/glossary.md`, 8 to 20 rows from screen labels, routes and
+  entities, plus the person's own words) and task-worded "Where to look" lines.
+- `find` follows a term map row it ranks in the top 5: the files its code names point to (class, file, or the
+  controller that maps a named endpoint) come right under it, marked "via term map".
+- `pages-for` on a controller or OpenAPI file also lists lines that name an endpoint the file maps (a flow step
+  naming `POST /api/v1/reports/{id}/export` is about the controller).
+- Claude Code: the after-tool hook also runs on `Read`, so pages opened in Claude Code are logged and `usage`
+  shows which pages are used and which never (it was Copilot only).
+
+**Changed**
+- `ctx-story` and `ctx-dev`: route by the "Where to look" lines (open the file of each line the story matches, and
+  no other); in a product workspace, the flow page of the feature and the repo pages its steps link; the plan
+  names "Context read:", the pull request names "Context impact:".
+- `ctx-deep` and `ctx-product`: every page written gets its "Where to look" line (a table of task wordings per page
+  type); `routes` must show no page without a route. `ctx-product` writes the missing area page a flow step links.
+- `ctx-context` audit mode also runs `routes` and `usage` (labels: no route, never read). `ctx-learn` can add a term
+  map row or sharpen a "Where to look" line when an agent missed a page.
+- `ctx-cross-repo-story` builds each repo with `ctx-story` (it named `ctx-story-start`, which 4.0 does not
+  install); `ctx-product`, `next` and the pull request template no longer name `ctx-story-finish` or `ctx-update`.
+- The pull request template follows the 4.0 flow: acceptance checks, assumptions, review, context read, context
+  impact.
+- `check` names: backticked paths to other context pages, and text in HTML comments, are no longer read as code
+  names.
+
 ## 4.0.0-beta.6 (16 December 2026): in-depth pages in the default install, written on request
 
 **Changed**

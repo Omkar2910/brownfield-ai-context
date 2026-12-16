@@ -11,17 +11,27 @@ agents, hooks and context tool live here once, for every repo in the workspace.
 - Run OpenSpec commands inside the repo that changes (`cd <repo>` first), never here.
 - The context tool works on any repo: `node .ai-kit/context-tools.cjs check --repo ../<repo>`.
 
-## How to use it
-- Which repos exist, who owns them and what depends on what: `catalog.json` (source of truth) and
-  `context/system-map.md` (generated from it — never edit by hand; run `node scripts/hub.mjs map`).
-- Platform rules every repo must follow: `context/platform/`. Read the relevant file before any work on
-  authentication, authorization, micro-frontend loading, shared libraries, errors or logging.
-- API contracts: `contracts/<service>/`. These are copies of each service's contract. Change the
-  contract in the service repo, never here.
-- Services we call but do not own (`catalog.json` "external"): their context packs in
-  `context/external/<name>/`. Read the pack's `README.md` and `our-usage.md` before changing code that calls
-  one. The pack is a copy; change it only by updating from its source (`context-tools external <name> --sync`).
-- Stories that touch more than one repo: `initiatives/<id>.md`, and the `ctx-cross-repo-story` skill.
+## Where to look (open a file only when the task matches its line)
+<!-- One line per page, worded by the task that needs it. ctx-product adds a line for every page it writes.
+`node .ai-kit/context-tools.cjs routes` lists every context file and what sends the agent to it;
+`check` warns about a page nothing points to. -->
+- Which repos a story touches, who owns them, who calls whom: `context/system-map.md` (generated from
+  `catalog.json`, never edit by hand; `node scripts/hub.mjs map`). Impact of an API change: `node scripts/hub.mjs impact <repo>`.
+- A new feature, a new repo, or "where does this belong": `context/architecture.md`
+- Story or bug in business words (not code names): `context/glossary.md` (term map), then `node .ai-kit/context-tools.cjs find <words>`
+- Changing what passes between repos for one feature (an endpoint, an event, a field): its flow page in `context/flows/`, one line each below.
+  <!-- ctx-product: one line per flow, e.g. "- Export a report (reports-mfe → report-service): `context/flows/export-report.md`" -->
+- Login, tokens, permissions, roles, who may do what: `context/platform/auth.md`
+- Error responses, exceptions, log lines, correlation ids, personal data in logs: `context/platform/errors-and-logging.md`
+- Config properties, environment variables, profiles, feature flags, where secrets come from: `context/platform/runtime-config.md`
+- Loading screens into the shell, routes between micro-frontends, shared libraries: `context/platform/micro-frontends.md`
+- Data that several services read or change: `context/data/across-services.md`
+- Calling or changing a service API: `contracts/<service>/` (copies; change the contract in the service repo, never here)
+- Calling a service we do not own (`catalog.json` "external"): `context/external/<name>/README.md`, then its our-usage.md
+  (a copy; update it only with `context-tools external <name> --sync`)
+- A story that touches more than one repo: `initiatives/<id>.md` and the `ctx-cross-repo-story` skill
+- Why something product-wide is the way it is: `context/decisions/`
+- Inside one repo: that repo's `AGENTS.md`, then its own "Where to look".
 
 ## Rules
 - Each repo's own rules live in that repo's AGENTS.md. Do not copy them here.

@@ -16,6 +16,10 @@
  *                                  --explain shows the search terms, the weights and each hit's score.
  *   lookups [--last N] [--json]    Every find and pages-for call in this clone (agent or person, which tool), and the
  *                                  top answers: the log that shows how an agent found its context.
+ *   routes [--all] [--json]        What sends the agent to each context file (every chat, a file path, a story step, a
+ *                                  "Where to look" line, a link from a page), and the pages nothing points to.
+ *   usage                          Which context pages agents opened (from the read hook), by number of chats, and
+ *                                  the pages no agent has opened yet.
  *   pages [--json]                 The in-depth pages this repo can have (per dimension, and its area pages):
  *                                  missing, draft or reviewed. The menu of /ctx-deep.
  *   next [--json]                  Where the setup stands and the one thing to do next (what to say to the agent).
@@ -328,17 +332,24 @@ function pageNames(text) {
   const ignore = new Set();
   for (const m of text.matchAll(/<!--\s*names:\s*ignore\s+([^>]*?)-->/gi)) m[1].split(/[,\s]+/).filter(Boolean).forEach(x => ignore.add(x.replace(/`/g, '')));
   const out = [];
-  let fence = false, gen = false;
+  let fence = false, gen = false, comment = false;
   text.split(/\r?\n/).forEach((line, i) => {
     if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return; }
     if (line.includes('<!-- generated:start')) gen = true;
     if (line.includes('<!-- generated:end')) { gen = false; return; }
     if (fence || gen) return;
-    const plain = line.replace(/\[anchor:[^\]]*\]/g, '');
+    // HTML comments are notes to the page's writer (examples, instructions), not facts about the code.
+    let visible = line;
+    if (comment) { const e = visible.indexOf('-->'); if (e < 0) return; visible = visible.slice(e + 3); comment = false; }
+    visible = visible.replace(/<!--[\s\S]*?-->/g, '');
+    const open = visible.indexOf('<!--'); if (open >= 0) { visible = visible.slice(0, open); comment = true; }
+    const plain = visible.replace(/\[anchor:[^\]]*\]/g, '');
     for (const m of plain.matchAll(/`([^`\n]+)`/g)) {
       // "billing listens for `OrderVoided`, not `OrderCancelled`": the second name is what NOT to use.
       if (/(?:,\s*not|\bnot\s+(?:to\s+use\s+|use\s+)?|\binstead\s+of|\brather\s+than)\s*$/i.test(plain.slice(0, m.index))) continue;
       const name = m[1].trim().replace(/\(\)$/, ''), kind = nameKind(name);
+      // A pointer to another context page ("Where to look") is a route, not a code name: `routes` checks those.
+      if ((kind === 'path' || kind === 'file') && /\.md$/i.test(name) && isContextFile(name.replace(/^(\.\.\/)+[^/]+\//, ''))) continue;
       if (kind && !ignore.has(name)) out.push({ name, kind, line: i + 1, text: line.trim().slice(0, 140) });
     }
   });
@@ -583,6 +594,13 @@ function runCheck(repo, { base, strict } = {}) {
     if (nf.length > shown.length) warnings.push(`${nf.length - shown.length} more page name(s) not found in the code. List them all: ${toolCmd} names`);
   }
   if (STAGED || base) for (const w of legacyFindings(repo, base)) warnings.push(w);
+  if (!flag('--no-routes')) {
+    // A page nothing points to is never opened (unless find happens to rank it): say so, with the fix.
+    let r = null; try { r = computeRoutes(repo); } catch { /* never block a commit on this */ }
+    const orphans = r ? r.nodes.filter(n => path.resolve(n.root.dir) === path.resolve(repo) && !n.routes.length && needsRoute(n)) : [];
+    for (const n of orphans.slice(0, 8)) warnings.push(`${n.rel}  no route: nothing points the agent to this page. Add a "Where to look" line to AGENTS.md worded by the task that needs it, or link it from a page that has one (${toolCmd} routes)`);
+    if (orphans.length > 8) warnings.push(`${orphans.length - 8} more page(s) with no route. List them: ${toolCmd} routes`);
+  }
   if (!a.agentsMd) warnings.push('No AGENTS.md at the repo root. Run /ctx-create to create one.');
   else if (a.agentsMd.lines > MAX_AGENTS_LINES) warnings.push(`AGENTS.md has ${a.agentsMd.lines} lines (budget ${MAX_AGENTS_LINES}). Move detail into docs/context/ or a skill.`);
   const o = orgState(repo);
@@ -1262,10 +1280,10 @@ function computeReadiness(repo) {
   const band = [...cfg.bands].reverse().find(b => total >= b.min) || cfg.bands[0];
   const gaps = [...rows].sort((x, y) => y.lost - x.lost).filter(r => r.lost > 0).slice(0, 3).map(r => {
     const how = r.id === 'provenance' ? 'name the code each statement is about in backticks (`OrderService.cancel`, `orders.status`), or anchor it'
-      : r.id === 'freshness' ? 'fix broken anchors, run /ctx-update, re-review old pages'
+      : r.id === 'freshness' ? 'fix broken anchors, ask ctx-context to update the page, re-review old pages'
       : r.cap === 0 ? (r.id === 'code-understanding' ? 'run /ctx-create and build the code map' : 'no page yet: run /ctx-deep')
       : r.cap <= 2 ? 'page is a draft or has broken anchors: owner reviews it, sets status: stable and adds a verified entry'
-      : r.cap === 3 ? 'statements without code names, stale or old review: name the code, /ctx-update, re-review'
+      : r.cap === 3 ? 'statements without code names, stale or old review: name the code, update the page (ctx-context), re-review'
       : r.cap === 4 ? 'independent review by a second person (needed for 5)'
       : 'run /ctx-assess';
     return { ...r, how };
@@ -1334,13 +1352,146 @@ function pagesFor(repo, files) {
     const pages = [...new Set(hits.map(h => h.file))];
     if (!named) { named = []; for (const p of namePages(repo, ctx.contextFiles, home)) for (const n of pageNames(p.text)) named.push({ ...n, shown: p.repo === repo ? p.file : toPosix(path.relative(repo, path.join(p.repo, p.file))) }); }
     const fn = fileNames(rel);
+    // A controller or OpenAPI file also goes by the endpoints it serves: a flow step that names
+    // `POST /api/v1/reports/{id}/export` is about the file that maps it.
+    let served = null;
+    if (named.some(n => n.kind === 'endpoint')) { try { served = endpointsAt(repo, null, [rel]).set; } catch { served = null; } }
+    const endpointOf = n => { const m = ENDPOINT_RE.exec(n.name.trim()); return m ? normPath(m[2]) : null; };
     const mentioned = named.filter(n => !pages.includes(n.shown) && (n.name === fn.rel || n.name === fn.base || n.name.endsWith('/' + fn.base) ||
-      fn.words.some(w => n.name === w || n.name.startsWith(w + '.'))));
+      fn.words.some(w => n.name === w || n.name.startsWith(w + '.')) || (n.kind === 'endpoint' && served && served.size && served.has(endpointOf(n)))));
     const seen = new Set();
     const ment = mentioned.filter(m => { const k = m.shown + ':' + m.line; if (seen.has(k)) return false; seen.add(k); return true; });
     out.push({ file: rel, pages: pages.concat([...new Set(ment.map(m => m.shown))].filter(x => !pages.includes(x))), lines: hits.map(h => ({ file: h.file, line: h.line, text: h.text })).concat(ment.map(m => ({ file: m.shown, line: m.line, text: m.text, mentioned: true }))) });
   }
   return out;
+}
+// ---------------------------------------------------------------- routes: what sends the agent to each context file
+// The kit's answer to "how does the agent know when to read what". Every context file needs a route the agent
+// can follow BEFORE it knows the code: loaded by the tool (AGENTS.md, rule files for a path), a step of the story
+// skill (term map, health backlog), a "Where to look" line in an AGENTS.md (a kind of task and the file for it),
+// or a link from a page that has a route (a flow step to a repo page, a data index to a table page).
+// pages-for (from a file back to its pages) is a second way in, after the agent has found the code.
+const ROUTE_SKILL = [
+  [/^(docs\/context\/glossary|context\/glossary|context\/term-map)\.md$/, 'story skill: the Locate step opens the term map when a story\'s words do not name the code'],
+  [/^(docs\/)?context\/health\.md$/, 'story skill: "fix health item H-n" and "show the health backlog"'],
+];
+function routeNodes(repo) {
+  const home = workspaceHome(repo);
+  const roots = home ? [{ dir: home, name: path.basename(home), home: true }, ...members(home).filter(m => exists(path.join(m.dir, '.git'))).map(m => ({ dir: m.dir, name: m.name }))] : [{ dir: repo, name: path.basename(repo) }];
+  const nodes = [];
+  for (const r of roots) {
+    for (const f of listFilesPlain(r.dir).filter(isContextFile)) {
+      const pm = PACK_RE.exec(f);
+      if (pm && !/^(README|our-usage)\.md$/.test(pm[1])) continue; // inside a pack: its README routes to the rest
+      let text = ''; try { text = fs.readFileSync(path.join(r.dir, f), 'utf8'); } catch { continue; }
+      nodes.push({ root: r, rel: f, key: r.dir + '|' + f, text, routes: [] });
+    }
+  }
+  return { roots, nodes, home };
+}
+// Path-like mentions on a line: backticked spans, markdown link targets, and bare words with a slash.
+function lineMentions(line) {
+  const out = new Set();
+  for (const m of line.matchAll(/`([^`\n]+)`/g)) out.add(m[1].trim());
+  for (const m of line.matchAll(/\]\(([^)\s]+)\)/g)) out.add(m[1].trim());
+  for (const m of line.matchAll(/(?:^|[\s(→>:])((?:\.\.?\/)?[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.<>*-]+)*\/(?:[A-Za-z0-9_.-]+\.(?:md|mdc|json)|))(?=$|[\s),.;:])/g)) out.add(m[1]);
+  return [...out].map(p => p.replace(/#.*$/, '').replace(/^\.\//, '')).filter(p => p && !/[<>*{}]/.test(p) && (/\.(md|mdc|json)$/i.test(p) || p.endsWith('/')));
+}
+// Which nodes a mention on a line of `src` points to.
+function mentionTargets(src, mention, byRoot) {
+  const out = [];
+  const tryAt = (root, rel) => {
+    rel = path.posix.normalize(rel).replace(/^\.\//, '');
+    if (!root || rel.startsWith('..')) return;
+    for (const n of byRoot.get(root.dir) || []) if (n.rel === rel || (rel.endsWith('/') && n.rel.startsWith(rel))) out.push({ n, folder: rel.endsWith('/') && n.rel !== rel });
+  };
+  const fromDir = path.posix.dirname(src.rel);
+  tryAt(src.root, mention);                                         // repo-root relative: docs/context/data.md
+  if (fromDir !== '.') tryAt(src.root, path.posix.join(fromDir, mention)); // relative to the page: tables/orders.md
+  const abs = path.resolve(src.root.dir, fromDir, mention);          // ../other-repo/docs/context/x.md
+  for (const r of byRoot.roots) if (abs.startsWith(r.dir + path.sep) && r.dir !== src.root.dir) tryAt(r, toPosix(path.relative(r.dir, abs)) + (mention.endsWith('/') ? '/' : ''));
+  const m = /^([A-Za-z0-9_.-]+)\/(.+)$/.exec(mention);               // reports-mfe/docs/context/reports.md (flow steps)
+  if (m) { const r = byRoot.roots.find(x => x.name === m[1]); if (r && r.dir !== src.root.dir) tryAt(r, m[2]); }
+  return out;
+}
+function computeRoutes(repo) {
+  const { roots, nodes, home } = routeNodes(repo);
+  const byRoot = new Map(); byRoot.roots = roots;
+  for (const n of nodes) { if (!byRoot.has(n.root.dir)) byRoot.set(n.root.dir, []); byRoot.get(n.root.dir).push(n); }
+  const add = (n, r) => { if (!n.routes.some(x => x.kind === r.kind && x.from === r.from && x.line === r.line)) n.routes.push(r); };
+  for (const n of nodes) {
+    const base = path.posix.basename(n.rel);
+    if (n.rel === 'AGENTS.md' || n.rel === 'CLAUDE.md' || n.rel === '.github/copilot-instructions.md')
+      add(n, { kind: 'always', when: n.root.home ? 'loaded by the AI tool in every chat started in the home repo (CLAUDE.md holds @AGENTS.md)' : home ? 'loaded by the AI tool in a chat started in this repo; in a product workspace the story skill reads it for each repo it may change' : 'loaded by the AI tool in every chat' });
+    else if (base === 'AGENTS.md') add(n, { kind: 'path', when: `nested AGENTS.md: Copilot and Codex load it for work in ${path.posix.dirname(n.rel)}/` });
+    else if (/^\.(github\/instructions|claude\/rules)\//.test(n.rel)) {
+      const fm = frontmatter(n.text);
+      const glob = fmGet(fm, 'applyTo') || fmGet(fm, 'paths') || ((/^paths:\s*\n\s*-\s*(.+)$/m.exec(fm) || [])[1] || '').replace(/['"]/g, '');
+      add(n, { kind: 'path', when: glob ? `rule file: the AI tool loads it for files matching ${glob}` : n.rel.startsWith('.claude/') ? 'rule file with no paths: Claude Code loads it in every chat' : 'rule file with no applyTo: loaded only when attached by hand' });
+    }
+    for (const [re, why] of ROUTE_SKILL) if (re.test(n.rel)) add(n, { kind: 'skill', when: why });
+  }
+  // Pointers and links, followed from what already has a route until nothing changes.
+  const routed = () => nodes.filter(n => n.routes.length);
+  let grew = true, rounds = 0;
+  while (grew && rounds++ < 6) {
+    grew = false;
+    for (const src of routed()) {
+      const isIndex = path.posix.basename(src.rel) === 'AGENTS.md';
+      let section = '';
+      src.text.split(/\r?\n/).forEach((line, i) => {
+        const h = /^#{1,4}\s+(.*)$/.exec(line); if (h) { section = h[1]; return; }
+        if (/^\s*<!--/.test(line)) return;
+        for (const mention of lineMentions(line)) {
+          for (const { n, folder } of mentionTargets(src, mention, byRoot)) {
+            if (n === src) continue;
+            const had = n.routes.length;
+            const when = line.replace(/^[\s>*-]*(\d+\.\s*)?/, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+            add(n, { kind: isIndex && /where to look|how to use/i.test(section) ? (folder ? 'folder' : 'task') : 'link', from: (src.root.dir === n.root.dir ? '' : src.root.name + '/') + src.rel, line: i + 1, when });
+            if (!had) grew = true;
+          }
+        }
+      });
+    }
+  }
+  // What a "Where to look" line points to that is not written yet (a page ctx-product or ctx-deep will add).
+  const pending = [];
+  for (const src of nodes.filter(n => path.posix.basename(n.rel) === 'AGENTS.md' || /^context\/flows\//.test(n.rel))) {
+    let section = '';
+    const flow = /^context\/flows\//.test(src.rel);
+    src.text.split(/\r?\n/).forEach((line, i) => {
+      const h = /^#{1,4}\s+(.*)$/.exec(line); if (h) { section = h[1]; return; }
+      if ((!flow && !/where to look/i.test(section)) || /^\s*<!--/.test(line)) return;
+      for (const mention of lineMentions(line)) {
+        if (!/\.md$/.test(mention) || /^\.\.\//.test(mention) || mentionTargets(src, mention, byRoot).length) continue;
+        const inRepo = /^([A-Za-z0-9_.-]+)\/(.+)$/.exec(mention), r = inRepo && roots.find(x => x.name === inRepo[1]);
+        if (isContextFile(mention) || (r && isContextFile(inRepo[2]))) pending.push({ from: src.root.name + '/' + src.rel, line: i + 1, path: mention, flow });
+      }
+    });
+  }
+  return { nodes, roots, pending };
+}
+const ROUTE_LABEL = { always: 'every chat', path: 'by file path', skill: 'story skill step', task: '"Where to look" line', folder: 'folder line', link: 'link from a page' };
+// Pages that need a route of their own: pages in docs/context/ or context/ (not the tool-loaded files).
+const needsRoute = n => /^(docs\/context|context)\//.test(n.rel);
+function cmdRoutes() {
+  const repo = resolveRepo({});
+  const { nodes, pending } = computeRoutes(repo);
+  const mine = flag('--all') ? nodes : nodes.filter(n => path.resolve(n.root.dir) === path.resolve(repo));
+  const orphans = mine.filter(n => !n.routes.length && needsRoute(n));
+  if (flag('--json')) { console.log(JSON.stringify({ files: mine.map(n => ({ repo: n.root.name, file: n.rel, routes: n.routes })), orphans: orphans.map(n => n.root.name + '/' + n.rel), pending }, null, 2)); return; }
+  console.log(`How the agent reaches each context file${flag('--all') ? ' (every repo in the workspace)' : ` in ${path.basename(repo)}`} (no AI: read from AGENTS.md, rule files and links)`);
+  const multi = new Set(mine.map(n => n.root.dir)).size > 1;
+  for (const n of mine) {
+    const name = (multi ? n.root.name + '/' : '') + n.rel;
+    if (!n.routes.length) { console.log(`  ${needsRoute(n) ? '✗' : '·'} ${name}\n      ${needsRoute(n) ? 'NO ROUTE: nothing points the agent here' : 'not a page agents open'}`); continue; }
+    const best = ['always', 'path', 'skill', 'task', 'folder', 'link'].map(k => n.routes.find(r => r.kind === k)).filter(Boolean);
+    console.log(`  ✓ ${name}`);
+    for (const r of best.slice(0, 2)) console.log(`      ${ROUTE_LABEL[r.kind].padEnd(20)} ${r.from ? r.from + ':' + r.line + '  ' : ''}${r.when}`);
+  }
+  if (pending.length) { console.log(`\n  Pointed to but not written yet (${pending.length}): a "Where to look" line or a flow step names these pages`); pending.slice(0, 15).forEach(p => console.log(`      ${p.from}:${p.line}  ${p.path}${p.flow ? '   (write it: /ctx-deep area in that repo)' : ''}`)); }
+  console.log(orphans.length ? `\n${orphans.length} page(s) with no route. Add a "Where to look" line to AGENTS.md worded by the task that needs it ("- Changing exports: docs/context/export.md"), or link it from a page that has a route. Otherwise no agent opens it unless find happens to rank it.` : `\nEvery context page has a route.`);
+  console.log('From a file back to its pages: pages-for <file>. For a story in business words: find <words>.');
 }
 // ---------------------------------------------------------------- conventions (branch and pull request names)
 // .ai-kit/conventions.json in the repo, else the workspace home's copy. Each type maps a kind of work item to a
@@ -1811,7 +1962,7 @@ function nextSteps(repo, { quick = false } = {}) {
   if (drafts && !todo.length) step('ask each page\'s owner to review it: node .ai-kit/context-tools.cjs review <page>  (in their own terminal)', `${drafts} page(s) still draft`);
   if (!todo.length) {
     if (skillHere('ctx-story')) todo.push({ say: '/ctx-story <work item id>', why: 'the context is ready: start a story' });
-    else todo.push({ say: '/ctx-story-start <work item id>', why: 'the context is ready: start a story. More in-depth pages: /ctx-deep all now, or when a story needs one (/ctx-story-finish offers it)' });
+    else todo.push({ say: '/ctx-story <work item id>  (or the ctx-dev agent: "start story <id>")', why: 'the context is ready: start a story. More in-depth pages: /ctx-deep now, or when a story needs one' });
   }
   return { done, todo, optional };
 }
@@ -1960,6 +2111,41 @@ function findIn(repo, toks, label) {
   }
   return [...hits.values()];
 }
+// A term map row names the code behind people's words (`LoansViewComponent`, `GET /loans/{loanId}`). The files
+// those names point to are the entry points, so they go right under the row that named them.
+function followTermMap(all, roots) {
+  const rows = all.slice(0, 5).filter(h => h.kind === 'term map' && h.line);
+  if (!rows.length) return all;
+  const extra = [];
+  for (const h of rows) {
+    const root = roots.find(r => (roots.length > 1 ? r.name : '') === h.repo) || roots[0];
+    let line = ''; try { line = fs.readFileSync(path.join(root.dir, h.file), 'utf8').split(/\r?\n/)[h.line - 1] || ''; } catch { continue; }
+    const names = pageNames(line).filter(n => n.kind !== 'dotted');
+    if (!names.length) continue;
+    for (const r of roots) {
+      const files = listFilesPlain(r.dir).filter(f => !SKIP_CODE_RE.test(f) && !TEST_RE.test(f) && !isContextFile(f));
+      for (const n of names) {
+        let hitFile = null;
+        if (n.kind === 'endpoint') {
+          const m = ENDPOINT_RE.exec(n.name.trim()); const want = m && normPath(m[2]);
+          for (const f of files.filter(f => /(Controller|Resource|Endpoint|Api)\.(java|kt)$/.test(f))) { try { if (endpointsAt(r.dir, null, [f]).set.has(want)) { hitFile = f; break; } } catch { /* unreadable */ } }
+        } else if (n.kind === 'path' || n.kind === 'file') {
+          hitFile = files.find(f => f === n.name || f.endsWith('/' + n.name));
+        } else {
+          const cls = n.name.split('.')[0].toLowerCase();
+          hitFile = files.find(f => path.posix.basename(f).replace(/\.[^.]+$/, '').replace(/[-_.]/g, '').toLowerCase() === cls);
+        }
+        if (hitFile && !extra.some(x => x.file === hitFile && x.repo === (roots.length > 1 ? r.name : ''))) {
+          extra.push({ repo: roots.length > 1 ? r.name : '', file: hitFile, line: 0, text: `(named by the term map: \`${n.name}\`)`, kind: 'via term map', score: h.score - 1, matched: h.matched });
+        }
+      }
+    }
+  }
+  if (!extra.length) return all;
+  const key = x => x.repo + '|' + x.file;
+  const seen = new Set(extra.map(key));
+  return all.filter(x => !seen.has(key(x))).concat(extra).sort((a, b) => b.score - a.score || (a.kind === 'term map' ? -1 : b.kind === 'term map' ? 1 : 0) || a.file.localeCompare(b.file));
+}
 function cmdFind() {
   const repo = resolveRepo({});
   const words = positional();
@@ -1970,6 +2156,7 @@ function cmdFind() {
   let all = [];
   for (const r of roots) all = all.concat(findIn(r.dir, toks, roots.length > 1 ? r.name : ''));
   all.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  all = followTermMap(all, roots);
   const top = all.slice(0, Number(opt('--limit') || 12));
   logLookup(repo, { cmd: 'find', words: words.join(' '), terms: toks, places: all.length,
     top: top.slice(0, 5).map(h => ({ file: (h.repo ? h.repo + '/' : '') + h.file + (h.line ? ':' + h.line : ''), kind: h.kind, score: h.score })) });
@@ -1983,11 +2170,12 @@ function cmdFind() {
     console.log(`  3. Places searched and their weight: ${FIND_KINDS.map(([, k, w]) => `${k} ${w}`).join(', ')}, file name 3, other code 1`);
     console.log(`     Screen text: only the source language (${findLocale(repo)}) in each folder of locale files.`);
     console.log(`  4. Score of a line = (terms it holds)^2 x weight of its place. Each file keeps its best line.`);
+    console.log(`  5. A term map row in the top 5: the files its code names point to go right under it ("via term map").`);
     console.log('');
   }
   console.log(`Where "${toks.join(' ')}" appears (${all.length} place(s), best ${top.length}):`);
   for (const h of top) {
-    const why = explain ? `  [${h.matched}^2 x ${h.score / (h.matched * h.matched)} = ${h.score}]` : '';
+    const why = !explain ? '' : h.kind === 'via term map' ? `  [term map row's score - 1 = ${h.score}]` : `  [${h.matched}^2 x ${h.score / (h.matched * h.matched)} = ${h.score}]`;
     console.log(`  ${String(h.matched + '/' + toks.length).padStart(5)}  ${h.kind.padEnd(12)} ${h.repo ? h.repo + '/' : ''}${h.file}${h.line ? ':' + h.line : ''}${why}  ${h.text}`);
   }
   if (!top.length) console.log('  Nothing found. Ask the person which screen or report they mean, then add the words to the term map.');
@@ -2822,6 +3010,14 @@ function cmdDoctor() {
   const g = graphState(repo);
   if (g) g.stale ? warn('code map', `Graphify map is older than HEAD: graphify update .`) : ok('code map', 'Graphify map current');
 
+  try {
+    const rt = computeRoutes(repo);
+    const mineR = rt.nodes.filter(n => path.resolve(n.root.dir) === path.resolve(repo) && needsRoute(n));
+    const orph = mineR.filter(n => !n.routes.length);
+    if (mineR.length) (orph.length ? warn : ok)('routes', orph.length ? `${orph.length} of ${mineR.length} context page(s) have no route, so no agent opens them: ${orph.slice(0, 3).map(n => n.rel).join(', ')}${orph.length > 3 ? ' …' : ''} (${toolCmd} routes)` : `every one of ${mineR.length} context page(s) has a route (a "Where to look" line, a story step or a link)`);
+    const lg = readsLogPath(repo); let reads = 0; try { reads = fs.readFileSync(lg, 'utf8').trim().split('\n').filter(Boolean).length; } catch { /* none */ }
+    if (mineR.length) info('routes', reads ? `${reads} page read(s) logged by the agents: which pages are used and which never: ${toolCmd} usage` : `no page reads logged yet; after a few stories, ${toolCmd} usage shows which pages agents open and which never`);
+  } catch { /* routing summary is advice only */ }
   const ignoredCtx = ['docs/context/x.md', 'context/x.md', 'AGENTS.md'].filter(p => git(repo, ['check-ignore', '-q', '--no-index', p]) !== null);
   if (ignoredCtx.length) warn('context', `git ignores ${ignoredCtx.map(p => p.replace(/x\.md$/, '')).join(', ')}: context there is never committed and find cannot see it. Add a line such as !docs/context/ to .gitignore`);
 
@@ -2930,7 +3126,7 @@ function cmdLookups() {
 }
 
 const commands = { find: cmdFind, check: cmdCheck, status: cmdStatus, readiness: cmdReadiness, migrate: cmdMigrate, doctor: cmdDoctor,
-  'pages-for': cmdPagesFor, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, lookups: cmdLookups, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
+  'pages-for': cmdPagesFor, routes: cmdRoutes, 'schema-import': cmdSchemaImport, review: cmdReview, usage: cmdUsage, lookups: cmdLookups, names: cmdNames, next: cmdNext, pages: cmdPages, schemas: cmdSchemas, external: cmdExternal, pack: cmdPack, conventions: cmdConventions, ci: cmdCi, mcp: cmdMcp };
 if (commands[command]) commands[command]();
 else if (hooks[command]) {
   let input = {}, repo = null, result = null, duplicate = false;

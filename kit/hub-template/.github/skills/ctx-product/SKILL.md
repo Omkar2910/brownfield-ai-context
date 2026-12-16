@@ -18,7 +18,8 @@ repo's `docs/context/` (made with `/ctx-deep` there); this hub links to it.
 ## Steps
 1. **Agree the list with the user.** Pages: `context/architecture.md`, `context/glossary.md`,
    one `context/flows/<flow>.md` per important end-to-end flow (ask which flows matter: usually the
-   3–6 things users do most or that break most), the existing `context/platform/*.md`, and
+   3–6 things users do most or that break most), the existing `context/platform/*.md` (auth, errors and logging, runtime config, micro-frontends: replace
+   each template with the real rules, or delete it and its "Where to look" line if it does not apply), and
    `context/decisions/` for product-wide decisions, and `context/data/across-services.md` when services
    share data (template `references/data-across-services.md`). Templates: `references/`.
    **Data first, if there is a database.** Run `node .ai-kit/context-tools.cjs schemas`: from the migrations
@@ -49,9 +50,17 @@ repo's `docs/context/` (made with `/ctx-deep` there); this hub links to it.
 4. **Same rules as repo pages:** frontmatter kept, `status: draft` until reviewed, the "why" only from
    evidence or the user, everything unproven under `## Unverified`, 60–250 lines a page, link to repo
    pages instead of copying them.
-5. **Check:** `node scripts/hub.mjs check` (every repo:path anchor resolves in the cloned repos, and every
+5. **Route every page.** A page nothing points to is never opened. For every page you wrote, add one line to
+   "Where to look" in this repo's `AGENTS.md`, worded by the task that needs it, as the template shows: each
+   flow by its feature and the repos in order ("- Export a report (reports-mfe → report-service):
+   `context/flows/export-report.md`"), a new platform page by the words a story would use ("config properties,
+   environment variables, feature flags"), each decision only through `context/decisions/`. Each flow step
+   links the repo page that does that step (`<repo>/docs/context/<area>.md`). Then
+   `node .ai-kit/context-tools.cjs routes --all` must list no page under "no route" and no flow step under
+   "not written yet" (write those area pages with `/ctx-deep area <area>` in that repo, or remove the link).
+6. **Check:** `node scripts/hub.mjs check` (every repo:path anchor resolves in the cloned repos, and every
    name the pages mention exists in some repo), then `node scripts/hub.mjs readiness`.
-6. **Hand over the review:** each page's owner (the catalog owner of the repos it covers, or the tech
+7. **Hand over the review:** each page's owner (the catalog owner of the repos it covers, or the tech
    lead) reviews it, then sets `status: stable` and adds a line under `verified:` (`- { by: "human:<name>", at: "<date>" }`). Changes reach the
    hub through pull requests reviewed by the tech leads.
 
@@ -74,13 +83,16 @@ repo's `docs/context/` (made with `/ctx-deep` there); this hub links to it.
    for it first: product pages link to repo pages, they do not replace them.
 3. Change only the pages the new repo affects: the architecture page (where it sits, what it talks to),
    the flows it takes part in, glossary terms it introduces, platform rules it uses, the data it shares
-   (`schemas` again). Name the repo's code in every new line, in backticks. Leave other pages alone.
+   (`schemas` again). Name the repo's code in every new line, in backticks. Leave other pages alone. A new
+   page gets its "Where to look" line (step 5 above); the new repo's own `AGENTS.md` gets the line
+   "- Product-wide rules, flows across repos, other repos' contracts: `../<home>/AGENTS.md`".
 4. For a removed repo: list every line that names it or anchors into it, and ask before deleting them.
 5. Run `node scripts/hub.mjs check`. Changed pages go back to `status: draft` until their owner reviews.
 
 ## Keeping it current
-- When a story changes a cross-repo flow, contract or platform rule, its technical design lists the hub
-  page under "Context impact"; `/ctx-story-finish` drafts the hub change for a linked PR in this repo.
+- When a story changes a cross-repo flow, contract or platform rule, its pull request lists the hub page
+  under "Context impact" (`ctx-story` step 7), and its Learn step offers the line to change; the change reaches
+  the hub in a small pull request here.
 - Each repo's own commit check and pull request check warn when the change removes a name a product page
   mentions (an event, a class, a column of shared data), or a file a product page anchors, and when a
   migration changes a schema `catalog.json` says another repo owns or several repos share.

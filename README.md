@@ -35,13 +35,13 @@ flowchart TB
 
 ctx-dev does the work. The five helpers run only when a story needs them (dotted lines), each in a fresh context.
 
-## What is in this version (4.0.0-beta.6)
+## What is in this version (4.0.0-beta.7)
 
 | Part | What it is |
 | --- | --- |
 | 6 agents | `ctx-dev` (lead), `ctx-context` (context), `ctx-researcher` (other repos, when you ask), `ctx-ui-mapper` (designs), `ctx-reviewer` and `ctx-security` (one fresh review: automatic for a sensitive change, and on any story when you say "review this") |
 | 6 skills (procedures the agents follow; also usable as `/ctx-...` commands) | `ctx-create` (context), `ctx-deep` (in-depth pages, only the ones you pick), `ctx-story` (stories, including refactor and upgrade), `ctx-learn` (lessons), `ctx-health` (health check of existing code), `ctx-setup` (install and upgrade) |
-| Finding context, no AI | `find <story words>` ranks where vague wording lives (term map first); `pages-for <files>` lists the context lines about the files to change; both run in the story's Locate step. `find --explain` shows the scoring; `lookups` lists every lookup an agent made |
+| Knowing what to read, no AI | every context file has a route: a task-worded "Where to look" line in `AGENTS.md`, a story step, or a link from a page. `routes` lists them; `check` warns about a page nothing points to; `usage` shows pages agents never open. `find <story words>` ranks where vague wording lives (term map first, then the code it names); `pages-for <files>` lists the context lines about the files to change. `find --explain` shows the scoring; `lookups` lists every lookup an agent made |
 | Checks with no AI | a hook after each edit, a check at each commit, an optional pull request check |
 | Team settings | `.ai-kit/workflow.json`: questions, when to stop for a yes, reviews, sensitive and legacy areas, refactor tools, diagrams |
 | Extras (`--with`) | plan review, external service context, readiness score |
@@ -50,8 +50,8 @@ ctx-dev does the work. The five helpers run only when a story needs them (dotted
 asked; at most one fresh review per story, only for a sensitive change; context is a short `AGENTS.md` instead of
 many pages; new in this version: the health check, refactor and upgrade stories with safety rules, an optional
 commit-time guard against legacy patterns, optional Mermaid diagrams, the Locate step (term map, `find`,
-`pages-for`) with `find --explain` and the lookup log, the researcher only when you ask, and a review on any story
-when you say "review this". Details: [CHANGELOG.md](CHANGELOG.md).
+`pages-for`) with `find --explain` and the lookup log, the researcher only when you ask, a review on any story
+when you say "review this", and a checked route for every context file (`routes`). Details: [CHANGELOG.md](CHANGELOG.md).
 
 ## Documents
 
@@ -88,5 +88,5 @@ For several repos, or to let an agent do the setup, see [docs/HOW-IT-WORKS.md](d
 
 ## Status
 
-4.0.0-beta.6, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
+4.0.0-beta.7, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
 MIT licence.

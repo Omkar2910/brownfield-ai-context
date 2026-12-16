@@ -10,8 +10,8 @@ generated context files make agents slower and often no more accurate, while sho
 So most of this job is deciding what to leave out, and asking a person for what the code cannot show.
 About 30 minutes of agent time and 30 to 45 minutes of a person's time.
 
-In-depth pages (data, API, one page per area) are not part of the default kit. If the team installed them
-(`ctx-deep`), offer them after this, never instead of it.
+In-depth pages (data, API, one page per area) come from `ctx-deep`, after this and only when a person asks:
+offer its menu at the end, never write them instead of `AGENTS.md`.
 
 ## 1. Gather facts (write nothing yet)
 - Build, test, lint and run commands, from the build files and pipeline files. Run the test command once if it
@@ -55,7 +55,26 @@ From `references/AGENTS.template.md`. Under 100 lines; the check warns above 150
 - "Legacy patterns: do not copy": only when step 1b ran and a person confirmed a legacy pattern (see there).
   Never add an empty or placeholder section.
 - No generic advice ("write clean code", "add tests"), nothing an agent can see in a minute, no list of every
-  class. Link to other files only when the agent should open them for a kind of task.
+  class.
+- "Where to look": one line per context file the agent should open for a kind of task, worded by the task a
+  story would describe ("- Changing tables, queries or migrations: `docs/context/data.md`"), never a bare list
+  of files. This section is how the agent decides what to open: a file with no line here (and no link from a
+  page that has one) is never read. Keep only lines for files that exist, plus the term map line below.
+
+## 3b. Starter term map (people's words to code names)
+Stories and bugs are written in business and support words ("borrower", "EMI", "the overdue figure"); the
+code says `Client`, `RepaymentSchedule`, `totalOverdue`. The story skill's Locate step opens the term map
+first when the words do not name the code. Write `docs/context/glossary.md` (in a product workspace, terms
+shared by several repos go in the home repo's `context/glossary.md` instead):
+- 8 to 20 rows, `| Term people use | Meaning | Code |`, from what the code shows: screen titles and menu
+  labels (the source-language translation file), route paths, main entities and their status values. The
+  Code column names the component, class, endpoint or table in backticks, so `find` lands on the right file
+  and the check warns when a name goes.
+- Ask the person once (with the step 2 questions): "Which words do your stories, bugs and support tickets use
+  for these screens and records?" Add their words as extra terms on the same rows.
+- Add the line "- Story or bug in business words (not code names): `docs/context/glossary.md` (term map), then
+  `node .ai-kit/context-tools.cjs find <words>`" to "Where to look". Skip the term map only for a library or a
+  repo with no screens or business records, and say so in the Finish block.
 - A rule that applies only to some files can go in a scoped rule file instead (`.github/instructions/` for
   Copilot, `.claude/rules/` for Claude Code; see `references/instructions-examples.md`). Codex reads only
   `AGENTS.md` files, so a rule every tool must follow stays in `AGENTS.md` or a nested `AGENTS.md`.
@@ -67,7 +86,8 @@ Go through every line with `references/prune-checklist.md` and delete lines that
 before and after. When pruning an existing file, list what you removed and why, so the person can keep a line.
 
 ## 5. Check
-Run `node .ai-kit/context-tools.cjs check` and fix every ERROR line. Never invent a command or rule you did
+Run `node .ai-kit/context-tools.cjs check` and fix every ERROR line, and `node .ai-kit/context-tools.cjs routes`:
+every context file must show a route (no "NO ROUTE" line). Never invent a command or rule you did
 not see or hear. **Product workspace:** when this repo has no `.ai-kit/context-tools.cjs`, run
 `node <home>/.ai-kit/context-tools.cjs check --repo <this repo>`.
 
@@ -75,4 +95,5 @@ not see or hear. **Product workspace:** when this repo has no `.ai-kit/context-t
 End your reply with this block, filled in:
 - **What changed:** each file created or edited, as a link, with its line count before and after.
 - **Checks:** `check` result; which answers came from a person and which from the code.
-- **Next:** the owner reviews it and commits it on a branch; then start stories with `/ctx-story <id>`.
+- **Next:** the owner reviews it and commits it on a branch; in-depth pages if wanted (the `ctx-deep` menu);
+  then start stories with `/ctx-story <id>`.

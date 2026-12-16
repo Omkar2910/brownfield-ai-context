@@ -140,9 +140,26 @@ and go on to the next without asking again. Say where you are: "page 3 of 6: dat
   "Where to look" in `AGENTS.md` sends them to that page; it is never loaded into every chat.
 
 ## 4. Index, check, hand over the review
-- Create `docs/context/README.md` from `pages/index.md` (only pages that exist). In `AGENTS.md` under
-  "Where to look", add one line per page: "Changing <what> → docs/context/<page>.md". Keep `AGENTS.md`
-  under 150 lines.
+- **Route every page.** A page nothing points to is never opened. In `AGENTS.md` under "Where to look", add
+  one line per page, worded by the task a story would describe, not by the page's title:
+
+  | Page | Line to add (adapt the words to this repo) |
+  | --- | --- |
+  | architecture | "- A new module, endpoint or screen, or where new code belongs: `docs/context/architecture.md`" |
+  | domain | "- Business rules, status changes, calculations: `docs/context/domain.md`" |
+  | data | "- Changing tables, queries or migrations: `docs/context/data.md`, then the one table page it links" |
+  | api | "- Adding or changing an endpoint, or a call to another service: `docs/context/api.md`" |
+  | screens | "- Changing a screen, a route or a form: `docs/context/screens.md`" |
+  | design-system | "- New UI from a design, shared components, styles: `docs/context/design-system.md`" |
+  | dependencies | "- Adding or upgrading a library, or a new call to a service or queue: `docs/context/dependencies.md`" |
+  | security | "- Login, permissions, secrets, personal data: `docs/context/security.md`" |
+  | testing | "- Writing tests, test data, running test suites: `docs/context/testing.md`" |
+  | operations | "- Config properties, environment variables, jobs, logs, pipelines: `docs/context/operations.md`" |
+  | area | "- Changing <feature, in the words stories use>: `docs/context/<area>.md`" |
+
+  These lines are the index: do not write a separate index page. With more than about 10 pages, group them
+  in `docs/context/README.md` (from `pages/index.md`) and give `AGENTS.md` one line to it. Keep `AGENTS.md`
+  under 150 lines. Then run `node .ai-kit/context-tools.cjs routes`: no page may be listed under "no route".
 - Run `node .ai-kit/context-tools.cjs check` (fix every warning about names the code does not have), then
   `pages` (the menu, now updated) and `readiness`.
 - Each page stays `draft` (counts at most 2 out of 5) until its owner reviews it against the code and
@@ -161,4 +178,4 @@ End your reply with this block, filled in:
 - **What changed:** each page created or edited, as a link, with its line count and Unverified count.
 - **Checks:** `check` result and the readiness score and band.
 - **Next:** 1) the owner reviews the draft pages and runs `review` on them; 2) what `node .ai-kit/context-tools.cjs next`
-  names; 3) `readiness` again once the pages are reviewed (`/ctx-assess` if that extra is installed).
+  names; 3) `readiness` again once the pages are reviewed.

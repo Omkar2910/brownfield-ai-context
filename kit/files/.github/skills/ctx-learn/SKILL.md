@@ -27,6 +27,10 @@ the check flags it when that code goes, and a rule nobody can explain is removed
    - a trap in one area, with history → `AGENTS.md` "Traps" (or `docs/context/known-traps.md` if the repo has it)
    - a fact about one table → its page in `docs/context/data/tables/` if the repo has table pages, outside
      the generated markers; otherwise a rule file for the data-access code
+   - a word people use that the code does not ("borrower" for `Client`) → a row or an extra term in the term
+     map (`docs/context/glossary.md`, or the home repo's `context/glossary.md` for a product-wide word)
+   - a context page the agent should have opened but did not → make its "Where to look" line in `AGENTS.md`
+     name the task in the words this story used (or add the line if the page had none: `context-tools routes`)
    - a multi-step procedure → suggest a new skill instead of a rule
    - only about the current task → do not add it to permanent context; say so
    - true for every repo in the organisation → do not add it here; draft it for the org context repo

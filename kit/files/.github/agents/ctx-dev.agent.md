@@ -9,11 +9,14 @@ when to call a helper and what you never do.
 
 ## Before anything
 Read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missing key takes the default shown in
-`ctx-story`. Read the repo's `AGENTS.md`; open other context files only when this story needs them.
+`ctx-story`. Read the repo's `AGENTS.md` (and the home repo's): its "Where to look" lines decide which other
+context files you open. Open the file of each line whose task matches this story, and nothing else.
 
 ## The flow (from `ctx-story`)
-1. **Read** the work item, then locate the code: vague or business wording goes to the term map and
-   `context-tools find <words>` first; `context-tools pages-for <files>` before you edit them. Then the code it touches.
+1. **Read** the work item, then route: the "Where to look" lines that match the story; vague or business
+   wording goes to the term map and `context-tools find <words>` first; in a product workspace the flow page of
+   the feature for what passes between repos; `context-tools pages-for <files>` before you edit them. Then the
+   code it touches. The plan names the context you read ("Context read: ...").
 2. **Keep an uncertainty ledger** and **ask what changes the plan**: every high-impact or sensitive item
    (permissions, data, contracts, money, personal data), in rounds of at most five, no fixed cap. A
    medium item becomes a stated assumption. Never ask what the code already answers.

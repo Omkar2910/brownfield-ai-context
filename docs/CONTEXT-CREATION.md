@@ -1,6 +1,6 @@
 # ctx kit 4.0: context creation
 
-Version 4.0.0-beta.6. This page explains the first half of the kit: how the context that agents read is created,
+Version 4.0.0-beta.7. This page explains the first half of the kit: how the context that agents read is created,
 which files are written, what each one is for, how the questions to people are asked, and how the context stays
 true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
@@ -163,7 +163,8 @@ the owner reviews and commits it on a branch.
 | Traps | numbered, each with why it bites | "1. Released Liquibase changesets are never edited; add a new one. Checksums fail on every installed system." |
 | Sensitive areas | answers to question 5, with globs | "Repayment allocation: `**/loanaccount/domain/**`. Money moves." |
 | Legacy patterns: do not copy | **only if** the health check ran and a person confirmed a legacy pattern; otherwise this section does not exist | "Data access: new code uses Spring Data repositories. `*ReadPlatformServiceImpl` SQL strings are legacy: do not copy." |
-| Where to look | which file to open first for a kind of task; product context path in a workspace | "New API endpoint: copy the pattern in `LoansApiResource`" |
+| Where to look | one line per context file, worded by the task that needs it; the term map line; the home repo's `AGENTS.md` in a workspace. A file with no line here (and no link from a page that has one) is never opened, and `check` says so | "- Changing tables, queries or migrations: `docs/context/data.md`" |
+| (file) `docs/context/glossary.md` | the starter term map: 8 to 20 rows of the words stories and tickets use, and the code behind them (screen labels, routes, entities), plus the person's own words | "\| borrower, customer \| a client \| `ClientsViewComponent`, `GET /clients/{id}` \|" |
 | Definition of done | the test command passes, new behaviour has tests, update this file when a command, rule, trap or contract changes | |
 
 ## 6. Level 2: the product picture (`ctx-product`, product workspace)
@@ -176,7 +177,7 @@ with the person, then writes one page at a time, architecture first, each fact n
 | `context/architecture.md` | the repos, what each does, what calls what (from `catalog.json` and the code) |
 | `context/flows/<flow>.md` | one per important end-to-end flow (usually the 3 to 6 things users do most or that break most), written as contracts between repos: which repo calls which endpoint with which fields, which events go where, what happens when one side fails. About ten steps; what happens inside one repo stays in that repo |
 | `context/glossary.md` | the product's words and the code names behind them, so "rating summary" in a story leads to the right screen and endpoint |
-| `context/platform/*.md` | platform rules every repo follows: authentication, errors and logging, micro-frontend loading |
+| `context/platform/*.md` | platform rules every repo follows: authentication, errors and logging, runtime configuration, micro-frontend loading; each has its own "Where to look" line naming the words a story would use ("config properties, environment variables, feature flags") |
 | `context/decisions/` | product-wide decisions and their reasons |
 | `context/data/across-services.md` | data shared between services, and which service owns each database schema (worked out from migrations and entities, confirmed by the person) |
 | `catalog.json`, `context/system-map.md` | every repo with type, owner and calls/uses/loads; the generated system map |
@@ -250,7 +251,15 @@ flowchart TD
 Some tools also load the `AGENTS.md` at the root of every folder open in the window, so open only the repos a story
 needs: `node scripts/hub.mjs workspace <area|repo>` in the home repo writes a VS Code workspace with just those.
 
-**`docs/context/README.md`** lists every page for people browsing; agents use the lines in `AGENTS.md`.
+**The lines are the index.** No separate index page is needed; a repo with more than about 10 pages may group
+them in `docs/context/README.md` and give `AGENTS.md` one line to it. In the home repo the same holds: one line per
+platform page, one per flow (by feature and the repos in order), and lines for architecture, the term map, data
+across services, contracts, external packs, initiatives and decisions.
+
+**Checked:** `node .ai-kit/context-tools.cjs routes` lists every context file with what sends the agent to it
+(every chat, a file path, a story step, a "Where to look" line, a link from a page) and the line that says when.
+`check` warns at commit about a page nothing points to, `doctor` summarises it, and `ctx-create`, `ctx-deep` and
+`ctx-product` add the line for each page they write. HOW-IT-WORKS section 6b has the full routing table.
 
 **Lookups without AI**, for when the wording of a story does not match any line:
 - `node .ai-kit/context-tools.cjs find <words>`: where the story's words appear (screen text, routes,

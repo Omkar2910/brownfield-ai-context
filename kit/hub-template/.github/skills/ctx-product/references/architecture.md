@@ -22,7 +22,8 @@ its cross-repo anchor, e.g. [anchor: report-service:src/main/java/**/ReportContr
 
 ## Shared building blocks
 <Authentication (context/platform/auth.md), error format and logging (context/platform/errors-and-logging.md),
-micro-frontend loading (context/platform/micro-frontends.md), shared UI library.>
+runtime configuration (context/platform/runtime-config.md), micro-frontend loading
+(context/platform/micro-frontends.md), shared UI library.>
 
 ## Why it is like this
 <Product-wide decisions, each linked to context/decisions/.>
