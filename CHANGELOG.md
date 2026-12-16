@@ -29,6 +29,10 @@
 - Health backlog items have stable IDs (H-1, H-3.2); pick one up with ctx-dev "fix health item H-3" and list them
   with "show the health backlog".
 - The health check is documented as optional everywhere; in-depth pages never wait for it.
+- A review can be asked for on any story: "review this" to ctx-dev, or `ctx-reviewer` / `ctx-security` in a fresh
+  chat with a branch. The `review` setting only decides when one runs without being asked.
+- Health check in a product workspace: asks which repos to check; one `health.md` per repo plus an overview in
+  the home repo.
 - The ctx-context guard now allows `.ai-kit/workflow.json` and `.ai-kit/legacy-patterns.json`.
 
 ## 4.0.0-beta.2 (16 December 2026): one version per branch, context creation documented

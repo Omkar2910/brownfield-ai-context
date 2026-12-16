@@ -39,7 +39,7 @@ ctx-dev does the work. The five helpers run only when a story needs them (dotted
 
 | Part | What it is |
 | --- | --- |
-| 6 agents | `ctx-dev` (lead), `ctx-context` (context), `ctx-researcher` (other repos), `ctx-ui-mapper` (designs), `ctx-reviewer` and `ctx-security` (one fresh review, only for a sensitive change) |
+| 6 agents | `ctx-dev` (lead), `ctx-context` (context), `ctx-researcher` (other repos), `ctx-ui-mapper` (designs), `ctx-reviewer` and `ctx-security` (one fresh review: automatic for a sensitive change, and on any story when you say "review this") |
 | 5 skills (procedures the agents follow; also usable as `/ctx-...` commands) | `ctx-create` (context), `ctx-story` (stories, including refactor and upgrade), `ctx-learn` (lessons), `ctx-health` (health check of existing code), `ctx-setup` (install and upgrade) |
 | Checks with no AI | a hook after each edit, a check at each commit, an optional pull request check |
 | Team settings | `.ai-kit/workflow.json`: questions, when to stop for a yes, reviews, sensitive and legacy areas, refactor tools, diagrams |

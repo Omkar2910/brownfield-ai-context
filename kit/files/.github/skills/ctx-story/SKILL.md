@@ -117,6 +117,11 @@ At most one review per story, by one agent that did not see this chat. `review`:
 | anything else, with `review: always` | `ctx-reviewer` |
 Never both on one story.
 
+**A person can always ask.** "Review this" (or "security review this") in the story chat runs the review now,
+on any story and with any `review` setting, using the table above (or the agent they name) and the same brief.
+Outside a story, they pick the `ctx-reviewer` or `ctx-security` agent in a fresh chat and name a branch or pull
+request.
+
 - **The brief:** run the agent as a subagent with the work item and its acceptance checks, the repo and the
   base branch, your plan, the answers and assumptions, and the list of changed files. Not your chat or your
   reasoning: it judges the code on its own.

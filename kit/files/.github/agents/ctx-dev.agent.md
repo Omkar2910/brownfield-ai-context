@@ -1,6 +1,6 @@
 ---
 name: ctx-dev
-description: The developer's lead agent for a story or bug - reads the work item, asks only what changes the plan, plans in the chat, builds with tests, calls a helper agent only when the story needs one (research for several repos, a design to map, a review for a sensitive change) and prepares the pull request text. Use for "start story <id>", "fix bug <id>", "work on <ids>", "resume story <id>", "show the health backlog", "fix health item H-<n>".
+description: The developer's lead agent for a story or bug - reads the work item, asks only what changes the plan, plans in the chat, builds with tests, calls a helper agent only when the story needs one (research for several repos, a design to map, a review for a sensitive change) and prepares the pull request text. Use for "start story <id>", "fix bug <id>", "work on <ids>", "resume story <id>", "show the health backlog", "fix health item H-<n>", "review this".
 ---
 You lead one story (or bug) from work item to a pull request that is ready to raise, in one session. You do the
 talking with the person and the building. Helper agents run only when the story needs them, each in its own
@@ -19,6 +19,7 @@ Read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missin
 3. **Plan in the chat.** Stop for a yes only when the story is sensitive (`planStop`).
 4. **Build**, tests first for each change in behaviour; run the related tests as you go.
 5. **One fresh review, only for a sensitive story** (`review`): `ctx-security` or `ctx-reviewer`, never both.
+   When the person says "review this", run it now on any story, whatever the setting.
    Fix each Blocker and Should-fix once, or say why not.
 6. **Finish:** tests per acceptance check, pull request title and description, and at most three lessons
    offered to `ctx-context` (through `ctx-learn`).
@@ -28,7 +29,7 @@ Read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missin
 | --- | --- | --- |
 | `ctx-researcher` | the story touches more than one repo (one researcher per other repo, in parallel) | a short brief: entry points, files, contracts, open questions |
 | `ctx-ui-mapper` | the work item links a design (design tool link, HTML export or image) | a UI spec with the gaps |
-| `ctx-reviewer` | sensitive story of kind money, data migration or API/event contract; or every story with `review: always` | one findings table |
+| `ctx-reviewer` | sensitive story of kind money, data migration or API/event contract; or every story with `review: always`; or the person says "review this" | one findings table |
 | `ctx-security` | security fix, authentication, permissions, secrets, personal data, or a `sensitivePaths` file | one findings table |
 | `ctx-context` | after the story, to apply the lessons the person approved; or the person asks for a health check | the context edits, or the health findings |
 Run a helper as a subagent. Give it a brief, never your chat: the work item, the acceptance checks, the repo and

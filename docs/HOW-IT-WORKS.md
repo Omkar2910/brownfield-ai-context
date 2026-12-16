@@ -198,7 +198,15 @@ At most one review per story, by an agent that never saw the chat.
 | --- | --- | --- |
 | `sensitive` (default) | no review | one review, agent chosen below |
 | `always` | `ctx-reviewer` | one review, agent chosen below |
-| `off` | no review | no review (unless the person asks) |
+| `off` | no review | no review |
+
+**You can always ask for a review yourself**, on any story and with any setting:
+- in the story chat, tell ctx-dev "review this" (or "security review this"): it runs the right reviewer with the
+  same brief;
+- in a fresh chat, pick the `ctx-reviewer` or `ctx-security` agent and name a branch or pull request, for example
+  "review branch feature/123 against story 123".
+
+The setting only decides when ctx-dev runs a review without being asked.
 
 | The story is | Reviewed by |
 | --- | --- |
@@ -225,7 +233,7 @@ should-fix on a plain bug story (S5). Teams that want every story reviewed set `
 | **ctx-dev** | the person starts a story or bug | the work item | the change, the PR text | yes (code and tests) | all |
 | **ctx-researcher** | the story touches more than one repo | brief + the repo + the expected contract | 40-line brief | no | read, search, execute |
 | **ctx-ui-mapper** | the work item links a design | design source + acceptance checks | 60-line UI spec with gaps | no | read, search |
-| **ctx-reviewer** | sensitive story: money, data, contract; every refactor or upgrade story; or every story with `review: always` | review brief | findings table | no | read, search, execute |
+| **ctx-reviewer** | sensitive story: money, data, contract; every refactor or upgrade story; every story with `review: always`; or on demand ("review this", or picked in a fresh chat) | review brief | findings table | no | read, search, execute |
 | **ctx-security** | sensitive story: security kinds; or on demand | review brief, or a branch, folder or scanner report | findings table | only an approved scanner fix | read, search, execute |
 | **ctx-context** | all context work from a plain request: create, health check, in-depth pages, diagrams, product pages, lessons, audit, prune; picks the skill itself | a plain request | context edits, What changed block | context files only (enforced by the `guard` hook) | read, search, edit, execute |
 
