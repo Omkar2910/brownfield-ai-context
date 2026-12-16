@@ -23,7 +23,7 @@ Asked as `/ctx-deep` (the menu), `/ctx-deep all`, `/ctx-deep <page>` (`data`, `a
    - **All pages** for this kind of repo (say how many, and that each takes its owner about 30-60 minutes to
      review: unreviewed drafts count little and can mislead).
    - **Let me pick:** the list, to tick.
-   - **None for now:** pages get written when a story needs them (`/ctx-story-finish` offers it).
+   - **None for now:** pages get written later, when a story needs one or someone asks (`/ctx-deep <page>`).
 3. Ask who owns the pages (the reviewer), once.
 
 ## Before you start
@@ -104,7 +104,7 @@ and go on to the next without asking again. Say where you are: "page 3 of 6: dat
 - Security: security config, token handling, permission checks, logging of personal data.
 - Testing: test folders, frameworks, fixtures, the commands in `AGENTS.md`.
 - Operations: profiles and config, pipeline files, scheduled jobs, logging setup.
-- Area (`area <name>`): how this repo implements one feature, from `../ctx-story-finish/references/area-page.template.md`,
+- Area (`area <name>`): how this repo implements one feature, from `references/area-page.template.md`,
   saved as `docs/context/<name>.md`: the entry point, the steps in order naming each class and method, the
   rules and status changes, the tables, the events, the tests. Only this repo's side: what passes to other
   repos is in the product flow, linked.
@@ -161,4 +161,4 @@ End your reply with this block, filled in:
 - **What changed:** each page created or edited, as a link, with its line count and Unverified count.
 - **Checks:** `check` result and the readiness score and band.
 - **Next:** 1) the owner reviews the draft pages and runs `review` on them; 2) what `node .ai-kit/context-tools.cjs next`
-  names; 3) `/ctx-assess` once the pages are reviewed.
+  names; 3) `readiness` again once the pages are reviewed (`/ctx-assess` if that extra is installed).

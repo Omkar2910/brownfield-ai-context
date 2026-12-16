@@ -4,7 +4,7 @@ How the kit works: **[../docs/HOW-IT-WORKS.md](../docs/HOW-IT-WORKS.md)** (stori
 **[../docs/CONTEXT-CREATION.md](../docs/CONTEXT-CREATION.md)** (context). This page is the reference for the
 installer and the files it adds.
 
-**Kit 4.0.** A default install adds 4 skills (`ctx-create`, `ctx-story`, `ctx-learn`, `ctx-setup`), 6 agents
+**Kit 4.0.** A default install adds 6 skills (`ctx-create`, `ctx-deep`, `ctx-story`, `ctx-learn`, `ctx-health`, `ctx-setup`), 6 agents
 (`ctx-dev`, `ctx-context`, `ctx-researcher`, `ctx-ui-mapper`, `ctx-reviewer`, `ctx-security`), one post-edit
 hook, the context tool and the git hook. A story runs in one chat with the `ctx-dev` agent ("start story <id>")
 or `/ctx-story <id>`: read, list the unknowns, ask what changes the plan (no cap), a short plan, build tests
@@ -47,7 +47,7 @@ node kit/install.mjs <repo> --graphify               # also connect the Graphify
 node kit/install.mjs <repo> --ci azure               # optional: a separate pull request pipeline file (--ci github for Actions)
 node kit/install.mjs <repo> --mcp                    # register the kit's MCP server (preview)
 node kit/install.mjs <repo> --org ../org-context     # copy the org's rules and readiness weights in, stamped
-node kit/install.mjs <repo> --with ctx-deep,ctx-dev  # add optional parts (kit/optional/); --with all adds every one
+node kit/install.mjs <repo> --with ctx-plan-reviewer,ctx-external  # add optional parts (kit/optional/); --with all adds every one
 node kit/install.mjs <repo> --upgrade                # replace the kit's own files; moves a 1.x repo to 2.x
 node kit/install.mjs <repo> --dry-run                # show what it would do, change nothing
 node kit/install.mjs <repo> --no-git-hook            # skip the git hooks
@@ -74,9 +74,9 @@ team's own skill or agent names with `ctx-`; anything else is left alone.
 | `files/.ai-kit/context-tools.cjs` | `.ai-kit/` (every tool) | The context tool: check, status, doctor, readiness, pages-for, migrate, schema-import, review, ci, mcp, and the agent hooks. Node 18+, no dependencies |
 | `files/.ai-kit/ci/` | `.ai-kit/ci/` | Pull request check templates (Azure Pipelines, GitHub Actions) |
 | (generated) | `.ai-kit/kit.json` | Kit version, tools, org rules carried (with their fingerprints). No address unless you pass `--source <url>` (for example your internal copy of the kit) |
-| `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-story`, `ctx-learn`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
+| `files/.github/skills/*` | Copilot `.github/skills/`, Claude Code `.claude/skills/`, Codex `.agents/skills/` | `ctx-create`, `ctx-deep`, `ctx-story`, `ctx-learn`, `ctx-health`, `ctx-setup`; in the home repo also `ctx-product`, `ctx-cross-repo-story` |
 | `files/.github/agents/ctx-reviewer.agent.md`, `ctx-security.agent.md` | `.github/agents/`, `.claude/agents/<name>.md`, Codex: `.agents/skills/<name>/` | Fresh-eyes review of a finished branch; security review for sensitive changes. Read-only |
-| `optional/skills/*`, `optional/agents/*` (with `--with`) | the same places as the default skills and agents | `ctx-dev`, `ctx-context`, `ctx-plan-reviewer`, `ctx-researcher`, `ctx-ui-mapper`; `ctx-story-start`, `ctx-grill`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-deep`, `ctx-update`, `ctx-assess`, `ctx-external`, `ctx-onboard` |
+| `optional/skills/*`, `optional/agents/*` (with `--with`) | the same places as the default skills and agents | `ctx-dev`, `ctx-context`, `ctx-plan-reviewer`, `ctx-researcher`, `ctx-ui-mapper`; `ctx-story-start`, `ctx-grill`, `ctx-story-finish`, `ctx-bug-start`, `ctx-pr-review`, `ctx-update`, `ctx-assess`, `ctx-external`, `ctx-onboard` |
 | `files/.github/hooks/ai-context.json` | `.github/hooks/` (Copilot) | Copilot hook: after edit |
 | `optional/claude-code-settings.json` | merged into `.claude/settings.json` (Claude Code) | The same hook in Claude Code's format |
 | `files/.githooks/pre-commit` | `.githooks/` + `git config core.hooksPath .githooks` | Refuses commits with broken anchors (every tool) |

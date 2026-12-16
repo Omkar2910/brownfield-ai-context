@@ -190,7 +190,10 @@ const OPTIONAL_AGENTS = (() => { try { return fs.readdirSync(path.join(optDir, '
 const OPTIONAL = [...OPTIONAL_SKILLS, ...OPTIONAL_AGENTS];
 const withArg = opt('--with');
 if (has('--with') && !withArg) { console.log(`--with needs a list: all, or any of ${OPTIONAL.join(', ')}`); process.exit(1); }
-const asked = withArg ? (withArg.trim() === 'all' ? OPTIONAL : withArg.split(',').map(x => x.trim()).filter(Boolean)) : [];
+const NOW_DEFAULT = ['ctx-deep']; // once an extra, now in every install: accepted and ignored in --with
+const askedRaw = withArg ? (withArg.trim() === 'all' ? OPTIONAL : withArg.split(',').map(x => x.trim()).filter(Boolean)) : [];
+if (askedRaw.some(x => NOW_DEFAULT.includes(x))) console.log(`--with: ${askedRaw.filter(x => NOW_DEFAULT.includes(x)).join(', ')} is part of every install now; nothing extra to add.`);
+const asked = askedRaw.filter(x => !NOW_DEFAULT.includes(x));
 const unknownExtras = asked.filter(x => !OPTIONAL.includes(x));
 if (unknownExtras.length) { console.log(`--with: unknown part(s) ${unknownExtras.join(', ')}. Choose from: all, ${OPTIONAL.join(', ')}`); process.exit(1); }
 const previousExtras = stampObj && Array.isArray(stampObj.extras) ? stampObj.extras.filter(x => OPTIONAL.includes(x)) : [];

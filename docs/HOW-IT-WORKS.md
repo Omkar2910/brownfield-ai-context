@@ -1,6 +1,6 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.5 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+Version 4.0.0-beta.6 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
 and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
 [CONTEXT-CREATION.md](CONTEXT-CREATION.md); legacy code and refactoring are in [LEGACY-CODE.md](LEGACY-CODE.md).
 
@@ -118,7 +118,7 @@ node kit/install.mjs ../my-repo --upgrade --dry-run      # see what changes
 node kit/install.mjs ../my-repo --upgrade
 
 # Add an extra (section 11)
-node kit/install.mjs ../my-repo --with ctx-deep,ctx-plan-reviewer
+node kit/install.mjs ../my-repo --with ctx-plan-reviewer,ctx-external
 ```
 
 Or let the setup planner work out the commands: `node kit/setup.mjs` (it scans the folder, asks a few questions
@@ -297,6 +297,7 @@ Both review agents use one report format:
 | --- | --- | --- |
 | **ctx-story** | ctx-dev, or `/ctx-story` in any chat | the story flow in section 6; refactor and upgrade stories add the rules in `references/refactor.md` |
 | **ctx-create** | ctx-context, or `/ctx-create` | writes or prunes `AGENTS.md`: commands seen in build files, layout, rules that are not obvious, traps, sensitive areas; under 100 lines; asks the people who know the code |
+| **ctx-deep** | ctx-context, or `/ctx-deep` | in-depth pages in `docs/context/` (architecture, domain rules, data, API, security, screens, ...), from a menu: recommended for the next stories, all, pick, or none. Installed by default, written only on request; agents open a page only when a task needs it |
 | **ctx-learn** | ctx-dev at the end of a story, ctx-context | turns a correction or review finding into one rule line with its reason and the code it names, in `AGENTS.md`, a rule file, or a nested `AGENTS.md` (Codex) |
 | **ctx-health** | ctx-context, `ctx-create` (quick), or `/ctx-health` | optional read-only check of existing code: hotspots, competing patterns, untested areas, old versions; findings doc, backlog, and "do not copy" lines only for patterns a person confirms ([LEGACY-CODE.md](LEGACY-CODE.md)) |
 | **ctx-setup** | the person, `/ctx-setup` | install, add a repo or a tool, upgrade, check it works |
@@ -329,7 +330,7 @@ Both review agents use one report format:
 | Path | What it is |
 | --- | --- |
 | `.github/agents/ctx-*.agent.md` (6) | the agents in section 8 |
-| `.github/skills/ctx-{story,create,learn,health,setup}/` | the skills in section 9 (`ctx-story/references/openspec.md` for OpenSpec mode, `ctx-story/references/refactor.md` for refactor and upgrade stories, `ctx-create/references/` for prune checklist and templates) |
+| `.github/skills/ctx-{story,create,deep,learn,health,setup}/` | the skills in section 9 (`ctx-story/references/openspec.md` for OpenSpec mode, `ctx-story/references/refactor.md` for refactor and upgrade stories, `ctx-create/references/` for prune checklist and templates) |
 | `.github/hooks/ai-context.json` | the post-edit hook: after the agent edits a file, it names any context line about that file, so the agent can keep it true |
 | `.ai-kit/context-tools.cjs` | the context script (no dependencies, no network). Main commands: `find` (with `--explain`), `pages-for`, `lookups`, `check`, `doctor`, `status`, `next`, `conventions`, `ci` |
 | `.ai-kit/workflow.json`, `conventions.json` | team settings (section 10) |
@@ -339,7 +340,7 @@ Both review agents use one report format:
 | `AGENTS.md` | written later by ctx-create, not by the installer |
 
 **Extras** (`--with <name>` or `--with all`, from `kit/optional/`, recorded in `.ai-kit/kit.json` and kept on
-upgrade): `ctx-deep` (in-depth context pages per area), `ctx-plan-reviewer` (a fresh review of the plan before
+upgrade): `ctx-plan-reviewer` (a fresh review of the plan before
 building), `ctx-external` (context packs for services the team calls but does not own), `ctx-assess` (readiness
 score), `ctx-onboard`, `ctx-update`, and the 3.x story skills (`ctx-story-start`, `ctx-grill`, `ctx-bug-start`,
 `ctx-story-finish`, `ctx-pr-review`) for teams that want story packs and plan files.

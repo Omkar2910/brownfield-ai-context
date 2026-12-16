@@ -1,6 +1,6 @@
 # ctx kit 4.0: context creation
 
-Version 4.0.0-beta.5. This page explains the first half of the kit: how the context that agents read is created,
+Version 4.0.0-beta.6. This page explains the first half of the kit: how the context that agents read is created,
 which files are written, what each one is for, how the questions to people are asked, and how the context stays
 true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
@@ -18,7 +18,7 @@ the team needs them.
 | --- | --- | --- | --- | --- | --- |
 | **1. Repo essentials** | each repo: `AGENTS.md`, rule files, `CLAUDE.md`, `sensitivePaths` | `ctx-create` (agent `ctx-context`) | **yes** | commands, layout, rules that are not obvious, traps, sensitive areas, where to look | every chat, at the start |
 | **2. Product picture** | the home repo of a product workspace: `context/` | `ctx-product` | yes, in a workspace | architecture across repos, end-to-end flows as contracts between repos, glossary, platform rules (auth, errors, logging), cross-service decisions, which service owns which database schema | when a story crosses repos |
-| **3. In-depth pages** | each repo: `docs/context/` | `ctx-deep` (extra: `--with ctx-deep`) | no | one page per dimension (domain and business rules, data, API, security, testing, screens, design system, operations, dependencies, decisions) and one page per feature area | only when a task needs that page |
+| **3. In-depth pages** | each repo: `docs/context/` | `ctx-deep` (installed by default) | no: pages on request | one page per dimension (domain and business rules, data, API, security, testing, screens, design system, operations, dependencies, decisions) and one page per feature area | only when a task needs that page |
 
 Plus, at any level: **external context** for services the team calls but does not own (`ctx-external`, extra), and
 **lessons** added after each story (`ctx-learn`, default).
@@ -57,7 +57,7 @@ then asks one question at a time, recommended answer first. The questions that s
 | One home repo, or each repo on its own | whether Level 2 (product picture) exists |
 | Product context: write the product pages after install? | runs `ctx-product` in the home repo |
 | Context now: which repos | runs `ctx-create` in those repos (default: those without `AGENTS.md`) |
-| In-depth context: recommended for the first stories, all, pick, none | runs `ctx-deep` with that choice after `ctx-create`, and installs it as an extra |
+| In-depth context: recommended for the first stories, all, pick, none | runs `ctx-deep` with that choice after `ctx-create` |
 | Databases: do the services use them? | works out which service owns each schema and gives export commands (structure only, read-only user, never production) |
 | Context from outside your repos | creates a folder per external service or document, for `ctx-external` |
 | Sensitive paths | the globs written to `workflow.json` `sensitivePaths` |
@@ -72,7 +72,7 @@ Run it by picking the `ctx-context` agent and saying "create", or typing `/ctx-c
 | --- | --- |
 | "create the context" | `ctx-create` (Level 1) |
 | "health check" | `ctx-health` (optional, read-only) |
-| "deep context for data", "document the loan area" | `ctx-deep` (Level 3, needs the in-depth extra) |
+| "deep context for data", "document the loan area" | `ctx-deep` (Level 3) |
 | "draw the repayment flow" | a Mermaid diagram in the right page |
 | "product context" (home repo of a workspace) | `ctx-product` (Level 2) |
 | "remember this" | `ctx-learn` |
@@ -188,9 +188,10 @@ Every page starts as `status: draft`. Its owner (the tech lead of the repos it c
 reviewed. `node scripts/hub.mjs check` lists names no repo has any more and references that no longer resolve.
 When a repo joins later, `/ctx-product update` changes only the pages that repo affects.
 
-## 7. Level 3: in-depth pages (`ctx-deep`, extra)
+## 7. Level 3: in-depth pages (`ctx-deep`)
 
-Installed with `--with ctx-deep`. It starts with a menu (`context-tools pages`): the pages this kind of repo can
+Installed by default since 4.0.0-beta.6; pages are written only on request (nothing is required, nothing checks
+for them; `context-tools pages` and `readiness` show what exists). It starts with a menu (`context-tools pages`): the pages this kind of repo can
 have, each missing, draft or reviewed. The person picks **recommended for the next stories** (data if the repo
 migrates a schema, API if other repos call it, the area pages for the features the next stories touch,
 architecture if missing), **all pages**, **let me pick**, or **none for now**. Then a discovery pass over the
@@ -303,5 +304,5 @@ check flags it when that code goes.
 | ctx-context: "audit" / "prune" | review or trim the existing context |
 | `/ctx-learn` | turn one correction into one rule now |
 | `/ctx-product`, `/ctx-product update` | Level 2, in the home repo |
-| `/ctx-deep`, `/ctx-deep data`, `/ctx-deep area <feature>` | Level 3 (extra) |
+| `/ctx-deep`, `/ctx-deep data`, `/ctx-deep area <feature>` | Level 3 |
 | `node .ai-kit/context-tools.cjs check` / `status` / `doctor` | check context against the code; sizes; is the kit wired up |

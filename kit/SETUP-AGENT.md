@@ -69,7 +69,7 @@ question tool, ask in one message as a numbered list. Take the defaults from the
     patterns (edit the `branch` and `title` of each type there).
 16. **Extras** (not in the default kit; offer only if the person asks for more than the default): the 3.x
     story skills, the plan reviewer, in-depth pages. Each is added with `--with <name>` on the install
-    (for example `--with ctx-deep,ctx-plan-reviewer`, or `--with all`); `kit/optional/` lists them.
+    (for example `--with ctx-plan-reviewer,ctx-external`, or `--with all`); `kit/optional/` lists them.
 
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.

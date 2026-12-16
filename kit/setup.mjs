@@ -18,7 +18,7 @@
 //                                 azure/github = add a separate pull request pipeline file
 //   --openspec init|skip          run `openspec init` where it is missing (needs the OpenSpec CLI)
 //   --graphify yes|no  --mcp yes|no  --upgrade yes|no  --org <path>  --source <url>
-//   --with a,b|all                optional kit parts beyond the default (kit/optional/), e.g. ctx-deep,ctx-plan-reviewer
+//   --with a,b|all                optional kit parts beyond the default (kit/optional/), e.g. ctx-plan-reviewer,ctx-external
 //   --context a,b                 repos to write context for after install (the agent does this; listed as next steps)
 //   --allow-dirty                 also change repos that have uncommitted changes (normally skipped)
 //   --answers <file.json>         the same choices as a JSON file
@@ -241,7 +241,7 @@ function plan(s, c) {
   const rank = n => { const t = (s.repos.find(r => r.name === n) || {}).type || ''; return t.startsWith('service') ? 0 : t.startsWith('ui') ? 2 : 1; };
   const ctx = c.context.filter(n => c.repos.includes(n) && !skipped.some(k => k.repo === n)).sort((a, b) => rank(a) - rank(b));
   if (ctx.length) after.push(`Write context, one repo per chat: /ctx-create in ${ctx.join(', ')} (services first). Then start stories with /ctx-story <id>.`);
-  if (c.with) for (const r of s.repos.filter(x => c.repos.includes(x.name) && x.schemaFile && !x.schemaSource)) after.push(`${r.name} has ${r.schemaFile}: /ctx-deep data turns it into table pages (if ctx-deep was added).`);
+  for (const r of s.repos.filter(x => c.repos.includes(x.name) && x.schemaFile && !x.schemaSource)) after.push(`${r.name} has ${r.schemaFile}: /ctx-deep data turns it into table pages.`);
   if (c.setup === 'workspace' && c.productContext) after.push(`Product pages: /ctx-product in ${c.home}${homeRepo && homeRepo.pages ? ' update (only the pages new repos affect)' : ''}.`);
   if (c.setup === 'workspace' && !c.productContext) after.push(`Product pages skipped. Run /ctx-product in ${c.home} whenever you want them.`);
   if (c.ci === 'existing') {

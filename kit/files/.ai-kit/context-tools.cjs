@@ -1703,7 +1703,8 @@ function deepPages(repo) {
   const pages = DEEP_PAGES[kind].map(d => {
     if (d === 'data') {
       const idx = files.filter(f => /^docs\/context\/data\/(?:[^/]+\/)?index\.md$/.test(f));
-      const hasMig = files.some(f => MIGRATION_RE.test(f) && !TEST_RE.test(f));
+      // A schema of its own: migrations, or a plain schema file the app loads at start (db/<engine>/schema.sql)
+      const hasMig = files.some(f => (MIGRATION_RE.test(f) || /(^|\/)schema\.sql$/i.test(f)) && !TEST_RE.test(f));
       return { page: 'data', what: DEEP_WHAT.data, file: idx[0] || 'docs/context/data/', status: idx.length ? 'draft' : hasMig ? 'missing' : 'not needed' };
     }
     const rel = `docs/context/${d}.md`;
@@ -1781,19 +1782,21 @@ function nextSteps(repo, { quick = false } = {}) {
       step(waitingStep(w), `${w.file} was given but no context pack is written from it yet`);
     }
   } else for (const w of waitingExternal(repo)) step(waitingStep(w), `${w.file} was given but no context pack is written from it yet`);
-  // In-depth pages the first stories need: the API page of a service other repos call, and the area page each
-  // product flow links to in a repo. Everything else: /ctx-deep all, or when a story needs it.
+  // In-depth pages the first stories would use: the API page of a service other repos call, and the area page each
+  // product flow links to in a repo. Pages are on request (never a required step): listed as optional, after Next.
+  const optional = [];
+  const deepStep = (say, why) => { if (skillHere('ctx-deep')) optional.push({ say, why }); };
   if (!noCtx.length) {
     const called = new Set(((cat && cat.repos) || []).flatMap(r => r.calls || []));
     for (const m of mem) {
       const dp = deepPages(m.dir);
-      if (dp.kind === 'service' && (ws ? called.has(m.name) : true) && dp.pages.find(p => p.page === 'api').status === 'missing') step(`/ctx-deep api  (in ${m.name})`, ws ? 'other repos call it: their stories need its endpoints, fields and errors' : 'its endpoints, fields and errors');
+      if (dp.kind === 'service' && (ws ? called.has(m.name) : true) && dp.pages.find(p => p.page === 'api').status === 'missing') deepStep(`/ctx-deep api  (in ${m.name})`, ws ? 'other repos call it: their stories need its endpoints, fields and errors' : 'its endpoints, fields and errors');
     }
     if (ws) for (const f of listFilesPlain(home).filter(x => /^context\/flows\/[^/]+\.md$/.test(x))) {
       let t = ''; try { t = fs.readFileSync(path.join(home, f), 'utf8'); } catch { continue; }
       for (const m of t.matchAll(/([A-Za-z0-9_.-]+)\/docs\/context\/([A-Za-z0-9_.-]+)\.md/g)) {
         const mm = mem.find(x => x.name === m[1]);
-        if (mm && !exists(path.join(mm.dir, 'docs/context', m[2] + '.md'))) step(`/ctx-deep area ${m[2]}  (in ${m[1]})`, `the flow ${path.posix.basename(f)} links to it: how ${m[1]} does its side`);
+        if (mm && !exists(path.join(mm.dir, 'docs/context', m[2] + '.md'))) deepStep(`/ctx-deep area ${m[2]}  (in ${m[1]})`, `the flow ${path.posix.basename(f)} links to it: how ${m[1]} does its side`);
       }
     }
   }
@@ -1810,18 +1813,19 @@ function nextSteps(repo, { quick = false } = {}) {
     if (skillHere('ctx-story')) todo.push({ say: '/ctx-story <work item id>', why: 'the context is ready: start a story' });
     else todo.push({ say: '/ctx-story-start <work item id>', why: 'the context is ready: start a story. More in-depth pages: /ctx-deep all now, or when a story needs one (/ctx-story-finish offers it)' });
   }
-  return { done, todo };
+  return { done, todo, optional };
 }
 function cmdNext() {
   const repo = resolveRepo({});
-  const { done, todo } = nextSteps(repo);
-  if (flag('--json')) { console.log(JSON.stringify({ done, todo }, null, 2)); return; }
+  const { done, todo, optional } = nextSteps(repo);
+  if (flag('--json')) { console.log(JSON.stringify({ done, todo, optional }, null, 2)); return; }
   if (done.length) console.log(`Done: ${done.join(' · ')}`);
   const [first, ...rest] = todo;
   const act = t => /^(\/|set up|fill in)/.test(t.say) ? `say "${t.say}"` : t.say;   // to the agent, or yourself
   console.log(`Next: ${act(first)}\n      ${first.why}`);
   if (first.give) console.log(`      First run this (it needs your database access, so the agent does not):\n        ${first.give}`);
   if (rest.length) console.log('Then:\n' + rest.slice(0, 6).map(t => `  - ${act(t)}: ${t.why}${t.give ? `\n      ${t.give}` : ''}`).join('\n') + (rest.length > 6 ? `\n  … and ${rest.length - 6} more` : ''));
+  if (optional.length) console.log('Optional, in-depth pages (only if you want them; agents open a page only when a task needs it):\n' + optional.slice(0, 6).map(t => `  - ${act(t)}: ${t.why}`).join('\n'));
 }
 function cmdNames() {
   const repo = resolveRepo({});

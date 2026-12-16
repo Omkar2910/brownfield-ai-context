@@ -418,7 +418,7 @@ for r in orders billing; do [ -f "$N/$r/AGENTS.md" ] || printf '# %s\n' "$r" > "
 out=$(node "$NT" next --repo "$N/product-context"); has "$out" "/ctx-deep api  (in orders)" "next: the API page of a service other repos call"
 has "$out" "/ctx-deep area placing-orders  (in orders)" "next: the area page a product flow links to"
 rm "$N/product-context/context/flows/placing2.md"
-[ -f "$KIT/kit/optional/skills/ctx-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/optional/skills/ctx-deep/SKILL.md" && ok "/ctx-deep starts with the menu" || bad "/ctx-deep starts with the menu"
+[ -f "$KIT/kit/files/.github/skills/ctx-deep/SKILL.md" ] && grep -q "Recommended for the next stories" "$KIT/kit/files/.github/skills/ctx-deep/SKILL.md" && ok "/ctx-deep starts with the menu" || bad "/ctx-deep starts with the menu"
 
 echo "20. Bugs, code review, staying on track"
 S="$KIT/kit/files/.github/skills"; O="$KIT/kit/optional/skills"
@@ -487,9 +487,9 @@ out=$(cd "$S" && node $CT pages); has "$out" "design-system" "pages: a UI repo o
 
 echo "25. Kit 4.0 default"
 R="$T/thin"; mkrepo "$R"; $I "$R" --tool all >/dev/null
-miss=""; for p in .github/skills/ctx-story/SKILL.md .claude/skills/ctx-story/SKILL.md .agents/skills/ctx-story/SKILL.md .github/skills/ctx-create/SKILL.md .github/skills/ctx-learn/SKILL.md .github/skills/ctx-setup/SKILL.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .github/agents/ctx-dev.agent.md .github/agents/ctx-context.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-reviewer.md .claude/agents/ctx-dev.md .claude/agents/ctx-ui-mapper.md .agents/skills/ctx-reviewer/SKILL.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-researcher/SKILL.md .github/skills/ctx-story/references/openspec.md; do [ -f "$R/$p" ] || miss="$miss $p"; done
-[ -z "$miss" ] && ok "4.0 default: 4 skills and 6 agents for each tool" || bad "4.0 default missing:$miss"
-extra=""; for n in ctx-story-start ctx-grill ctx-deep ctx-story-finish ctx-pr-review ctx-bug-start; do [ -e "$R/.github/skills/$n" ] && extra="$extra $n"; done
+miss=""; for p in .github/skills/ctx-story/SKILL.md .claude/skills/ctx-story/SKILL.md .agents/skills/ctx-story/SKILL.md .github/skills/ctx-create/SKILL.md .github/skills/ctx-learn/SKILL.md .github/skills/ctx-setup/SKILL.md .github/skills/ctx-deep/SKILL.md .claude/skills/ctx-deep/SKILL.md .github/skills/ctx-deep/references/area-page.template.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .github/agents/ctx-dev.agent.md .github/agents/ctx-context.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-reviewer.md .claude/agents/ctx-dev.md .claude/agents/ctx-ui-mapper.md .agents/skills/ctx-reviewer/SKILL.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-researcher/SKILL.md .github/skills/ctx-story/references/openspec.md; do [ -f "$R/$p" ] || miss="$miss $p"; done
+[ -z "$miss" ] && ok "4.0 default: 6 skills (ctx-deep included) and 6 agents for each tool" || bad "4.0 default missing:$miss"
+extra=""; for n in ctx-story-start ctx-grill ctx-story-finish ctx-pr-review ctx-bug-start; do [ -e "$R/.github/skills/$n" ] && extra="$extra $n"; done
 for n in ctx-plan-reviewer; do [ -e "$R/.github/agents/$n.agent.md" ] && extra="$extra $n"; done
 [ -z "$extra" ] && ok "thin default: no optional parts" || bad "thin default has:$extra"
 grep -q '"PostToolUse"' "$R/.claude/settings.json" && ! grep -q '"SessionStart"\|"Stop"' "$R/.claude/settings.json" && ok "thin default: Claude post-edit hook only" || bad "thin Claude hooks"
@@ -497,10 +497,13 @@ grep -q '"postToolUse"' "$R/.github/hooks/ai-context.json" && ! grep -q 'session
 grep -q '"planStop"' "$R/.ai-kit/workflow.json" && grep -q '"review": "sensitive"' "$R/.ai-kit/workflow.json" && ok "workflow.json has planStop and review: sensitive" || bad "workflow.json thin keys"
 printf '# thin\n' > "$R/AGENTS.md"; git -C "$R" add -A; git -C "$R" commit -qm ctx --no-verify
 out=$(cd "$R" && node $CT next); has "$out" "/ctx-story <work item id>" "next: start a story with /ctx-story"
+has "$out" "Optional, in-depth pages" "next: in-depth pages are offered as optional, never as the next step"
+mkdir -p "$R/src/main/resources/db/hsqldb"; printf 'CREATE TABLE t (id INT);\n' > "$R/src/main/resources/db/hsqldb/schema.sql"; printf '<project/>\n' > "$R/pom.xml"; git -C "$R" add -A; git -C "$R" commit -qm schema --no-verify
+out=$(cd "$R" && node $CT pages); echo "$out" | grep -q "data .*missing" && ok "pages: a plain schema.sql means the repo owns data (data page offered)" || bad "pages: schema.sql not seen"
 out=$($I "$R" --with ctx-nope 2>&1 || true); has "$out" "unknown part" "--with rejects an unknown part"
-$I "$R" --with ctx-deep,ctx-plan-reviewer >/dev/null
-[ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-plan-reviewer.agent.md" ] && grep -q '"ctx-deep"' "$R/.ai-kit/kit.json" && ok "--with adds optional parts and records them" || bad "--with adds optional parts"
-$I "$R" --upgrade >/dev/null; [ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-plan-reviewer.agent.md" ] && ok "upgrade keeps recorded extras" || bad "upgrade keeps recorded extras"
+$I "$R" --with ctx-grill,ctx-plan-reviewer >/dev/null
+[ -f "$R/.github/skills/ctx-grill/SKILL.md" ] && [ -f "$R/.github/agents/ctx-plan-reviewer.agent.md" ] && grep -q '"ctx-grill"' "$R/.ai-kit/kit.json" && ok "--with adds optional parts and records them" || bad "--with adds optional parts"
+$I "$R" --upgrade >/dev/null; [ -f "$R/.github/skills/ctx-grill/SKILL.md" ] && [ -f "$R/.github/agents/ctx-plan-reviewer.agent.md" ] && ok "upgrade keeps recorded extras" || bad "upgrade keeps recorded extras"
 U="$T/from3"; mkrepo "$U"; $I "$U" --tool claude,copilot --with all >/dev/null
 node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.version="3.0.0";delete j.extras;require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$U/.ai-kit/kit.json"
 node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));const c=s=>[{hooks:[{type:"command",command:"node .ai-kit/context-tools.cjs "+s}]}];j.hooks.SessionStart=c("session-start");j.hooks.Stop=c("stop").concat([{hooks:[{type:"command",command:"echo team"}]}]);require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$U/.claude/settings.json"

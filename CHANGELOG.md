@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.0.0-beta.6 (16 December 2026): in-depth pages in the default install, written on request
+
+**Changed**
+- `ctx-deep` is installed by default again (it was an extra since 4.0.0-alpha.1). Nothing is required: `ctx-context`
+  offers the menu after `AGENTS.md` (recommended for the next stories, all, let me pick, none for now) and writes
+  only the pages the person picks. Agents still open a page only when a task needs it.
+- `next` lists in-depth pages under "Optional", never as the next step.
+- The area page template now ships with `ctx-deep` (`references/area-page.template.md`); it no longer needs the
+  `ctx-story-finish` extra.
+- `--with ctx-deep` still works and adds nothing (it says the skill is part of every install now).
+
+**Fixed**
+- `pages` and `next`: a repo with a plain `schema.sql` (for example `db/hsqldb/schema.sql`) and no migrations folder
+  now counts as owning data, so the data page is offered.
+
 ## 4.0.0-beta.5 (16 December 2026): see how context was found
 
 **Added**
