@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.0.0-beta.3 (16 December 2026): legacy code support, diagrams, simpler docs
+
+**Added**
+- **`ctx-health` skill** (read-only): hotspots, competing patterns, untested areas, marked debt, old versions,
+  likely dead code and the team's own tools; asks which pattern new code should use; writes
+  `docs/context/health.md` (findings, ranked backlog, per-module level to reach) and, only for patterns a person
+  confirms, an `AGENTS.md` section "Legacy patterns: do not copy". Optional business-rule cards.
+- **Health step in `ctx-create`** (step 1b): `health.depth` none, quick or full; asked once, none recommended for
+  a new or modern repo. No confirmed legacy pattern means no legacy section.
+- **Refactor and upgrade stories** (`ctx-story` `references/refactor.md`): characterization tests first, one step
+  per pull request (`modernize.maxFiles`, default 15), never mixed with features, plan always waits, always one
+  `ctx-reviewer` review, a way back for every step, context updated when a pattern is gone.
+- **Engines** for the mechanical part: `workflow.json` `modernize.tools` (for example OpenRewrite or `ng update`);
+  none installed by default.
+- **Optional commit-time guard:** `.ai-kit/legacy-patterns.json`; `context-tools check --staged` and `--base`
+  warn when a change adds a line matching a listed legacy pattern. Existing code is never flagged.
+- **Optional Mermaid diagrams** in `ctx-product` and `ctx-deep` pages (`workflow.json` `diagrams`: none, key, all).
+- `docs/LEGACY-CODE.md`; simpler diagrams with the question points marked in README and the docs.
+
+**Changed**
+- `ctx-story` follows the neighbouring code unless `AGENTS.md` lists its pattern as legacy; `ctx-reviewer` flags new
+  uses of a listed pattern and reviews every refactor; `ctx-dev` and `ctx-context` know the refactor rules and the
+  health mode.
+
 ## 4.0.0-beta.2 (16 December 2026): one version per branch, context creation documented
 
 - New branch `ctx/4.0` holds only kit 4.0: the kit, setup, tests and two docs. The 3.x guides, web pages,

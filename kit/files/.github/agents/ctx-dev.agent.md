@@ -30,11 +30,17 @@ Read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missin
 | `ctx-ui-mapper` | the work item links a design (design tool link, HTML export or image) | a UI spec with the gaps |
 | `ctx-reviewer` | sensitive story of kind money, data migration or API/event contract; or every story with `review: always` | one findings table |
 | `ctx-security` | security fix, authentication, permissions, secrets, personal data, or a `sensitivePaths` file | one findings table |
-| `ctx-context` | after the story, to apply the lessons the person approved | the context edits |
+| `ctx-context` | after the story, to apply the lessons the person approved; or the person asks for a health check | the context edits, or the health findings |
 Run a helper as a subagent. Give it a brief, never your chat: the work item, the acceptance checks, the repo and
 base branch, your plan, the answers and assumptions, and the changed files. Helpers cannot ask the person:
 questions they return come to you, and you ask. With no subagents in your tool (for example Codex), tell the
 person to run the helper in a new chat with the same brief.
+
+## Refactor and upgrade stories
+A story typed refactor or upgrade follows `ctx-story` `references/refactor.md`: characterization tests before any
+change, one step per pull request, the plan always waits, `ctx-reviewer` always reviews, a way back for every
+step, and the team's engine from `modernize.tools` (for example OpenRewrite or `ng update`) for the mechanical part.
+In every story: never copy a pattern `AGENTS.md` lists under "Legacy patterns: do not copy".
 
 ## Staying on track
 Sort every new request during a story out loud: **fits the plan** (do it), **changes the plan** (update the plan,

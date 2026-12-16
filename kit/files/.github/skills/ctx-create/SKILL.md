@@ -23,6 +23,17 @@ In-depth pages (data, API, one page per area) are not part of the default kit. I
 - Existing `AGENTS.md`, `CLAUDE.md`, README and docs: read them as a source, never copy them. Every line you
   keep must be confirmed in today's code.
 
+## 1b. Health check (optional; off unless the team asks for it)
+Read `health.depth` in `.ai-kit/workflow.json`. If it is missing, ask once: "How much do you want to know about
+existing problems before I write the context? none (recommended for a new or modern repo) / quick (about 30 more
+minutes) / full (the `ctx-health` skill, a few hours)". Skip it for `none`.
+- **quick:** collect only three signals from the `ctx-health` skill (hotspots, competing patterns, untested
+  areas), ask its questions 1, 2 and 4, and write its outputs in short form: the "Legacy patterns: do not copy"
+  section, `legacyPaths`, and a one-page `docs/context/health.md`.
+- **full:** run the `ctx-health` skill now, then come back to step 2.
+Write the "Legacy patterns: do not copy" section **only** for patterns a person confirmed as legacy, with the
+target pattern for new code. If the check finds no competing pattern, or nobody confirms one, write no section.
+
 ## 2. Ask a person (the part only people can do)
 Ask with your question tool if you have one, one question per prompt, with what you found as the first
 option. Without one, ask them as one numbered list and wait. Skip a question the code clearly answers.
@@ -41,6 +52,8 @@ From `references/AGENTS.template.md`. Under 100 lines; the check warns above 150
   code it is about in backticks (`OrderService.remove`, `orders.status`), so agents can search for it and the
   check warns when the code changes.
 - "Traps": numbered, each with its reason.
+- "Legacy patterns: do not copy": only when step 1b ran and a person confirmed a legacy pattern (see there).
+  Never add an empty or placeholder section.
 - No generic advice ("write clean code", "add tests"), nothing an agent can see in a minute, no list of every
   class. Link to other files only when the agent should open them for a kind of task.
 - A rule that applies only to some files can go in a scoped rule file instead (`.github/instructions/` for

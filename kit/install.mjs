@@ -158,7 +158,7 @@ const rm = rel => { const p = path.join(root, ...rel.split('/')); if (!fs.exists
 const KIT_PREFIX = 'ctx-';
 const SKILL_DIRS = { copilot: '.github/skills', claude: '.claude/skills', codex: '.agents/skills' };
 const kitOwned = rel => /^\.(github|claude|agents)\/skills\/ctx-[^/]+\//.test(rel)
-  || /^\.(github|claude)\/agents\/ctx-[^/]+\.md$/.test(rel) || rel.startsWith('.ai-kit/') && !['.ai-kit/readiness.json', '.ai-kit/conventions.json', '.ai-kit/workflow.json'].includes(rel)
+  || /^\.(github|claude)\/agents\/ctx-[^/]+\.md$/.test(rel) || rel.startsWith('.ai-kit/') && !['.ai-kit/readiness.json', '.ai-kit/conventions.json', '.ai-kit/workflow.json', '.ai-kit/legacy-patterns.json'].includes(rel)
   || rel === '.github/hooks/ai-context.json' || rel.startsWith('.githooks/') || rel === '.github/workflows/ai-context.yml';
 
 // ------------------------------------------------------------------ text for each tool

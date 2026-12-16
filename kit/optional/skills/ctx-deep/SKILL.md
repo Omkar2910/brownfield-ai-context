@@ -126,6 +126,17 @@ and go on to the next without asking again. Say where you are: "page 3 of 6: dat
 - 60–250 lines per page. A flow that needs more becomes an area page (`area <name>`).
 - Show each finished page to the user before starting the next.
 
+## Diagrams (optional: `diagrams` in `.ai-kit/workflow.json`)
+`none` (default): no diagrams. `key`: a module diagram in the architecture page and one sequence diagram per area page the stories touch. `all`: also a state diagram for each status lifecycle in the domain page and an entity diagram in the data page (from the schema export). A person can also ask for one: "/ctx-deep diagram <topic>".
+- Write each diagram as a Mermaid block (```mermaid) inside the page it explains, never as an image: it is
+  reviewed in the pull request like text, GitHub and most editors draw it, and an agent can read it.
+- Use the real code names for boxes, participants and messages (`LoansApiResource`,
+  `POST /loans/{id}/transactions`, `LoanRepaymentEvent`), so a reader can find each one and the check warns
+  when a name disappears from the code.
+- At most about 15 boxes or 12 messages per diagram; split a bigger one.
+- A diagram is part of its page: same owner, same `status: draft` until reviewed. Agents open it only when
+  "Where to look" in `AGENTS.md` sends them to that page; it is never loaded into every chat.
+
 ## 4. Index, check, hand over the review
 - Create `docs/context/README.md` from `pages/index.md` (only pages that exist). In `AGENTS.md` under
   "Where to look", add one line per page: "Changing <what> → docs/context/<page>.md". Keep `AGENTS.md`

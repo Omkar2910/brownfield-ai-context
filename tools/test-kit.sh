@@ -509,4 +509,19 @@ out=$($I "$U" --upgrade); has "$out" "thin by default: removed" "upgrade from 3.
 ! grep -q 'session-start\|context-tools.cjs stop' "$U/.claude/settings.json" && grep -q 'echo team' "$U/.claude/settings.json" && ok "upgrade drops old kit hooks, keeps the team's own" || bad "upgrade hooks from 3.x"
 
 grep -q 'review: always' "$R/.github/agents/ctx-dev.agent.md" && grep -q 'Never both on one story' "$R/.github/skills/ctx-story/SKILL.md" && grep -q 'One fix pass' "$R/.github/skills/ctx-story/SKILL.md" && ok "ctx-story: one review, sensitive stories, one fix pass" || bad "ctx-story review rules"
+echo "26. Legacy code: health check, refactor stories, do-not-copy guard, diagrams"
+L="$T/legacy"; mkrepo "$L"; $I "$L" --tool all >/dev/null
+miss=""; for p in .github/skills/ctx-health/SKILL.md .claude/skills/ctx-health/SKILL.md .agents/skills/ctx-health/SKILL.md .github/skills/ctx-health/references/health.template.md .github/skills/ctx-story/references/refactor.md; do [ -f "$L/$p" ] || miss="$miss $p"; done
+[ -z "$miss" ] && ok "ctx-health skill and refactor reference installed for each tool" || bad "legacy parts missing:$miss"
+grep -q '"legacyPaths"' "$L/.ai-kit/workflow.json" && grep -q '"modernize"' "$L/.ai-kit/workflow.json" && grep -q '"diagrams": "none"' "$L/.ai-kit/workflow.json" && grep -q '"health"' "$L/.ai-kit/workflow.json" && ok "workflow.json has legacyPaths, health, modernize, diagrams (off)" || bad "workflow.json legacy keys"
+! grep -qi 'legacy' "$L/.github/skills/ctx-create/references/AGENTS.template.md" && ok "AGENTS.md template has no legacy section by default" || bad "template adds a legacy section"
+printf '# legacy\n' > "$L/AGENTS.md"; mkdir -p "$L/src"; printf 'class A {}\n' > "$L/src/A.java"; git -C "$L" add -A; git -C "$L" commit -qm base --no-verify
+printf 'class B { void f() { jdbcTemplate.query("select 1"); } }\n' > "$L/src/B.java"; git -C "$L" add -A
+out=$(cd "$L" && node $CT check --staged 2>&1 || true); ! echo "$out" | grep -q 'legacy pattern' && ok "no legacy-patterns.json: no guard" || bad "guard ran without a patterns file"
+printf '{"patterns":[{"name":"SQL strings","match":"jdbcTemplate\\\\.query","paths":["**/*.java"],"use":"Spring Data repositories"}]}\n' > "$L/.ai-kit/legacy-patterns.json"
+out=$(cd "$L" && node $CT check --staged 2>&1 || true); has "$out" "src/B.java:1  adds legacy pattern \"SQL strings\": new code uses Spring Data repositories" "guard warns when a change adds a legacy pattern"
+git -C "$L" commit -qm b --no-verify; printf 'class C {}\n' > "$L/src/C.java"; git -C "$L" add -A
+out=$(cd "$L" && node $CT check --staged 2>&1 || true); ! echo "$out" | grep -q 'adds legacy pattern' && ok "guard ignores legacy code already there" || bad "guard flagged existing code"
+$I "$L" --upgrade >/dev/null; grep -q 'SQL strings' "$L/.ai-kit/legacy-patterns.json" && ok "upgrade keeps the team's legacy-patterns.json" || bad "upgrade replaced legacy-patterns.json"
+grep -q 'Legacy patterns' "$L/.github/agents/ctx-reviewer.agent.md" && grep -q 'refactor.md' "$L/.github/agents/ctx-dev.agent.md" && grep -q 'only when step 1b ran' "$L/.github/skills/ctx-create/SKILL.md" && ok "agents and ctx-create know the legacy rules" || bad "legacy rules in agents"
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

@@ -1,6 +1,6 @@
 # ctx kit 4.0: context creation
 
-Version 4.0.0-beta.2. This page explains the first half of the kit: how the context that agents read is created,
+Version 4.0.0-beta.3. This page explains the first half of the kit: how the context that agents read is created,
 which files are written, what each one is for, how the questions to people are asked, and how the context stays
 true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
@@ -30,24 +30,19 @@ part of that test; section 8 says when they are worth it.
 
 ## 2. The flow
 
+The person is asked at the points marked **Q**.
+
 ```mermaid
 flowchart TD
-  S["Setup<br/>/ctx-setup or setup.mjs<br/>scan, questions, install"] --> G["1. Gather facts from the code<br/>(writes nothing)"]
-  G --> Q["2. Ask the people who know the code<br/>5 questions, one per prompt"]
-  Q --> D["3. Draft AGENTS.md<br/>+ rule files, CLAUDE.md,<br/>sensitivePaths"]
-  D --> P["4. Prune<br/>every line through the checklist"]
-  P --> C["5. Check<br/>context-tools check"]
-  C --> R(["Owner reviews and commits<br/>on a branch"])
-  R --> W{"Product workspace?"}
-  W -->|yes| PR["ctx-product<br/>architecture, flows, glossary,<br/>platform rules, data ownership"]
-  W -->|no| X
-  PR --> X{"In-depth pages wanted?"}
-  X -->|yes| DP["ctx-deep<br/>menu, then one page at a time"]
-  X -->|no| ST
-  DP --> ST["Stories start<br/>ctx-dev / ctx-story"]
-  ST --> L["After each story:<br/>up to 3 lessons, person keeps or drops"]
-  L --> ST
-  H["Hooks and checks<br/>(no AI)"] -.->|"keep context true"| R
+  S["Setup<br/>Q: which repos and tools?<br/>Q: check existing problems? none / quick / full"] --> G["1. Read the code<br/>commands, layout, conventions, traps<br/>(writes nothing)"]
+  G --> H{"health check<br/>chosen?"}
+  H -->|quick or full| HC["1b. Health check, read-only<br/>Q: which pattern should new code use?"]
+  H -->|none| Q
+  HC --> Q["2. Q: five questions<br/>review mistakes, must-follow rules,<br/>deliberate oddities, hands-off files, sensitive areas"]
+  Q --> D["3. Draft AGENTS.md<br/>4. Prune  5. Check"]
+  D --> R["Q: owner reviews and commits"]
+  R --> ST["Stories start<br/>after each one, Q: keep these lessons?"]
+  ST --> R
 ```
 
 Time: about 30 minutes of agent time and 30 to 45 minutes of a person's time per repo for Level 1.
@@ -71,6 +66,10 @@ then asks one question at a time, recommended answer first. The questions that s
 
 Run it by picking the `ctx-context` agent and saying "create", or typing `/ctx-create`.
 
+`ctx-create` is a **skill** (a step-by-step procedure), not an agent. The **ctx-context** agent runs it when you
+pick that agent and say "create"; you can also type `/ctx-create` in any chat. The same holds for `ctx-learn`
+(lessons) and `ctx-health` (health check). Skills say how; agents decide when.
+
 ### Step 1. Gather facts (writes nothing)
 - Build, test, lint and run commands, taken from the build files and pipeline files. It runs the test command
   once if it is quick, to confirm it works, and notes how to run one test class or file.
@@ -80,6 +79,13 @@ Run it by picking the `ctx-context` agent and saying "create", or typing `/ctx-c
 - Traps: generated code, released migrations, `WHY`/`HACK`/`NOTE` comments, time zones, caches, size limits.
 - Existing `AGENTS.md`, `CLAUDE.md`, README and docs are read as a source, never copied: every line kept must be
   confirmed in today's code.
+
+### Step 1b. Health check (optional)
+Only when the team chose **quick** or **full** (`health.depth`; asked once, and **none** is the recommendation
+for a new or modern repo). The agent looks for problems in the existing code, read-only, and asks which pattern
+new code should follow where it finds two ways of doing one thing. It writes a "Legacy patterns: do not copy"
+section into `AGENTS.md` **only** for patterns a person confirms; with nothing confirmed, there is no section.
+Full detail: [LEGACY-CODE.md](LEGACY-CODE.md).
 
 ### Step 2. Ask a person: the part only people can do
 **How the questions are asked:** with the tool's question pop-up when it has one (VS Code's ask-questions tool,
@@ -129,6 +135,7 @@ the owner reviews and commits it on a branch.
 | `.github/instructions/*.instructions.md` | a rule applies only to some files (Copilot) | scoped rules with an `applyTo` glob, for example all migration files | Copilot |
 | `.claude/rules/*.md` | the same, for Claude Code | scoped rules with a path glob | Claude Code |
 | nested `AGENTS.md` in a folder | a scoped rule must also reach Codex | Codex reads only `AGENTS.md` files, the nearest one wins | Codex and others |
+| `docs/context/health.md` | the health check ran | findings and a ranked backlog, for people | people; agents only when asked |
 | `.ai-kit/workflow.json` `sensitivePaths` | the person agreed in question 5 | globs where every change waits for a yes and gets the security review | ctx-dev, ctx-security |
 
 **The sections of `AGENTS.md`:**
@@ -141,6 +148,7 @@ the owner reviews and commits it on a branch.
 | Rules that are not obvious from the code | answers to questions 1, 2 and 4, each with its reason and the code it names | "Permissions are checked through `PlatformSecurityContext.authenticatedUser().validateHasReadPermission`, never in controllers. Audit relies on it." |
 | Traps | numbered, each with why it bites | "1. Released Liquibase changesets are never edited; add a new one. Checksums fail on every installed system." |
 | Sensitive areas | answers to question 5, with globs | "Repayment allocation: `**/loanaccount/domain/**`. Money moves." |
+| Legacy patterns: do not copy | **only if** the health check ran and a person confirmed a legacy pattern; otherwise this section does not exist | "Data access: new code uses Spring Data repositories. `*ReadPlatformServiceImpl` SQL strings are legacy: do not copy." |
 | Where to look | which file to open first for a kind of task; product context path in a workspace | "New API endpoint: copy the pattern in `LoansApiResource`" |
 | Definition of done | the test command passes, new behaviour has tests, update this file when a command, rule, trap or contract changes | |
 
@@ -158,6 +166,9 @@ with the person, then writes one page at a time, architecture first, each fact n
 | `context/decisions/` | product-wide decisions and their reasons |
 | `context/data/across-services.md` | data shared between services, and which service owns each database schema (worked out from migrations and entities, confirmed by the person) |
 | `catalog.json`, `context/system-map.md` | every repo with type, owner and calls/uses/loads; the generated system map |
+
+With `diagrams: key` or `all` in `workflow.json`, the architecture page gets a system diagram and each flow page a
+sequence diagram, written in Mermaid with real code names so they can be reviewed in the pull request and checked.
 
 Every page starts as `status: draft`. Its owner (the tech lead of the repos it covers) reviews it and marks it
 reviewed. `node scripts/hub.mjs check` lists names no repo has any more and references that no longer resolve.
@@ -184,7 +195,9 @@ asked in one message.
 | operations, dependencies, decisions | how it runs, what it depends on, why things are the way they are |
 | area pages | one per feature area: the rules and places a story in that area touches |
 
-Each page takes its owner about 30 to 60 minutes to review; unreviewed drafts count little and can mislead, so
+With `diagrams: key` or `all`, pages get Mermaid diagrams: a module diagram, sequence diagrams for areas, and with
+`all` state diagrams for status lifecycles and an entity diagram from the schema export. `/ctx-deep diagram <topic>`
+draws one on request. Each page takes its owner about 30 to 60 minutes to review; unreviewed drafts count little and can mislead, so
 the menu recommends only the pages the next stories need. Agents open a page only when the task needs it.
 
 **External context** (`ctx-external`, extra): for a service the team calls but does not own, or a document the

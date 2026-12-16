@@ -55,6 +55,17 @@ repo's `docs/context/` (made with `/ctx-deep` there); this hub links to it.
    lead) reviews it, then sets `status: stable` and adds a line under `verified:` (`- { by: "human:<name>", at: "<date>" }`). Changes reach the
    hub through pull requests reviewed by the tech leads.
 
+## Diagrams (optional: `diagrams` in `.ai-kit/workflow.json`)
+`none` (default): no diagrams. `key`: a system diagram (repos and what calls what) in `context/architecture.md` and one sequence diagram per flow page. `all`: also a diagram of which service owns which data in `context/data/across-services.md`. A person can also ask for one: "draw the sequence for <flow>".
+- Write each diagram as a Mermaid block (```mermaid) inside the page it explains, never as an image: it is
+  reviewed in the pull request like text, GitHub and most editors draw it, and an agent can read it.
+- Use the real code names for boxes, participants and messages (`LoansApiResource`,
+  `POST /loans/{id}/transactions`, `LoanRepaymentEvent`), so a reader can find each one and the check warns
+  when a name disappears from the code.
+- At most about 15 boxes or 12 messages per diagram; split a bigger one.
+- A diagram is part of its page: same owner, same `status: draft` until reviewed. Agents open it only when
+  "Where to look" in `AGENTS.md` sends them to that page; it is never loaded into every chat.
+
 ## Update after repos were added or removed (`/ctx-product update`)
 1. Run `node scripts/hub.mjs map` (system map from `catalog.json`) and `node scripts/hub.mjs status`.
 2. For each repo in the catalogue that no product page mentions yet: make sure its `catalog.json` entry

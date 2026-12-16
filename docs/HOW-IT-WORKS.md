@@ -1,8 +1,8 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.2 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+Version 4.0.0-beta.3 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
 and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
-[CONTEXT-CREATION.md](CONTEXT-CREATION.md).
+[CONTEXT-CREATION.md](CONTEXT-CREATION.md); legacy code and refactoring are in [LEGACY-CODE.md](LEGACY-CODE.md).
 
 ## 1. In one paragraph
 
@@ -14,70 +14,34 @@ per extra repo, a UI mapper when a design is linked, and **at most one fresh rev
 change. The context the agents read is short: one `AGENTS.md` per repo (under 100 lines) plus lessons added after
 stories. Everything else from 3.x is an opt-in extra.
 
-## 2. What changed from 3.1 and from the 4.0 alpha
+## 2. What is in this version, and what changed
 
-| Area | 3.1 | 4.0 alpha (thin) | 4.0 beta (this) |
-| --- | --- | --- | --- |
-| Agents installed | 6 | 2 (reviewer, security) | **6**: ctx-dev, ctx-context, ctx-researcher, ctx-ui-mapper, ctx-reviewer, ctx-security |
-| When helpers run | at fixed steps of every story | review on most stories | **only on a trigger** (table in section 6) |
-| Fresh reviews per story | 2 (plan + completion) | 1 to 2 (reviewer, plus security on sensitive) | **0 or 1**: none on plain stories; one on sensitive stories |
-| Review findings | blockers fixed | blockers fixed, should-fix shown | **Blockers and Should-fix go back to the builder once** |
-| Stops for the person | 2 (plan, finish) | plan stop only if sensitive | same as alpha |
-| Questions | budget 5/2/0 by size | uncertainty ledger, no cap | same as alpha |
-| Story files | story pack, plan file | none: all in the chat | same as alpha |
-| Context | AGENTS.md + deep pages + code map lookups | AGENTS.md + lessons | same; deep pages are an extra |
-| Hooks | session start, post edit, stop | post edit only | same as alpha |
-| Plan reviewer | merged into reviewer | optional | optional |
+| | 3.1 | 4.0 (this) |
+| --- | --- | --- |
+| Agents | 6, at fixed steps of every story | the same 6, each helper only when a story needs it |
+| Fresh reviews per story | 2 (plan and result) | 0 or 1: only for a sensitive change, and always for a refactor |
+| Questions | a fixed budget by story size | no fixed limit; only what changes the plan |
+| Story files | story pack, plan file | none: the story runs in one chat |
+| Context | `AGENTS.md`, many in-depth pages, code map | a short `AGENTS.md`; in-depth pages are an extra |
+| Legacy code | not covered | optional health check, "do not copy" patterns, refactor and upgrade stories with tests first |
+| Diagrams | none | optional Mermaid diagrams in product and in-depth pages |
 
-Why: the 15 December test (ten stories on Apache Fineract and Mifos web-app, scored by the upstream project's own
-hidden tests) showed the thin flow scoring 107/114 against 97 and 96 for a plain agent, and that fresh reviews were
-42% of all tokens (1.39M of 3.35M) while finding no blockers. Replaying the reviews under this beta's rule keeps the
-sensitive ones (0.69M) and drops the rest.
+The 15 December test (ten stories on Apache Fineract and Mifos web-app, scored by the projects' own hidden tests)
+gave the 4.0 flow 107 of 114 passing tests, against 97 and 96 for a plain agent.
 
 ## 3. Architecture
 
 ```mermaid
 flowchart TB
-  P([Developer]) -->|"start story 4812"| DEV
-  subgraph Agents["Agents (installed by default)"]
-    DEV["ctx-dev<br/>lead, one chat<br/>runs ctx-story"]
-    RES["ctx-researcher<br/>one per extra repo<br/>read-only"]
-    UI["ctx-ui-mapper<br/>design to components<br/>read-only"]
-    REV["ctx-reviewer<br/>fresh review:<br/>money, data, contracts"]
-    SEC["ctx-security<br/>fresh review:<br/>auth, secrets, personal data"]
-    CTX["ctx-context<br/>keeps AGENTS.md<br/>and lessons"]
-  end
-  DEV -.->|"story touches more than one repo"| RES
-  DEV -.->|"work item links a design"| UI
-  DEV -.->|"sensitive: money, data, contract"| REV
-  DEV -.->|"sensitive: security kinds"| SEC
-  DEV -.->|"lessons the person kept"| CTX
-  subgraph Skills["Skills (procedures)"]
-    S1[ctx-story] --- S2[ctx-create] --- S3[ctx-learn] --- S4[ctx-setup]
-  end
-  DEV --> S1
-  CTX --> S2
-  CTX --> S3
-  subgraph Context["Context in each repo"]
-    A["AGENTS.md (under 100 lines)"]
-    R["rule files: .github/instructions, .claude/rules"]
-  end
-  subgraph Settings["Team settings (.ai-kit/)"]
-    W["workflow.json"]
-    C["conventions.json"]
-  end
-  subgraph Tools["Scripts (no AI, no tokens)"]
-    T["context-tools.cjs"]
-    H["post-edit hook"]
-    G["git pre-commit check"]
-    CI["pull request check (optional)"]
-  end
-  DEV --> A
-  DEV --> W
-  H --> T
-  G --> T
-  CI --> T
-  SEC -->|"security.commands"| SC[["team's own scanners"]]
+  P([Developer]) -->|"start story 4812"| DEV["ctx-dev<br/>the agent you talk to<br/>runs ctx-story"]
+  DEV -.->|story spans several repos| R[ctx-researcher]
+  DEV -.->|work item has a design| U[ctx-ui-mapper]
+  DEV -.->|money, data, contract, refactor| V[ctx-reviewer]
+  DEV -.->|security change| S[ctx-security]
+  DEV -.->|after the story| X["ctx-context<br/>keeps the context"]
+  X --> CTX[("AGENTS.md in each repo")]
+  DEV --> CTX
+  K["Checks, no AI<br/>after each edit, at commit, in the PR"] --> CTX
 ```
 
 Four layers, each with one job:
@@ -261,9 +225,9 @@ should-fix on a plain bug story (S5). Teams that want every story reviewed set `
 | **ctx-dev** | the person starts a story or bug | the work item | the change, the PR text | yes (code and tests) | all |
 | **ctx-researcher** | the story touches more than one repo | brief + the repo + the expected contract | 40-line brief | no | read, search, execute |
 | **ctx-ui-mapper** | the work item links a design | design source + acceptance checks | 60-line UI spec with gaps | no | read, search |
-| **ctx-reviewer** | sensitive story: money, data, contract (or every story with `review: always`) | review brief | findings table | no | read, search, execute |
+| **ctx-reviewer** | sensitive story: money, data, contract; every refactor or upgrade story; or every story with `review: always` | review brief | findings table | no | read, search, execute |
 | **ctx-security** | sensitive story: security kinds; or on demand | review brief, or a branch, folder or scanner report | findings table | only an approved scanner fix | read, search, execute |
-| **ctx-context** | context setup, approved lessons, audit, prune | a mode | context edits, What changed block | context files only (enforced by the `guard` hook) | read, search, edit, execute |
+| **ctx-context** | context setup, health check, approved lessons, audit, prune | a mode | context edits, What changed block | context files only (enforced by the `guard` hook) | read, search, edit, execute |
 
 **ctx-dev** (`agents/ctx-dev.agent.md`) is the lead. It holds the conversation, does the building, and decides
 when a helper runs (the trigger table lives in this file). It hands helpers a brief, never its chat, and relays
@@ -303,9 +267,10 @@ Both review agents use one report format:
 
 | Skill | Used by | What it does |
 | --- | --- | --- |
-| **ctx-story** | ctx-dev, or `/ctx-story` in any chat | the 7-step story flow in section 6 |
+| **ctx-story** | ctx-dev, or `/ctx-story` in any chat | the story flow in section 6; refactor and upgrade stories add the rules in `references/refactor.md` |
 | **ctx-create** | ctx-context, or `/ctx-create` | writes or prunes `AGENTS.md`: commands seen in build files, layout, rules that are not obvious, traps, sensitive areas; under 100 lines; asks the people who know the code |
 | **ctx-learn** | ctx-dev at the end of a story, ctx-context | turns a correction or review finding into one rule line with its reason and the code it names, in `AGENTS.md`, a rule file, or a nested `AGENTS.md` (Codex) |
+| **ctx-health** | ctx-context, `ctx-create` (quick), or `/ctx-health` | optional read-only check of existing code: hotspots, competing patterns, untested areas, old versions; findings doc, backlog, and "do not copy" lines only for patterns a person confirms ([LEGACY-CODE.md](LEGACY-CODE.md)) |
 | **ctx-setup** | the person, `/ctx-setup` | install, add a repo or a tool, upgrade, check it works |
 
 ## 10. Settings: `.ai-kit/workflow.json`
@@ -321,6 +286,10 @@ Both review agents use one report format:
 | `learning` | `{ mode: propose, maxPerStory: 3 }` | `off` or `propose` |
 | `security.commands` | `[]` | the team's scanners: `{ "name", "run": "<command with {files}>", "fix": "<optional, with {file}>" }` |
 | `security.framework` | empty | a file or folder with the organisation's security rules |
+| `health.depth`, `health.commands` | empty, `[]` | the optional health check: `none`, `quick`, `full`; the team's own quality tools |
+| `legacyPaths` | `[]` | frozen or legacy areas, written only when a person names them |
+| `modernize.tools`, `modernize.maxFiles` | `[]`, 15 | engines for refactor and upgrade stories (for example OpenRewrite, `ng update`); the most files per refactor step |
+| `diagrams` | `none` | Mermaid diagrams in product and in-depth pages: `none`, `key`, `all` |
 
 `conventions.json` holds branch and pull request names per work type (feature, bugfix, hotfix, maint), read with
 `context-tools conventions name --type <type> --id <id> --summary "<what>"`.
@@ -330,12 +299,13 @@ Both review agents use one report format:
 | Path | What it is |
 | --- | --- |
 | `.github/agents/ctx-*.agent.md` (6) | the agents in section 8 |
-| `.github/skills/ctx-{story,create,learn,setup}/` | the skills in section 9 (`ctx-story/references/openspec.md` for OpenSpec mode, `ctx-create/references/` for prune checklist and templates) |
+| `.github/skills/ctx-{story,create,learn,health,setup}/` | the skills in section 9 (`ctx-story/references/openspec.md` for OpenSpec mode, `ctx-story/references/refactor.md` for refactor and upgrade stories, `ctx-create/references/` for prune checklist and templates) |
 | `.github/hooks/ai-context.json` | the post-edit hook: after the agent edits a file, it names any context line about that file, so the agent can keep it true |
 | `.ai-kit/context-tools.cjs` | the context script (no dependencies, no network). Main commands: `check`, `doctor`, `status`, `next`, `conventions`, `ci` |
 | `.ai-kit/workflow.json`, `conventions.json` | team settings (section 10) |
 | `.githooks/pre-commit` + `git config core.hooksPath .githooks` | runs `context-tools check --staged` at commit: a broken reference in context fails the commit |
 | pull request check (with `--ci github` or `--ci azure`) | runs `context-tools ci` on each pull request |
+| `.ai-kit/legacy-patterns.json` | not installed: written by the health check only if the team wants the commit-time guard |
 | `AGENTS.md` | written later by ctx-create, not by the installer |
 
 **Extras** (`--with <name>` or `--with all`, from `kit/optional/`, recorded in `.ai-kit/kit.json` and kept on

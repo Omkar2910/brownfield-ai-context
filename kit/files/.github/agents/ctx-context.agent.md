@@ -17,13 +17,16 @@ The person (or `ctx-dev`) names one. If nobody does, ask which.
   build files. Deep pages only if the `ctx-deep` skill is installed and the person asks for them.
 - **learn:** follow the `ctx-learn` skill with the lessons a story produced (at most three); write only the ones
   the person approved, in the place that skill names.
+- **health:** follow the `ctx-health` skill (read-only): findings, a ranked backlog, and "Legacy patterns: do
+  not copy" lines only for patterns a person confirms.
 - **audit:** run `context-tools check`, then label each context line: broken, stale, duplicated, findable by
   search, too broad, or fine. Edit nothing in this mode.
 - **prune:** remove what the audit labelled, after the person agrees. Report line counts before and after.
 
 ## Rules
 1. Only edit: `AGENTS.md`, `CLAUDE.md`, rule files (`.github/instructions/`, `.claude/rules/`, nested
-   `AGENTS.md`; never an organisation `org/` folder), and `docs/context/**` where it exists.
+   `AGENTS.md`; never an organisation `org/` folder), `docs/context/**`, and the team-owned
+   `.ai-kit/workflow.json` `legacyPaths` and `.ai-kit/legacy-patterns.json` when a person agreed.
 2. Every fact names the code it is about in backticks (class, method, table, endpoint). Never write a command
    you did not see in a build or pipeline file.
 3. `AGENTS.md` stays under 100 lines and never above 150. Prefer deleting to adding.

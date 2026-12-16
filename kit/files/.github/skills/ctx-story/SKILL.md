@@ -61,6 +61,13 @@ Answer what the code can answer, and remember where you found it ("from `LoanSer
 - **No person in the chat** (a cloud or background agent): take the most reasonable answer for each item and
   list every one under "Assumptions" in the plan and the pull request text.
 
+## 3b. Refactor and upgrade stories
+A story whose type is **refactor** (change structure, keep behaviour) or **upgrade** (a framework, language or
+library version) follows `references/refactor.md` in addition to these steps. Its rules override the team's
+settings: the plan always waits for a yes, it always gets one fresh `ctx-reviewer` review, behaviour is locked by
+characterization tests before any change, one step per pull request, and never mixed with feature work.
+Treat "tidy this while you are there" during a feature story as other work (step 5), not part of the story.
+
 ## 4. Plan in the chat
 5 to 10 lines: what changes in each file (with links), the tests you add first, the assumptions from step 3,
 and the branch name. With `.ai-kit/conventions.json` (here or in the home repo), get the branch name and pull
@@ -82,7 +89,10 @@ instead, following `references/openspec.md`. Otherwise do not create OpenSpec fi
 - While building, run only the tests related to the files you change. Run the full test command from
   `AGENTS.md` once at the end. Fix what this change broke; report failures that were there before.
 - Follow `AGENTS.md`, the rule files that apply to the files you change, and the patterns of the
-  neighbouring code (the same permission check, error format and naming).
+  neighbouring code (the same permission check, error format and naming), **unless** `AGENTS.md` lists that
+  pattern under "Legacy patterns: do not copy": then use the target pattern it names, and say so in the plan.
+  In a `legacyPaths` area, change as little as the story needs; do not tidy legacy code the story does not
+  touch unless the person says yes.
 - A request mid-story that is not part of it: say so in one line and ask whether to add it, park it, or do
   it later on its own branch. One pull request, one piece of work.
 

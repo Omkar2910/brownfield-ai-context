@@ -513,6 +513,44 @@ function nameMessage(n, repo) {
   return `${where}  names \`${n.name}\`, which the code does not have${n.kind === 'dotted' ? ' (nor any imported schema)' : ''}. Fix the page, or mark it: <!-- names: ignore ${n.name} -->`;
 }
 
+// ---------------------------------------------------------------- legacy patterns (optional guard)
+// .ai-kit/legacy-patterns.json (team-owned): patterns new code must not copy. At commit (--staged) and in a pull
+// request (--base), a line this change ADDS that matches one is a warning. Existing legacy code is never flagged.
+// { "patterns": [ { "name": "...", "match": "<regex>", "paths": ["<glob>"], "use": "<the target pattern>" } ] }
+function legacyPatterns(repo) {
+  for (const dir of [repo, workspaceHome(repo)].filter(Boolean)) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(dir, '.ai-kit', 'legacy-patterns.json'), 'utf8'));
+      return (j.patterns || []).filter(p => p && p.match).map(p => {
+        try { return { ...p, re: new RegExp(p.match), pathRes: (p.paths || []).map(globToRegex) }; } catch { return { ...p, bad: true }; }
+      });
+    } catch { /* no file or not JSON: no guard */ }
+  }
+  return [];
+}
+function legacyFindings(repo, base) {
+  const pats = legacyPatterns(repo);
+  if (!pats.length) return [];
+  const out = pats.filter(p => p.bad).map(p => `legacy-patterns.json: "${p.name || p.match}" is not a valid regular expression`);
+  const diff = removedText(repo, base);
+  if (!diff) return out;
+  let file = null, line = 0;
+  for (const l of diff.split('\n')) {
+    if (l.startsWith('+++ ')) { file = l.startsWith('+++ b/') ? l.slice(6) : null; continue; }
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
+    if (h) { line = Number(h[1]); continue; }
+    if (!file || isContextFile(file) || file.startsWith('.ai-kit/')) continue;
+    if (l.startsWith('+')) {
+      for (const p of pats.filter(x => !x.bad)) {
+        if (p.pathRes.length && !p.pathRes.some(r => r.test(file))) continue;
+        if (p.re.test(l.slice(1))) out.push(`${file}:${line}  adds legacy pattern "${p.name || p.match}"${p.use ? `: new code uses ${p.use}` : ''} (see AGENTS.md "Legacy patterns: do not copy")`);
+      }
+      line++;
+    } else if (!l.startsWith('-')) line++;
+  }
+  return out.slice(0, 30);
+}
+
 // ---------------------------------------------------------------- check
 function runCheck(repo, { base, strict } = {}) {
   const errors = [], warnings = [];
@@ -540,6 +578,7 @@ function runCheck(repo, { base, strict } = {}) {
     for (const n of shown) warnings.push(nameMessage(n, repo));
     if (nf.length > shown.length) warnings.push(`${nf.length - shown.length} more page name(s) not found in the code. List them all: ${toolCmd} names`);
   }
+  if (STAGED || base) for (const w of legacyFindings(repo, base)) warnings.push(w);
   if (!a.agentsMd) warnings.push('No AGENTS.md at the repo root. Run /ctx-create to create one.');
   else if (a.agentsMd.lines > MAX_AGENTS_LINES) warnings.push(`AGENTS.md has ${a.agentsMd.lines} lines (budget ${MAX_AGENTS_LINES}). Move detail into docs/context/ or a skill.`);
   const o = orgState(repo);

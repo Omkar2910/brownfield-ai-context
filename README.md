@@ -1,17 +1,63 @@
-# ctx kit (brownfield AI context kit) 4.0
+# ctx kit 4.0
 
 The ctx kit helps coding agents (GitHub Copilot, Claude Code, OpenAI Codex) work on existing codebases the way a
-careful developer on the team would. It has two halves:
+careful developer on the team would. It does three things:
 
-1. **Context creation:** a short, human-checked `AGENTS.md` per repo (commands, rules that are not obvious,
-   traps, sensitive areas), a product picture across repos in a workspace, and in-depth pages when a team
-   needs them. Read **[docs/CONTEXT-CREATION.md](docs/CONTEXT-CREATION.md)**.
-2. **Stories:** the `ctx-dev` agent runs a story in one chat: reads, asks only what changes the plan, shows a
-   short plan, builds with tests first, gets one fresh review only for a sensitive change, and drafts the pull
-   request. Helper agents run only when a story needs them. Read **[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**.
+1. **Creates context:** a short, checked `AGENTS.md` per repo with what a new chat cannot learn from the code.
+2. **Runs stories:** one agent, `ctx-dev`, takes a story from work item to pull request in one chat.
+3. **Handles legacy code (optional):** a health check finds existing problems, stops agents copying old
+   patterns, and runs refactors and upgrades as small, test-protected steps.
 
-This branch holds only kit 4.0. Earlier versions (3.x guides, reports, demo, videos) are on `main` and the
-older branches.
+## The whole kit on one page
+
+The person is asked at the points marked **Q**. Everything else the agents do on their own.
+
+```mermaid
+flowchart LR
+  A["1. Set up<br/>Q: which repos, which tools,<br/>check existing problems?"] --> B["2. Create context<br/>ctx-context reads the code<br/>Q: 5 questions about rules,<br/>traps, sensitive areas"]
+  B --> C["3. Review<br/>a person checks AGENTS.md<br/>and commits it"]
+  C --> D["4. Stories<br/>ctx-dev reads, plans, builds<br/>Q: only what changes the plan"]
+  D --> E["5. Finish<br/>tests, PR text<br/>Q: keep these lessons?"]
+  E -->|lessons improve the context| C
+```
+
+```mermaid
+flowchart TB
+  DEV["ctx-dev<br/>the agent you talk to"]
+  DEV -.->|story spans several repos| R[ctx-researcher]
+  DEV -.->|work item has a design| U[ctx-ui-mapper]
+  DEV -.->|money, data or contract change| V[ctx-reviewer]
+  DEV -.->|security change| S[ctx-security]
+  DEV -.->|after the story| X["ctx-context<br/>keeps the context"]
+  X --> CTX[("AGENTS.md<br/>in each repo")]
+  DEV --> CTX
+```
+
+ctx-dev does the work. The five helpers run only when a story needs them (dotted lines), each in a fresh context.
+
+## What is in this version (4.0.0-beta.3)
+
+| Part | What it is |
+| --- | --- |
+| 6 agents | `ctx-dev` (lead), `ctx-context` (context), `ctx-researcher` (other repos), `ctx-ui-mapper` (designs), `ctx-reviewer` and `ctx-security` (one fresh review, only for a sensitive change) |
+| 5 skills (procedures the agents follow; also usable as `/ctx-...` commands) | `ctx-create` (context), `ctx-story` (stories, including refactor and upgrade), `ctx-learn` (lessons), `ctx-health` (health check of existing code), `ctx-setup` (install and upgrade) |
+| Checks with no AI | a hook after each edit, a check at each commit, an optional pull request check |
+| Team settings | `.ai-kit/workflow.json`: questions, when to stop for a yes, reviews, sensitive and legacy areas, refactor tools, diagrams |
+| Extras (`--with`) | in-depth pages with optional diagrams (`ctx-deep`), plan review, external service context, readiness score |
+
+**Changed since 3.1:** stories run in one chat; questions have no fixed limit but only what changes the plan is
+asked; at most one fresh review per story, only for a sensitive change; context is a short `AGENTS.md` instead of
+many pages; new in this version: the health check, refactor and upgrade stories with safety rules, an optional
+commit-time guard against legacy patterns, and optional Mermaid diagrams. Details: [CHANGELOG.md](CHANGELOG.md).
+
+## Documents
+
+| Read | For |
+| --- | --- |
+| [docs/CONTEXT-CREATION.md](docs/CONTEXT-CREATION.md) | how context is created: the questions, the files, how it stays true |
+| [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | how a story runs, each agent, skill and setting, install |
+| [docs/LEGACY-CODE.md](docs/LEGACY-CODE.md) | the health check, "do not copy" patterns, refactor and upgrade stories |
+| [kit/README.md](kit/README.md) | installer reference: every flag, upgrade, removal |
 
 ## Quick start
 
@@ -21,33 +67,11 @@ cd brownfield-ai-context && git checkout ctx/4.0
 node kit/install.mjs ../my-repo --tool copilot      # or claude, codex, all
 ```
 
-Or open the folder that holds your repos in your agent and say: "Set up the AI context kit for the repos in this
-folder. Follow brownfield-ai-context/kit/SETUP-AGENT.md." The setup agent scans the repos, asks one question at a
-time, shows the plan and runs it after your yes. Then, in each repo: the `ctx-context` agent, "create" (or
-`/ctx-create`); then stories with the `ctx-dev` agent, "start story <id>" (or `/ctx-story <id>`).
-
-## What is in this branch
-
-```
-README.md                 this page
-CHANGELOG.md              4.0 versions and upgrade notes
-docs/CONTEXT-CREATION.md  context creation: levels, flow, questions, files, how it stays true
-docs/HOW-IT-WORKS.md      architecture, story flow, review rule, every agent, skill, setting and file, install
-kit/install.mjs           the installer (one repo, or a product workspace with a home repo)
-kit/setup.mjs             the setup planner (scan, questions, plan, apply)
-kit/SETUP-AGENT.md        instructions for the setup agent (/ctx-setup)
-kit/README.md             installer reference: every flag, upgrade, removal
-kit/files/                what a default install adds: 6 agents, 4 skills, hook, .ai-kit/ tool and settings, git hooks
-kit/optional/             extras added with --with <name>: ctx-deep, ctx-plan-reviewer, ctx-external, ctx-assess,
-                          and the 3.x story skills for teams that still want story packs and plan files
-kit/hub-template/         the home repo of a product workspace: ctx-product, catalog.json, product pages
-kit/org-template/         an organisation rules repo (optional)
-kit/files-member/, kit/files-graphify/, kit/snippets/   pull request check files, code map hooks, CI snippets
-tools/test-kit.sh         the kit's own test suite (node, git, bash)
-```
+Then in the repo: pick the `ctx-context` agent and say "create" (or type `/ctx-create`), review and commit the
+`AGENTS.md` it writes, and start stories with the `ctx-dev` agent: "start story <id>" (or `/ctx-story <id>`).
+For several repos, or to let an agent do the setup, see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) section 5.
 
 ## Status
 
-Kit 4.0.0-beta.2 (December 2026). Tested with Node 22 on Linux (Node 18 or newer is required); written for
-Windows, macOS and Linux. Agent hooks are preview features in VS Code; the git hook, the pull request check and
-the skills work without them, and `node .ai-kit/context-tools.cjs doctor` shows whether they run. MIT licence.
+4.0.0-beta.3, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
+MIT licence.
