@@ -3,12 +3,14 @@
 The user guide is **[GUIDE.md](GUIDE.md)** (setup, skills, a story from start to finish, in every agent).
 This page is the reference for the installer and the files it adds.
 
-**Kit 4.0 is thin by default.** A default install adds 4 skills (`ctx-create`, `ctx-story`, `ctx-learn`,
-`ctx-setup`), 2 agents (`ctx-reviewer`, `ctx-security`), one post-edit hook, the context tool and the git hook.
-A story runs in one chat with `/ctx-story <id>`: read, list the unknowns, ask what changes the plan (no cap),
-a short plan, build tests first, a fresh-eyes review, the pull request text. Everything else from 3.x (the
-`ctx-dev` flow, story packs, plan review, in-depth pages, the UI mapper, research agents) is in `optional/` and
-is added with `--with <names>` or `--with all`. Why: [`../docs/design/DESIGN-4.0-THIN.md`](../docs/design/DESIGN-4.0-THIN.md).
+**Kit 4.0.** A default install adds 4 skills (`ctx-create`, `ctx-story`, `ctx-learn`, `ctx-setup`), 6 agents
+(`ctx-dev`, `ctx-context`, `ctx-researcher`, `ctx-ui-mapper`, `ctx-reviewer`, `ctx-security`), one post-edit
+hook, the context tool and the git hook. A story runs in one chat with the `ctx-dev` agent ("start story <id>")
+or `/ctx-story <id>`: read, list the unknowns, ask what changes the plan (no cap), a short plan, build tests
+first, one fresh review only for a sensitive change, the pull request text. Helper agents run only when a story
+needs them. Everything else from 3.x (story packs, plan review, in-depth pages, the 3.x story skills) is in
+`optional/` and is added with `--with <names>` or `--with all`. How it works, with diagrams:
+[`../docs/design/DESIGN-4.0.md`](../docs/design/DESIGN-4.0.md).
 
 **Two setups.** A **product workspace** (one home repo holds every tool and the product context; each repo
 holds only its own knowledge), or **one repo** with its own copy of everything.

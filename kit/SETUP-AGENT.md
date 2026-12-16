@@ -60,16 +60,16 @@ question tool, ask in one message as a numbered list. Take the defaults from the
 13. **How stories run** (written to `.ai-kit/workflow.json`; the person can change it later): questions as
     pop-ups (recommended) or a list · when the plan waits for a yes: only for sensitive changes (recommended),
     always, never · sensitive paths (globs where every change waits and gets a security review; offer what
-    the scan suggests, such as security and migration folders) · fresh-eyes review at the end: auto
-    (recommended: all but small stories), always, off · OpenSpec plans: off (recommended) or on · base branch ·
+    the scan suggests, such as security and migration folders) · one fresh-eyes review at the end:
+    sensitive (recommended: only for sensitive stories, by ctx-security or ctx-reviewer), always, off · OpenSpec plans: off (recommended) or on · base branch ·
     learning: propose lessons for a yes at the end of a story (recommended) or off.
 14. **Security tools:** does the team have its own scanner or fix tool with a command line? Record its command
     in `workflow.json` `security.commands` (or leave it empty; the security reviewer then uses its checklist).
 15. **Branch and PR naming:** the work-type naming convention in `.ai-kit/conventions.json` (recommended), or the team's own
     patterns (edit the `branch` and `title` of each type there).
 16. **Extras** (not in the default kit; offer only if the person asks for more than the default): the 3.x
-    story agents and skills, in-depth pages, the UI mapper. Each is added with `--with <name>` on the install
-    (for example `--with ctx-deep,ctx-ui-mapper`, or `--with all`); `kit/optional/` lists them.
+    story skills, the plan reviewer, in-depth pages. Each is added with `--with <name>` on the install
+    (for example `--with ctx-deep,ctx-plan-reviewer`, or `--with all`); `kit/optional/` lists them.
 
 Ask about organisation rules (`--org`) or recording the kit's address (`--source`) only if the person mentions
 them. If an answer is unclear, take the recommended one and say so in the plan.

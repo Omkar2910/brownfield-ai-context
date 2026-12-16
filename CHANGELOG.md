@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.0.0-beta.1 (16 December 2026): six named agents, one review only where it matters
+
+The release candidate of 4.0. Full design, diagrams and what each part does: `docs/design/DESIGN-4.0.md`.
+
+**Changed**
+- **Six named agents are installed by default again** (`ctx-dev`, `ctx-context`, `ctx-researcher`, `ctx-ui-mapper`,
+  `ctx-reviewer`, `ctx-security`), rewritten for the one-chat flow. Each helper runs only on a trigger: a
+  researcher per extra repo, the UI mapper when a design is linked, one review for a sensitive story, ctx-context
+  for setup and approved lessons. `ctx-plan-reviewer` stays optional.
+- **At most one fresh review per story, sensitive stories only** (`workflow.json` `review`: `sensitive` default |
+  `always` | `off`; the alpha's `auto` and `on` are read as `sensitive` and `always`). `ctx-security` reviews
+  security fixes and changes to authentication, permissions, secrets, personal data or `sensitivePaths`;
+  `ctx-reviewer` reviews money, data and migrations, and API or event contracts. Never both.
+- **One fix pass:** Blockers and Should-fix items go back to the builder once; a skipped Should-fix needs a
+  one-line reason in the pull request text.
+- **Reviewer brief:** the review agent gets the work item, acceptance checks, plan, answers and assumptions and
+  the changed files (not the chat). `ctx-reviewer` adds security, money and data checks, since it is the only
+  review those stories get. `ctx-security` gains an on-demand mode for a branch, folder or scanner report.
+- `ctx-dev` is now a short agent that runs `ctx-story` and holds the helper trigger table; `ctx-researcher` and
+  `ctx-ui-mapper` no longer depend on `find`, `pages-for` or the 3.x story pack; `ctx-ui-mapper` is design-tool
+  neutral.
+
+**Upgrade note:** `--upgrade` from the alpha adds the four agents back. `workflow.json` is the team's and is not
+changed; `"review": "auto"` keeps working as `sensitive`.
+
 ## 4.0.0-alpha.1 (December 2026): thin by default
 
 Built from the 3.1 vs no-kit test: a plain agent matched 3.1 on 3 of 5 stories at about a third of the tokens;

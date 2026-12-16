@@ -485,27 +485,28 @@ grep -q '"visualCheck"' "$S/.ai-kit/workflow.json" || grep -q '"team":"kept"' "$
 echo '{"name":"ui","dependencies":{"@angular/core":"17"}}' > "$S/package.json"; touch "$S/angular.json"; git -C "$S" add -A; git -C "$S" commit -qm ui --no-verify
 out=$(cd "$S" && node $CT pages); has "$out" "design-system" "pages: a UI repo offers the design-system page"
 
-echo "25. Thin kit (4.0 default)"
+echo "25. Kit 4.0 default"
 R="$T/thin"; mkrepo "$R"; $I "$R" --tool all >/dev/null
-miss=""; for p in .github/skills/ctx-story/SKILL.md .claude/skills/ctx-story/SKILL.md .agents/skills/ctx-story/SKILL.md .github/skills/ctx-create/SKILL.md .github/skills/ctx-learn/SKILL.md .github/skills/ctx-setup/SKILL.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .claude/agents/ctx-reviewer.md .agents/skills/ctx-reviewer/SKILL.md .github/skills/ctx-story/references/openspec.md; do [ -f "$R/$p" ] || miss="$miss $p"; done
-[ -z "$miss" ] && ok "thin default: 4 skills and 2 agents for each tool" || bad "thin default missing:$miss"
+miss=""; for p in .github/skills/ctx-story/SKILL.md .claude/skills/ctx-story/SKILL.md .agents/skills/ctx-story/SKILL.md .github/skills/ctx-create/SKILL.md .github/skills/ctx-learn/SKILL.md .github/skills/ctx-setup/SKILL.md .github/agents/ctx-reviewer.agent.md .github/agents/ctx-security.agent.md .github/agents/ctx-dev.agent.md .github/agents/ctx-context.agent.md .github/agents/ctx-researcher.agent.md .github/agents/ctx-ui-mapper.agent.md .claude/agents/ctx-reviewer.md .claude/agents/ctx-dev.md .claude/agents/ctx-ui-mapper.md .agents/skills/ctx-reviewer/SKILL.md .agents/skills/ctx-dev/SKILL.md .agents/skills/ctx-researcher/SKILL.md .github/skills/ctx-story/references/openspec.md; do [ -f "$R/$p" ] || miss="$miss $p"; done
+[ -z "$miss" ] && ok "4.0 default: 4 skills and 6 agents for each tool" || bad "4.0 default missing:$miss"
 extra=""; for n in ctx-story-start ctx-grill ctx-deep ctx-story-finish ctx-pr-review ctx-bug-start; do [ -e "$R/.github/skills/$n" ] && extra="$extra $n"; done
-for n in ctx-dev ctx-context ctx-plan-reviewer ctx-researcher ctx-ui-mapper; do [ -e "$R/.github/agents/$n.agent.md" ] && extra="$extra $n"; done
+for n in ctx-plan-reviewer; do [ -e "$R/.github/agents/$n.agent.md" ] && extra="$extra $n"; done
 [ -z "$extra" ] && ok "thin default: no optional parts" || bad "thin default has:$extra"
 grep -q '"PostToolUse"' "$R/.claude/settings.json" && ! grep -q '"SessionStart"\|"Stop"' "$R/.claude/settings.json" && ok "thin default: Claude post-edit hook only" || bad "thin Claude hooks"
 grep -q '"postToolUse"' "$R/.github/hooks/ai-context.json" && ! grep -q 'sessionStart\|agentStop' "$R/.github/hooks/ai-context.json" && ok "thin default: Copilot post-edit hook only" || bad "thin Copilot hooks"
-grep -q '"planStop"' "$R/.ai-kit/workflow.json" && grep -q '"review"' "$R/.ai-kit/workflow.json" && ok "workflow.json has planStop and review" || bad "workflow.json thin keys"
+grep -q '"planStop"' "$R/.ai-kit/workflow.json" && grep -q '"review": "sensitive"' "$R/.ai-kit/workflow.json" && ok "workflow.json has planStop and review: sensitive" || bad "workflow.json thin keys"
 printf '# thin\n' > "$R/AGENTS.md"; git -C "$R" add -A; git -C "$R" commit -qm ctx --no-verify
 out=$(cd "$R" && node $CT next); has "$out" "/ctx-story <work item id>" "next: start a story with /ctx-story"
 out=$($I "$R" --with ctx-nope 2>&1 || true); has "$out" "unknown part" "--with rejects an unknown part"
-$I "$R" --with ctx-deep,ctx-ui-mapper >/dev/null
-[ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-ui-mapper.agent.md" ] && grep -q '"ctx-deep"' "$R/.ai-kit/kit.json" && ok "--with adds optional parts and records them" || bad "--with adds optional parts"
-$I "$R" --upgrade >/dev/null; [ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-ui-mapper.agent.md" ] && ok "upgrade keeps recorded extras" || bad "upgrade keeps recorded extras"
+$I "$R" --with ctx-deep,ctx-plan-reviewer >/dev/null
+[ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-plan-reviewer.agent.md" ] && grep -q '"ctx-deep"' "$R/.ai-kit/kit.json" && ok "--with adds optional parts and records them" || bad "--with adds optional parts"
+$I "$R" --upgrade >/dev/null; [ -f "$R/.github/skills/ctx-deep/SKILL.md" ] && [ -f "$R/.github/agents/ctx-plan-reviewer.agent.md" ] && ok "upgrade keeps recorded extras" || bad "upgrade keeps recorded extras"
 U="$T/from3"; mkrepo "$U"; $I "$U" --tool claude,copilot --with all >/dev/null
 node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.version="3.0.0";delete j.extras;require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$U/.ai-kit/kit.json"
 node -e 'const f=process.argv[1],j=JSON.parse(require("fs").readFileSync(f,"utf8"));const c=s=>[{hooks:[{type:"command",command:"node .ai-kit/context-tools.cjs "+s}]}];j.hooks.SessionStart=c("session-start");j.hooks.Stop=c("stop").concat([{hooks:[{type:"command",command:"echo team"}]}]);require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$U/.claude/settings.json"
 out=$($I "$U" --upgrade); has "$out" "thin by default: removed" "upgrade from 3.x says what it removed"
-[ ! -e "$U/.claude/agents/ctx-dev.md" ] && [ ! -e "$U/.github/skills/ctx-story-start" ] && [ -f "$U/.github/skills/ctx-story/SKILL.md" ] && ok "upgrade from 3.x: thin set only" || bad "upgrade from 3.x: thin set only"
+[ ! -e "$U/.claude/agents/ctx-plan-reviewer.md" ] && [ -f "$U/.claude/agents/ctx-dev.md" ] && [ ! -e "$U/.github/skills/ctx-story-start" ] && [ -f "$U/.github/skills/ctx-story/SKILL.md" ] && ok "upgrade from 3.x: thin set only" || bad "upgrade from 3.x: thin set only"
 ! grep -q 'session-start\|context-tools.cjs stop' "$U/.claude/settings.json" && grep -q 'echo team' "$U/.claude/settings.json" && ok "upgrade drops old kit hooks, keeps the team's own" || bad "upgrade hooks from 3.x"
 
+grep -q 'review: always' "$R/.github/agents/ctx-dev.agent.md" && grep -q 'Never both on one story' "$R/.github/skills/ctx-story/SKILL.md" && grep -q 'One fix pass' "$R/.github/skills/ctx-story/SKILL.md" && ok "ctx-story: one review, sensitive stories, one fix pass" || bad "ctx-story review rules"
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

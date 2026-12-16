@@ -2,6 +2,10 @@
 
 Kit 2.7 · for developers and tech leads · plain language
 
+> **Kit 4.0:** the story flow, agents and review rule changed. For 4.0 read
+> [docs/design/DESIGN-4.0.md](../docs/design/DESIGN-4.0.md) first; this guide's setup, hooks and checks sections
+> still apply, its story sections describe the 3.x flow (now `--with all`).
+
 This guide covers everything you need to use the kit: setting it up, the skills, and running a story from
 start to finish in GitHub Copilot, Claude Code or OpenAI Codex. It assumes you have the kit's folder on
 your machine (the folder that contains this guide and `install.mjs`). Below, `<kit>` means that folder.

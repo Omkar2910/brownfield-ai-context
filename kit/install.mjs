@@ -669,7 +669,7 @@ if (memberOf) {
 } else {
 log(`  1. Run: node ${TOOL_PATH} doctor        (checks hooks, git hook, skills and CI are wired up)`);
 if (uses('copilot')) log('  2. VS Code: in Chat, run "Chat: Open Customizations" and confirm the skills, agents and hooks are listed.');
-if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hook and the ctx- agents (ctx-reviewer, ctx-security).');
+if (uses('claude')) log('  2. Claude Code: run /hooks and /agents in the repo to confirm the hook and the six ctx- agents (ctx-dev, ctx-context, ctx-researcher, ctx-ui-mapper, ctx-reviewer, ctx-security).');
 if (uses('codex')) log('  2. Codex: run /skills in the repo to confirm the kit skills are listed.');
 log('  3. In agent mode, type /ctx-create and review what it writes; then /ctx-story <id> for each story. Every kit skill ends with');
 log('     "What changed · Checks · Next", so you can see what it did without relying on hooks.');

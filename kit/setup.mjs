@@ -18,7 +18,7 @@
 //                                 azure/github = add a separate pull request pipeline file
 //   --openspec init|skip          run `openspec init` where it is missing (needs the OpenSpec CLI)
 //   --graphify yes|no  --mcp yes|no  --upgrade yes|no  --org <path>  --source <url>
-//   --with a,b|all                optional kit parts beyond the default (kit/optional/), e.g. ctx-deep,ctx-ui-mapper
+//   --with a,b|all                optional kit parts beyond the default (kit/optional/), e.g. ctx-deep,ctx-plan-reviewer
 //   --context a,b                 repos to write context for after install (the agent does this; listed as next steps)
 //   --allow-dirty                 also change repos that have uncommitted changes (normally skipped)
 //   --answers <file.json>         the same choices as a JSON file

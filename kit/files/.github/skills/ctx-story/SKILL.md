@@ -7,11 +7,13 @@ description: Do a user story, bug or task end to end in this one chat - read the
 
 Goal: the change a careful developer on this team would make, at close to the cost of a plain agent. You
 work the way you normally would. This skill adds three things a plain agent skips: it asks the questions that
-change the result, it shows a short plan before a risky change, and it gets a fresh-eyes review at the end.
-Everything happens in this chat. There is no story pack and no plan file, and no separate session per phase.
+change the result, it shows a short plan before a risky change, and a sensitive change gets one fresh-eyes
+review at the end. Everything happens in this chat. When the `ctx-dev` agent is in use, it runs this skill;
+helper agents (`ctx-researcher`, `ctx-ui-mapper`, `ctx-reviewer`, `ctx-security`) run only when a step below
+says so. There is no story pack and no plan file, and no separate session per phase.
 
 **Team settings:** read `.ai-kit/workflow.json` (in a product workspace, the home repo's). A missing key takes
-the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (auto), `openspec` (off),
+the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (sensitive), `openspec` (off),
 `sensitivePaths` ([]), `baseBranch` (ask once), `learning` (propose, at most 3).
 
 ## 1. Read
@@ -24,6 +26,11 @@ the default in brackets: `questions` (popup), `planStop` (sensitive), `review` (
   table. Follow calls across repos open in the window (a UI's HTTP call to the service's endpoint). Stop
   exploring once you can name the files to change, the tests to add, and who else uses what you change.
   Do not read whole context folders or past stories.
+- **Several repos:** when the story changes more than one repo and your tool has subagents, run the
+  `ctx-researcher` agent once per other repo, in parallel, with the work item, the answers so far and the
+  contract you expect from that repo. Merge their briefs; their questions go into your ledger.
+- **A linked design** (a design tool link, an HTML export or an image in the work item): run the
+  `ctx-ui-mapper` agent once per screen. Its Gaps go into your ledger.
 
 ## 2. Keep an uncertainty ledger
 While you read, list what you still do not know. Keep it short and in your head or a scratch note. Do not
@@ -79,16 +86,29 @@ instead, following `references/openspec.md`. Otherwise do not create OpenSpec fi
 - A request mid-story that is not part of it: say so in one line and ask whether to add it, park it, or do
   it later on its own branch. One pull request, one piece of work.
 
-## 6. Fresh-eyes review
-`review`: `auto` (default) runs it for every story except a small one (one or two files in one layer, with no
-API, data or permission change); `on` always; `off` never, unless the person asks.
-- Run the `ctx-reviewer` agent as a subagent, giving it only the work item text, the repo, the base branch
-  and the acceptance checks. Do not pass your chat or your reasoning: it must judge the diff on its own.
-- Also run `ctx-security` when the story is a security fix or the change touches a sensitive kind or a
-  `sensitivePaths` entry.
-- No subagents in this tool (for example Codex): tell the person to open a new chat and run `ctx-reviewer`
-  (or its skill) on the branch, and carry on with step 7 while they do.
-- Fix every Blocker. Show Should-fix items and fix the ones the person picks. Never write "approved".
+## 6. Fresh-eyes review (sensitive stories only)
+At most one review per story, by one agent that did not see this chat. `review`:
+- `sensitive` (default): review only when the story is sensitive (a sensitive kind from step 2, or a path in
+  `sensitivePaths`). A plain story gets no review: say "No review: not a sensitive change" in the Finish block.
+- `always`: every story gets `ctx-reviewer` (or `ctx-security`, by the table below). `off`: never, unless the
+  person asks. (`auto` and `on` from 4.0.0-alpha mean `sensitive` and `always`.)
+
+| The story is | Run |
+| --- | --- |
+| a security fix, or touches authentication, permissions or roles, secrets, personal data, or a `sensitivePaths` file | `ctx-security` |
+| money and amounts, data and migrations, or an API or event contract (and not in the row above) | `ctx-reviewer` |
+| anything else, with `review: always` | `ctx-reviewer` |
+Never both on one story.
+
+- **The brief:** run the agent as a subagent with the work item and its acceptance checks, the repo and the
+  base branch, your plan, the answers and assumptions, and the list of changed files. Not your chat or your
+  reasoning: it judges the code on its own.
+- **One fix pass:** fix every Blocker and every Should-fix once. Skip a Should-fix only with a one-line reason
+  in the pull request text (for example "out of scope: existing behaviour"). Show Questions to the person. Do
+  not run the review again unless the person asks.
+- No subagents in this tool (for example Codex): tell the person to open a new chat and run the same agent (or
+  its skill) with the brief, and carry on with step 7 while they do.
+- Never write "approved".
 
 ## 7. Finish
 - Pull request text: the work item link (from `conventions name`, such as `AB#48213`), what changed and why,

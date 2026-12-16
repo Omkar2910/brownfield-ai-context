@@ -17,8 +17,8 @@ keeps the parts that matter in plain files any agent can read:
 | I want to… | Open |
 | --- | --- |
 | Use the kit: both setups, every skill, a story start to finish in each agent | **[kit/GUIDE.md](kit/GUIDE.md)** (web page: [docs/kit-guide.html](docs/kit-guide.html)) |
-| Run a story in one chat with the thin kit 4.0 (`/ctx-story`): what ships and why | **[docs/design/DESIGN-4.0-THIN.md](docs/design/DESIGN-4.0-THIN.md)** |
-| Run stories with the 3.x agents (ctx-dev, reviewers, OpenSpec, UI stories; optional in 4.0, `--with all`) | **[STORY-AGENTS.md](STORY-AGENTS.md)**; full design in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md) |
+| Kit 4.0: architecture, the story flow, what each agent, skill and file does, install | **[docs/design/DESIGN-4.0.md](docs/design/DESIGN-4.0.md)** (the thin alpha and its test: [DESIGN-4.0-THIN.md](docs/design/DESIGN-4.0-THIN.md)) |
+| Run stories the 3.x way (story packs, plan files, plan review; optional in 4.0, `--with all`) | **[STORY-AGENTS.md](STORY-AGENTS.md)**; full design in [docs/design/DESIGN-3.0.md](docs/design/DESIGN-3.0.md) |
 | See how kit 3.0 did on real open-source code, story by story | [docs/reports/e2e-3.0/REPORT.md](docs/reports/e2e-3.0/REPORT.md) |
 | Make a short video about the kit | [docs/video/3.0/](docs/video/3.0/VIDEO-SCRIPT.md): script, slides and sample images |
 | Set it up in one repo and run a story, step by step, in plain English | **[GUIDE.md](GUIDE.md)** (web page: [docs/index.html](docs/index.html)) |
