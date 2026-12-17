@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How the agent knows what to read</title>
-<meta name="claude:search" content="An interactive explainer of how a context kit for AI coding agents decides which context file to open for a story. Step through a vague bug and a cross-repo story with and without the kit, watch files light up in a map, read the five routes, real before and after numbers from a pilot, and evidence-backed answers on tokens, speed and use. Clean white page with one yellow accent, like a technical field guide.">
+<meta name="claude:search" content="An interactive explainer of how a context kit for AI coding agents decides which context file to open for a story. Step through a vague bug and a cross-repo story with and without the kit, watch files light up in a map, read the five routes, a before and after of one index, and evidence-backed answers on tokens, speed and use. Clean white page with one yellow accent, like a technical field guide.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -141,9 +141,9 @@ footer{font-size:14px;color:var(--sl)}
 
 <header class="band">
 <div class="in">
-<p class="mut sm" style="margin-bottom:8px">ctx kit 4.0.0-beta.7 · branch ctx/4.0 · measured on a PetClinic multi-repo workspace, 16 Dec 2026</p>
+<p class="mut sm" style="margin-bottom:8px">ctx kit 4.0 · the examples use a sample loan app and a sample shop product</p>
 <h1>How the agent knows what to read</h1>
-<p class="lead">Every context file now has a written <b>route</b>: a rule, set before any story starts, that sends the agent to that file for one kind of task. The agent never opens a folder "to be safe". A script lists every route and warns about any page nothing points to. Pick a story, switch between <b>with</b> and <b>without the kit</b>, and step through. The map lights up each file the moment it is opened. Everything left white was never read.</p>
+<p class="lead">Every context file has a written <b>route</b>: a rule, set before any story starts, that sends the agent to that file for one kind of task. The agent never opens a folder "to be safe". A script lists every route and warns about any page nothing points to. Pick a story, switch between <b>with</b> and <b>without the kit</b>, and step through. The map lights up each file the moment it is opened. Everything left white was never read.</p>
 
 <div class="bar">
 <div><span class="lbl">Story</span><div class="seg" id="scen" role="group" aria-label="Story"></div></div>
@@ -155,7 +155,7 @@ footer{font-size:14px;color:var(--sl)}
 <div class="route" style="margin-top:16px">
 <ol class="steps" id="steps" aria-label="Steps"></ol>
 <div>
-<div class="ctl"><button class="btn" id="prev" type="button">Previous</button><button class="btn pri" id="next" type="button">Next</button><span class="pos" id="pos"></span><span class="mut sm">Token figures: real file sizes from the PetClinic workspace and the web-app demo; model turns are estimates.</span></div>
+<div class="ctl"><button class="btn" id="prev" type="button">Previous</button><button class="btn pri" id="next" type="button">Next</button><span class="pos" id="pos"></span><span class="mut sm">Token figures are typical sizes for illustration; model turns are estimates.</span></div>
 <div class="card" id="detail" aria-live="polite"></div>
 <div class="stats" id="stats"></div>
 </div>
@@ -173,12 +173,11 @@ footer{font-size:14px;color:var(--sl)}
 <nav class="scroll" aria-label="Sections">
 <a href="#routes">The five routes</a>
 <a href="#files">Every file: when and why</a>
-<a href="#pilot">A real workspace, before and after</a>
+<a href="#pilot">One index, before and after</a>
 <a href="#worth">Is it worth it?</a>
 <a href="#work">How daily work changes</a>
 <a href="#flows">Product flows vs repo pages</a>
-<a href="#index">Our routing vs one big index</a>
-<a href="#gaps">Gaps found and fixed</a>
+<a href="#index">Routing vs one big index</a>
 <a href="#answers">Quick answers</a>
 </nav>
 
@@ -192,7 +191,7 @@ footer{font-size:14px;color:var(--sl)}
 <tr><td><b>2. By file path</b></td><td>The AI tool, by itself</td><td>Rule files: <code>.github/instructions</code> with applyTo, <code>.claude/rules</code> with paths, nested AGENTS.md</td><td>The data-access rule loads only when the agent edits an entity, repository or migration.</td></tr>
 <tr><td><b>3. Story step</b></td><td>The agent, because ctx-story says so</td><td>workflow.json, the term map, health.md, conventions.json (through a script)</td><td>workflow.json at the start of every story; the term map when the story's words do not name the code.</td></tr>
 <tr><td><b>4. "Where to look" line</b></td><td>The agent, matching the story to the line</td><td>Every other page: platform rules, flows, architecture, data, repo pages</td><td><code>- Shared settings, config server, a new property, ports, startup order: context/platform/runtime-config.md</code></td></tr>
-<tr><td><b>5. Link from a page</b></td><td>The agent, reading a page it was routed to</td><td>Repo pages a flow step links, table pages a data page links</td><td>Flow step 3 links <code>petclinic-visits-service/docs/context/visits.md</code>.</td></tr>
+<tr><td><b>5. Link from a page</b></td><td>The agent, reading a page it was routed to</td><td>Repo pages a flow step links, table pages a data page links</td><td>Flow step 3 links <code>orders-service/docs/context/orders.md</code>.</td></tr>
 </tbody></table>
 </div>
 <div class="two">
@@ -213,7 +212,7 @@ footer{font-size:14px;color:var(--sl)}
 <section class="band" id="files">
 <div class="in">
 <h2>Every file: when it is opened, and what sends the agent there</h2>
-<p class="lead">Three kinds of reader. The <b>AI tool</b> loads AGENTS.md into every chat. The <b>agent</b> opens a file only when a route sends it there. The <b>scripts</b> read the JSON files so the agent never has to. There is no "hub.json": the home repo has <code>catalog.json</code> (the data) and <code>scripts/hub.mjs</code> (a helper that reads it). Home files and sizes are from the PetClinic workspace.</p>
+<p class="lead">Three kinds of reader. The <b>AI tool</b> loads AGENTS.md into every chat. The <b>agent</b> opens a file only when a route sends it there. The <b>scripts</b> read the JSON files so the agent never has to. There is no "hub.json": the home repo has <code>catalog.json</code> (the data) and <code>scripts/hub.mjs</code> (a helper that reads it). Sizes are typical, for illustration.</p>
 <div class="scroll" style="margin-top:16px">
 <table class="stack" id="ftable"><thead><tr><th>File</th><th>Size</th><th>Read by</th><th>When it is opened</th><th>What sends the agent there</th></tr></thead><tbody></tbody></table>
 </div>
@@ -222,38 +221,38 @@ footer{font-size:14px;color:var(--sl)}
 
 <section class="band alt" id="pilot">
 <div class="in">
-<h2>A real workspace, before and after</h2>
-<p class="lead">The PetClinic workspace (a UI, an API gateway, three services, a platform repo and a home repo) has real context: 32 files, about 14,700 tokens in all. The new <code>routes</code> command was run over it. Every page was reachable, but 7 of 12 pages were reached only through a folder line.</p>
+<h2>One index, before and after</h2>
+<p class="lead">A home AGENTS.md that points at folders makes the agent guess by file name. One line per page, worded by the task, lets the story pick the page. <code>routes</code> finds the folder-only pointers so they can be rewritten.</p>
 <div class="two">
 <div class="card cmp">
-<h3>Before (home AGENTS.md, beta.6)</h3>
+<h3>Before: folder lines</h3>
 <div class="rt">- Hand-offs between repos, per feature: `context/flows/`.
 - Platform rules every repo must follow: `context/platform/`.
   Read the relevant file before any work on access
   control, shared settings, startup, errors, retries
   or logging.</div>
-<p>The agent sees a folder and four flow file names, and has to guess which one fits "cancel an appointment". Each code repo pointed at <code>../petclinic-home/context/</code>, the whole folder.</p>
+<p>The agent sees a folder and a list of file names, and has to guess which one fits "void a purchase". Each code repo points at <code>../shop-home/context/</code>, the whole folder.</p>
 </div>
 <div class="card cmp w">
-<h3>After (beta.7, same wording, one line per page)</h3>
-<div class="rt">- Book a visit, add or change visits
-  (ui → gateway → visits-service):
-  `context/flows/book-a-visit.md`
-- Owner details page, owner with pets and visits
-  (ui → gateway → customers, then visits):
-  `context/flows/view-owner-details.md`
+<h3>After: one line per page</h3>
+<div class="rt">- Place an order, add or change orders
+  (ui → gateway → orders-service):
+  `context/flows/place-an-order.md`
+- Customer details page, customer with orders
+  (ui → gateway → customers, then orders):
+  `context/flows/customer-details.md`
 - Shared settings, config server, a new property,
   ports, startup order:
   `context/platform/runtime-config.md`</div>
-<p>One line per page, worded by the task. Each code repo now points at the home AGENTS.md, whose lines name one file per task. <code>doctor</code>: "every one of 12 context pages has a route".</p>
+<p>One line per page, worded by the task. Each code repo points at the home AGENTS.md, whose lines name one file per task. <code>doctor</code> then reports "every context page has a route".</p>
 </div>
 </div>
 <div class="three" style="margin-top:22px">
-<div class="slab"><div class="big">1.2k</div><p><b>tokens in every chat</b> started in the home repo: its AGENTS.md. Each code repo's AGENTS.md is 600 to 800 tokens.</p></div>
-<div class="card"><div class="big">~5k</div><p><b>of 14.7k tokens opened</b> for the cross-repo story above: three repo AGENTS.md, the term map, two flows, one platform page.</p></div>
-<div class="card"><div class="big">0.3 s</div><p><b>for find</b> across all 7 repos. pages-for takes 0.13 s. On the 4,574-file Mifos web-app: find 0.33 s, check 0.73 s.</p></div>
+<div class="slab"><div class="big">1</div><p><b>file in every chat:</b> AGENTS.md, under 100 lines. <code>check</code> warns past 150 lines or 2,000 tokens.</p></div>
+<div class="card"><div class="big">1 line</div><p><b>per context page</b>, worded by the task that needs it. A page with no line is flagged at commit.</p></div>
+<div class="card"><div class="big">0</div><p><b>AI calls</b> in find, pages-for, routes and check. They are plain scripts: no tokens, no network, no index to build.</p></div>
 </div>
-<p class="mut sm" style="margin-top:14px">Run <code>node .ai-kit/context-tools.cjs routes --all</code> in petclinic-home to see the full list.</p>
+<p class="mut sm" style="margin-top:14px">Run <code>node .ai-kit/context-tools.cjs routes --all</code> in a repo to see every page and what sends the agent to it.</p>
 </div>
 </section>
 
@@ -262,12 +261,12 @@ footer{font-size:14px;color:var(--sl)}
 <h2>Is it worth it?</h2>
 <p class="lead">Straight answers, each with what backs it and what is still unproven.</p>
 <div class="qa">
-<div class="card"><h3>Are we saving tokens?</h3><p><b>Against a plain agent, no, and on purpose.</b> In our 15 Dec test of 10 real stories, 4.0 used a median 1.36× the tokens of a plain agent while building, because it asks questions and shows a plan. It also passed 107 of 114 hidden upstream tests, against 97 and 96. <b>Against kit 3.1, yes:</b> 1.22M against 2.02M tokens on the same five stories (−40%).</p><p style="margin:0">Outside evidence agrees on the shape. A study of 124 real pull requests found that an AGENTS.md cut median agent runtime by 28.6% and output tokens by 16.6% <a href="#src">[2]</a>. Another found that long, generated context files add over 20% to cost without raising success <a href="#src">[1]</a>. So the kit keeps the always-on file short and opens everything else by route.</p></div>
-<div class="card"><h3>Is it fast enough?</h3><p>Every lookup is a plain script: no AI, no network, no index to build. Measured on 16 Dec: find 0.30 s across the 7 PetClinic repos and 0.33 s on a 4,574-file Angular app; pages-for 0.13 s; routes 0.10 s; the commit check 0.73 s; the after-edit hook about 70 ms.</p><p style="margin:0">A plain agent searches by trial, and each try is a model turn that rereads the whole chat. In the vague-bug walk-through above that is five search turns against one script call.</p></div>
-<div class="card"><h3>Are we loading only what is needed?</h3><p>Only AGENTS.md is in every chat, and check enforces its budget. Everything else opens by a route. In the cross-repo story, about 5k of 14.7k context tokens were opened; the errors, config and other flow pages stayed closed.</p><p style="margin:0"><b>One catch:</b> <code>hub.mjs claude</code> with no repo names adds every repo, and Claude Code then loads each repo's AGENTS.md: about 5.4k tokens always-on in the PetClinic workspace. Name the repos the story needs (<code>hub.mjs claude visits</code>), or use <code>hub.mjs workspace &lt;area&gt;</code> in VS Code.</p></div>
-<div class="card"><h3>Are we even using what we created?</h3><p><b>Now we can tell.</b> <code>routes</code> proves every page is reachable. <code>usage</code> lists the pages agents actually opened and the ones never opened, from the read log (Copilot through its hook, and Claude Code since beta.7). <code>lookups</code> lists every find and pages-for call. Each plan says "Context read".</p><p style="margin:0"><b>Honestly unproven:</b> our 10-story test had only AGENTS.md as context, so no one has measured yet which page types help. The next step: run 5 real stories, then <code>usage</code>. Pages nobody opened get reworded, merged or deleted.</p></div>
+<div class="card"><h3>Does it save tokens?</h3><p><b>Against a plain agent, not always, and on purpose.</b> The kit asks the questions that change the result and shows a short plan, which costs a little. It saves where a plain agent spends most: searching by trial, reading noise, and redoing work after a wrong guess.</p><p style="margin:0">Published evidence backs the shape. A study of 124 real pull requests found that an AGENTS.md cut median agent runtime by 28.6% and output tokens by 16.6% <a href="#src">[2]</a>. Another found that long, generated context files add over 20% to cost without raising success <a href="#src">[1]</a>. So the kit keeps the always-on file short and opens everything else by route.</p></div>
+<div class="card"><h3>Is it fast enough?</h3><p>Every lookup is a plain script: no AI, no network, no index to build, so it answers in about a second or less and costs no tokens. The after-edit hook and the commit check are scripts too.</p><p style="margin:0">A plain agent searches by trial, and each try is a model turn that rereads the whole chat. In the vague-bug walk-through above that is five search turns against one script call.</p></div>
+<div class="card"><h3>Does it load only what is needed?</h3><p>Only AGENTS.md is in every chat, and check enforces its budget. Everything else opens by a route. In the cross-repo walk-through, about a third of the product's context is opened; the errors, config and other flow pages stay closed.</p><p style="margin:0"><b>One catch:</b> <code>hub.mjs claude</code> with no repo names adds every repo, and Claude Code then loads each repo's AGENTS.md. Name the repos the story needs (<code>hub.mjs claude orders</code>), or use <code>hub.mjs workspace &lt;area&gt;</code> in VS Code.</p></div>
+<div class="card"><h3>Is what we created actually used?</h3><p><b>You can see it.</b> <code>routes</code> proves every page is reachable. <code>usage</code> lists the pages agents actually opened and the ones never opened, from the read log (Copilot and Claude Code). <code>lookups</code> lists every find and pages-for call. Each plan says "Context read".</p><p style="margin:0"><b>How to judge it in your team:</b> run a few real stories, then <code>usage</code>. Pages nobody opened get reworded, merged or deleted.</p></div>
 <div class="card"><h3>Why create product-level flows at all?</h3><p>Because cross-repo mistakes are the expensive ones: calling an endpoint wrongly, missing that the gateway copies fields, checking a role instead of a permission. A flow holds only what crosses a boundary, about ten steps. Studies found that general repository overviews do not help agents <a href="#src">[1]</a>, so flows are contracts, not feature descriptions, and they open only for a story that changes that hand-off.</p><p style="margin:0">A product that is one repo does not need a home repo or flows at all.</p></div>
-<div class="card"><h3>What if the story's words match no line?</h3><p>Then the term map and find take over: "cancel an appointment" matches nothing, find ranks the term map row for Visit first and puts <code>Visit.java</code> right under it. If an agent still missed a page, ctx-learn rewords that page's line in the story's own words. <code>usage</code> shows pages that are never opened, which usually means the line's wording is off.</p></div>
+<div class="card"><h3>What if the story's words match no line?</h3><p>Then the term map and find take over: "void a purchase" matches nothing, find ranks the term map row for Order first and puts <code>Order.java</code> right under it. If an agent still missed a page, ctx-learn rewords that page's line in the story's own words. <code>usage</code> shows pages that are never opened, which usually means the line's wording is off.</p></div>
 </div>
 </div>
 </section>
@@ -293,21 +292,21 @@ footer{font-size:14px;color:var(--sl)}
 <p class="lead">A flow page in the home repo holds only the hand-offs <i>between</i> repos. What happens <i>inside</i> one repo lives in that repo's own page. Each flow step links down to it, so nothing is written twice and the agent opens only the steps the story changes.</p>
 <figure>
 <div class="svgw">
-<svg viewBox="0 0 1000 400" role="img" aria-label="The home repo's flow page for Book a visit has three steps. Step 1 links down to the petclinic-ui repo's page, step 2 is the API call between the repos and lives only in the flow page, step 3 links down to the visits service's page.">
+<svg viewBox="0 0 1000 400" role="img" aria-label="The home repo's flow page for Place an order has three steps. Step 1 links down to the shop-ui repo's page, step 2 is the API call between the repos and lives only in the flow page, step 3 links down to the orders service's page.">
 <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
 <rect x="250" y="16" width="500" height="160" rx="14" fill="#ffd84a" stroke="currentColor" stroke-width="2"/>
-<g fill="#101418"><text x="270" y="44" font-size="15" font-weight="800">home: context/flows/book-a-visit.md</text>
-<text x="270" y="78" font-size="13.5">1. petclinic-ui: "Add Visit" on OwnerDetailsPage</text>
-<text x="270" y="104" font-size="13.5">2. POST /api/visit/owners/{ownerId}/pets/{petId}/visits</text>
-<text x="270" y="130" font-size="13.5">3. visits-service: VisitResource.create saves it</text>
+<g fill="#101418"><text x="270" y="44" font-size="15" font-weight="800">home: context/flows/place-an-order.md</text>
+<text x="270" y="78" font-size="13.5">1. shop-ui: "Place order" on CustomerDetailsPage</text>
+<text x="270" y="104" font-size="13.5">2. POST /api/orders/customers/{customerId}/orders</text>
+<text x="270" y="130" font-size="13.5">3. orders-service: OrderResource.create saves it</text>
 <text x="270" y="158" font-size="13" font-weight="700">Across the boundaries: plain array vs items, ids</text></g>
 <g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="20" y="240" width="380" height="140" rx="12"/><rect x="600" y="240" width="380" height="140" rx="12"/></g>
-<g fill="currentColor"><text x="40" y="268" font-size="15" font-weight="800">petclinic-ui/docs/context/visits.md</text>
+<g fill="currentColor"><text x="40" y="268" font-size="15" font-weight="800">shop-ui/docs/context/orders.md</text>
 <text x="40" y="298" font-size="13.5">screen states, form fields, validation</text>
 <text x="40" y="322" font-size="13.5">which page, which API helper</text>
 <text x="40" y="346" font-size="13.5">the repo's own traps</text>
-<text x="620" y="268" font-size="15" font-weight="800">visits-service/docs/context/visits.md</text>
-<text x="620" y="298" font-size="13.5">service steps, the visits table</text>
+<text x="620" y="268" font-size="15" font-weight="800">orders-service/docs/context/orders.md</text>
+<text x="620" y="298" font-size="13.5">service steps, the orders table</text>
 <text x="620" y="322" font-size="13.5">the date and time zone trap</text>
 <text x="620" y="346" font-size="13.5">the repo's own traps</text></g>
 <g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#a1)"><path d="M300 176 C300 210 210 210 210 238"/><path d="M700 176 C700 210 790 210 790 238"/></g>
@@ -315,7 +314,7 @@ footer{font-size:14px;color:var(--sl)}
 <text x="500" y="226" text-anchor="middle" fill="var(--sl)" font-size="12.5">step 2 is the contract itself: it lives only here</text>
 </svg>
 </div>
-<figcaption>Flow steps from the PetClinic book-a-visit page. The two repo pages are what ctx-deep writes on request ("/ctx-deep area visits"); routes lists a flow step whose linked page is not written yet.</figcaption>
+<figcaption>Flow steps of a place-an-order page. The two repo pages are what ctx-deep writes on request ("/ctx-deep area orders"); routes lists a flow step whose linked page is not written yet.</figcaption>
 </figure>
 <div class="two">
 <div class="card">
@@ -325,7 +324,7 @@ footer{font-size:14px;color:var(--sl)}
 </div>
 <div class="card">
 <h3>Do you need product-level flows?</h3>
-<p>Only when stories cross repos. Write them for the 3 to 6 things users do most or that break most, and add more only when a story needs one. Deep repo pages are installed by default since beta.6 and written only when someone asks for them.</p>
+<p>Only when stories cross repos. Write them for the 3 to 6 things users do most or that break most, and add more only when a story needs one. Deep repo pages are installed by default and written only when someone asks for them.</p>
 </div>
 </div>
 </div>
@@ -333,7 +332,7 @@ footer{font-size:14px;color:var(--sl)}
 
 <section class="band alt" id="index">
 <div class="in">
-<h2>Our routing vs one big index file</h2>
+<h2>Routing vs one big index file</h2>
 <p class="lead">The index approach is right, and AGENTS.md <i>is</i> that index. The kit changes how each line is worded and how big the file may get, adds two lookups an index cannot do, and checks the index with a script.</p>
 <div class="two">
 <div class="card cmp">
@@ -342,7 +341,7 @@ footer{font-size:14px;color:var(--sl)}
 - auth.md: authentication rules
 - errors-and-logging.md: error format
 - runtime-config.md: how config loads
-- book-a-visit.md: visits flow
+- place-an-order.md: orders flow
 - ... 80 more lines</pre>
 <ul class="lim">
 <li>Lines describe the <b>file</b>. The agent has to work out which file fits the story.</li>
@@ -354,12 +353,12 @@ footer{font-size:14px;color:var(--sl)}
 <div class="card cmp w">
 <h3>The kit <em>AGENTS.md + scripts</em></h3>
 <pre>## Where to look
-- Book a visit, add or change visits
-  (ui → gateway → visits-service):
-  context/flows/book-a-visit.md
+- Place an order, add or change orders
+  (ui → gateway → orders-service):
+  context/flows/place-an-order.md
 - Shared settings, a new property, ports:
   context/platform/runtime-config.md
-- Story in clinic words: context/glossary.md</pre>
+- Story in shop words: context/glossary.md</pre>
 <ul class="lim">
 <li>Lines describe the <b>task</b>, in the words a story uses. The story matches the line.</li>
 <li>Short and capped. The only file in every chat.</li>
@@ -372,37 +371,16 @@ footer{font-size:14px;color:var(--sl)}
 </div>
 </section>
 
-<section class="band" id="gaps">
-<div class="in">
-<h2>Gaps found and fixed in beta.7</h2>
-<p class="lead">From a review of every skill, template and script, and from running the new checks on the PetClinic workspace. All are fixed and pushed; 291 kit tests pass.</p>
-<div class="scroll" style="margin-top:16px">
-<table class="stack"><thead><tr><th>Gap</th><th>What was wrong</th><th>Fix</th></tr></thead><tbody>
-<tr><td><b>Flows and architecture</b></td><td>Nothing pointed to flow pages or the architecture page; the home template said only "context/flows/".</td><td>Home "Where to look" has a line per page; ctx-product adds one per flow; ctx-story opens the feature's flow in a cross-repo story.</td></tr>
-<tr><td><b>Platform pages</b></td><td>One line said "read the relevant file" in the folder.</td><td>One line per platform page, naming the words a story uses.</td></tr>
-<tr><td><b>Runtime config</b></td><td>No page in the template, no word in the line.</td><td>New <code>runtime-config.md</code> template and its line.</td></tr>
-<tr><td><b>No check</b></td><td>A page nothing points to went unnoticed.</td><td>New <code>routes</code> command; check warns; doctor flags folder-only lines.</td></tr>
-<tr><td><b>Term map</b></td><td>ctx-create never wrote one, yet the Locate step relies on it.</td><td>ctx-create writes a starter term map from screens, routes and entities, plus people's words.</td></tr>
-<tr><td><b>find stopped at the term map</b></td><td>It found the row but not the code the row names.</td><td>find follows the row's code names, one-word classes like <code>Visit</code> included.</td></tr>
-<tr><td><b>pages-for and endpoints</b></td><td>A flow step that names an endpoint was not linked to the controller.</td><td>pages-for matches endpoints a controller maps.</td></tr>
-<tr><td><b>Claude Code reads</b></td><td>Page reads were logged only in Copilot, so <code>usage</code> was blind in Claude Code.</td><td>The after-tool hook also runs on Read.</td></tr>
-<tr><td><b>Dead skill links</b></td><td>ctx-cross-repo-story named ctx-story-start, ctx-product named ctx-story-finish; neither is installed in 4.0.</td><td>Both now use ctx-story; next and the PR template too.</td></tr>
-<tr><td><b>New pages, no line</b></td><td>ctx-deep and ctx-product could write a page with no route.</td><td>Both add the line, with a table of task wordings, and must show no page without a route.</td></tr>
-</tbody></table>
-</div>
-</div>
-</section>
-
 <section class="band alt" id="answers">
 <div class="in">
 <h2>Quick answers</h2>
 <div class="qa">
 <div><h3>How does the agent know when to read what?</h3><p>Five routes, written down before the story: every chat (AGENTS.md), file path (rule files), a story step (workflow.json, term map, health), a "Where to look" line per page, and links from a routed page. find handles only words that match nothing.</p></div>
-<div><h3>Will it open every context file?</h3><p>No. A file opens only when a route sends it there. In the cross-repo story about 5k of 14.7k context tokens were read, and the plan lists each file opened.</p></div>
+<div><h3>Will it open every context file?</h3><p>No. A file opens only when a route sends it there. In the cross-repo walk-through about a third of the product's context is read, and the plan lists each file opened.</p></div>
 <div><h3>Is catalog.json really used?</h3><p>Yes, by scripts: find uses it to search every repo in one call, hub.mjs builds the system map, workspaces and impact from it. The agent reads the generated system map, not the JSON.</p></div>
 <div><h3>When are workflow.json and conventions.json used?</h3><p>workflow.json once when a story starts: when to ask, stop for a plan, review. conventions.json through a script at the end, for the branch name and PR title, and in the commit and PR checks.</p></div>
 <div><h3>How can we prove it?</h3><p><code>routes</code> for every file's route; the plan's "Context read"; <code>lookups</code> for every find and pages-for call; <code>usage</code> for pages read and never read.</p></div>
-<div><h3>What is still unproven?</h3><p>Which page types help, beyond AGENTS.md. Run 5 real stories, then <code>usage</code>, and compare with and without the kit.</p></div>
+<div><h3>How do we measure the benefit?</h3><p>Run the same few stories with and without the kit, then compare the questions asked, review findings and tokens. <code>usage</code> shows which page types agents open, so the team keeps the ones that earn their place.</p></div>
 </div>
 </div>
 </section>
@@ -416,83 +394,83 @@ footer{font-size:14px;color:var(--sl)}
 <li>Anthropic, <a href="https://claude.com/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models">The new rules of context engineering</a>: keep CLAUDE.md light, spend it on gotchas, "a tree of files that can be loaded at the right time", progressive disclosure.</li>
 <li>VS Code, <a href="https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference">custom instructions reference</a>: applyTo loads by path, description loads on demand, AGENTS.md at the root and along paths.</li>
 </ol>
-<p>Kit facts: branch ctx/4.0 of brownfield-ai-context (4.0.0-beta.7, commits 3959607, ba3520a, 72a3e08). Workspace facts: the PetClinic workspace on 16 Dec, measured with <code>routes</code>, <code>find</code> and <code>pages-for</code>. Test results: kit runs of 15 and 16 Dec. The without-kit walk-throughs are worked illustrations; the search hits in the web-app story are real, from the 16 Dec demo.</p>
+<p>The walk-throughs are worked examples on sample apps: file names, sizes and search results show how the kit behaves, not measurements.</p>
 </div>
 </footer>
 <script>
 {
 const F=[
-{id:'hA',p:'home',n:'AGENTS.md',s:'home index',tok:1191,st:'every',by:'AI tool',when:'Every chat started in the home repo.',ptr:'Nothing: the tool loads it by itself (CLAUDE.md holds @AGENTS.md).',what:'The product index. Its "Where to look" has one task-worded line per page below.'},
+{id:'hA',p:'home',n:'AGENTS.md',s:'home index',tok:1200,st:'every',by:'AI tool',when:'Every chat started in the home repo.',ptr:'Nothing: the tool loads it by itself (CLAUDE.md holds @AGENTS.md).',what:'The product index. Its "Where to look" has one task-worded line per page below.'},
 {id:'hW',p:'home',n:'.ai-kit/workflow.json',s:'team settings',st:'skill',by:'Agent, once',when:'Once, at the start of every story.',ptr:'ctx-story step 1 and the ctx-dev agent ("read .ai-kit/workflow.json, the home repo\'s in a workspace").',what:'How the team runs stories: when to ask, when to stop for a plan, when to review, which paths are sensitive.'},
 {id:'hC',p:'home',n:'catalog.json',s:'repos, owners, calls',st:'script',by:'Scripts',when:'Whenever find, routes, hub.mjs, schemas or next runs.',ptr:'Scripts only. The agent reads the system map made from it.',what:'One entry per repo: type, owner, and what it calls. find reads it to search every repo in one call.'},
-{id:'hS',p:'home',n:'context/system-map.md',s:'generated',tok:664,st:'line',by:'Agent',when:'A story that may touch several repos.',ptr:'Line: "Which repos a story touches, who owns them, who calls whom".',what:'Generated from catalog.json by hub.mjs map. Never edited by hand.'},
-{id:'hR',p:'home',n:'context/architecture.md',s:'product picture',tok:806,st:'line',by:'Agent',when:'A new feature, a new repo, or "where does this belong".',ptr:'Line: "How the parts fit, which service owns which endpoint, a new feature…".',what:'Where each repo sits and what talks to what.'},
-{id:'hG',p:'home',n:'context/glossary.md',s:'product term map',tok:320,st:'skill',by:'Agent and find',when:'The story\'s words do not name the code.',ptr:'ctx-story Locate step, and the line "Story or bug in clinic words…". find ranks it first and follows its code names.',what:'People\'s words to code names for the whole product.'},
-{id:'hL1',p:'home',n:'context/flows/book-a-visit.md',s:'flow',tok:446,st:'line',by:'Agent',when:'A story that changes how visits are added or changed across repos.',ptr:'Line: "Book a visit, add or change visits (ui → gateway → visits-service)".',what:'The hand-offs between the UI, the gateway and the visits service for this feature.'},
-{id:'hL2',p:'home',n:'context/flows/view-owner-details.md',s:'flow',tok:489,st:'line',by:'Agent',when:'A story that changes the owner details page or what it shows.',ptr:'Line: "Owner details page, owner with pets and visits".',what:'The one call where the gateway combines two services.'},
-{id:'hL3',p:'home',n:'context/flows/register-owner-and-pet.md',s:'flow',tok:527,st:'line',by:'Agent',when:'Creating or editing owners and pets.',ptr:'Line: "Register or edit an owner or a pet".',what:'The owner and pet forms through to the customers service.'},
-{id:'hL4',p:'home',n:'context/flows/list-vets.md',s:'flow',tok:272,st:'line',by:'Agent',when:'A story about the vets list.',ptr:'Line: "List vets, specialties".',what:'The vets page through to the vets service.'},
-{id:'hP',p:'home',n:'context/platform/auth.md',s:'platform rule',tok:207,st:'line',by:'Agent',when:'Who may do what.',ptr:'Line: "Access control, who may do what (there is no login today)".',what:'Access rules every repo follows.'},
-{id:'hE',p:'home',n:'context/platform/errors-and-logging.md',s:'platform rule',tok:391,st:'line',by:'Agent',when:'Errors, timeouts, retries, logging.',ptr:'Line: "Error responses, timeouts, retries, logging, personal data in logs".',what:'One error format and one set of logging rules.'},
-{id:'hF',p:'home',n:'context/platform/runtime-config.md',s:'platform rule',tok:325,st:'line',by:'Agent',when:'A new property, shared settings, ports, startup order.',ptr:'Line: "Shared settings, config server, a new property, ports, startup order". New template in beta.7.',what:'Where config comes from and which file wins.'},
-{id:'hD',p:'home',n:'context/data/across-services.md',s:'shared data',tok:284,st:'line',by:'Agent',when:'Data that one service keeps for another.',ptr:'Line: "Data that crosses services (owner and pet ids in visits)".',what:'Which service owns which data, and the ids others keep.'},
-{id:'hH',p:'home',n:'context/health.md',s:'health overview',tok:294,st:'skill',by:'Agent',when:'"Show the health backlog".',ptr:'ctx-story, for a health item, and its own line.',what:'Known problems across the repos, ranked.'},
+{id:'hS',p:'home',n:'context/system-map.md',s:'generated',tok:650,st:'line',by:'Agent',when:'A story that may touch several repos.',ptr:'Line: "Which repos a story touches, who owns them, who calls whom".',what:'Generated from catalog.json by hub.mjs map. Never edited by hand.'},
+{id:'hR',p:'home',n:'context/architecture.md',s:'product picture',tok:800,st:'line',by:'Agent',when:'A new feature, a new repo, or "where does this belong".',ptr:'Line: "How the parts fit, which service owns which endpoint, a new feature…".',what:'Where each repo sits and what talks to what.'},
+{id:'hG',p:'home',n:'context/glossary.md',s:'product term map',tok:350,st:'skill',by:'Agent and find',when:'The story\'s words do not name the code.',ptr:'ctx-story Locate step, and the line "Story or bug in shop words…". find ranks it first and follows its code names.',what:'People\'s words to code names for the whole product.'},
+{id:'hL1',p:'home',n:'context/flows/place-an-order.md',s:'flow',tok:450,st:'line',by:'Agent',when:'A story that changes how orders are placed or changed across repos.',ptr:'Line: "Place an order, add or change orders (ui → gateway → orders-service)".',what:'The hand-offs between the UI, the gateway and the orders service for this feature.'},
+{id:'hL2',p:'home',n:'context/flows/customer-details.md',s:'flow',tok:500,st:'line',by:'Agent',when:'A story that changes the customer details page or what it shows.',ptr:'Line: "Customer details page, customer with orders".',what:'The one call where the gateway combines two services.'},
+{id:'hL3',p:'home',n:'context/flows/register-customer.md',s:'flow',tok:500,st:'line',by:'Agent',when:'Creating or editing customers.',ptr:'Line: "Register or edit a customer".',what:'The customer forms through to the customers service.'},
+{id:'hL4',p:'home',n:'context/flows/browse-catalog.md',s:'flow',tok:300,st:'line',by:'Agent',when:'A story about the product catalog.',ptr:'Line: "Browse the catalog, products and prices".',what:'The catalog page through to the catalog service.'},
+{id:'hP',p:'home',n:'context/platform/auth.md',s:'platform rule',tok:200,st:'line',by:'Agent',when:'Who may do what.',ptr:'Line: "Access control, who may do what (support and customer roles)".',what:'Access rules every repo follows.'},
+{id:'hE',p:'home',n:'context/platform/errors-and-logging.md',s:'platform rule',tok:400,st:'line',by:'Agent',when:'Errors, timeouts, retries, logging.',ptr:'Line: "Error responses, timeouts, retries, logging, personal data in logs".',what:'One error format and one set of logging rules.'},
+{id:'hF',p:'home',n:'context/platform/runtime-config.md',s:'platform rule',tok:350,st:'line',by:'Agent',when:'A new property, shared settings, ports, startup order.',ptr:'Line: "Shared settings, config server, a new property, ports, startup order".',what:'Where config comes from and which file wins.'},
+{id:'hD',p:'home',n:'context/data/across-services.md',s:'shared data',tok:300,st:'line',by:'Agent',when:'Data that one service keeps for another.',ptr:'Line: "Data that crosses services (customer ids in orders)".',what:'Which service owns which data, and the ids others keep.'},
+{id:'hH',p:'home',n:'context/health.md',s:'health overview',tok:300,st:'skill',by:'Agent',when:'"Show the health backlog".',ptr:'ctx-story, for a health item, and its own line.',what:'Known problems across the repos, ranked.'},
 {id:'hV',p:'home',n:'.ai-kit/conventions.json',s:'naming rules',st:'script',by:'Script',when:'End of the story, and every commit and PR check.',ptr:'ctx-story step 4 runs "conventions name". The agent does not read the file.',what:'Branch and PR naming per kind of work, for metrics tools.'},
 {id:'rA',p:'repo',n:'AGENTS.md',s:'repo index · 0.6k to 1.2k tok',st:'every',by:'AI tool or agent',when:'Every chat started in the repo; in a workspace, each repo the story may change.',ptr:'The tool, or ctx-story ("AGENTS.md of each repo you may change").',what:'Under 100 lines: commands, layout, rules, traps, sensitive areas, Where to look.'},
-{id:'rG',p:'repo',n:'docs/context/glossary.md',s:'repo term map',st:'skill',by:'Agent and find',when:'The story\'s words do not name the code.',ptr:'ctx-story Locate step and its line. ctx-create writes a starter one since beta.7.',what:'The words people use for this repo\'s screens and records, and the code behind them.'},
+{id:'rG',p:'repo',n:'docs/context/glossary.md',s:'repo term map',st:'skill',by:'Agent and find',when:'The story\'s words do not name the code.',ptr:'ctx-story Locate step and its line. ctx-create writes a starter one.',what:'The words people use for this repo\'s screens and records, and the code behind them.'},
 {id:'rD',p:'repo',n:'docs/context/&lt;area&gt;.md',s:'in-depth page',st:'line',by:'Agent',when:'Only stories in that area.',ptr:'A task-worded line in the repo\'s AGENTS.md, a flow step\'s link, or pages-for.',what:'What happens inside this repo for one feature. ctx-deep writes it on request.'},
 {id:'rT',p:'repo',n:'docs/context/data.md',s:'data and tables',st:'line',by:'Agent',when:'Stories that change data or migrations.',ptr:'Line "Changing tables, queries or migrations", then one table page it links; the data rule file by path.',what:'The repo\'s tables, from the schema export and the code.'},
 {id:'rR',p:'repo',n:'rule files',s:'.github/instructions, .claude/rules',st:'path',by:'AI tool',when:'When the agent works on files the rule\'s path pattern covers.',ptr:'The tool applies them by path.',what:'Rules for one kind of file, such as every migration or every controller.'},
-{id:'rH',p:'repo',n:'docs/context/health.md',s:'health backlog',tok:645,st:'skill',by:'Agent',when:'"Fix health item H-3", and when pages-for names a file it lists.',ptr:'ctx-story step 1 for a health item; its line; pages-for.',what:'Ranked problems in this repo\'s code, with "done when" checks.'},
+{id:'rH',p:'repo',n:'docs/context/health.md',s:'health backlog',tok:650,st:'skill',by:'Agent',when:'"Fix health item H-3", and when pages-for names a file it lists.',ptr:'ctx-story step 1 for a health item; its line; pages-for.',what:'Ranked problems in this repo\'s code, with "done when" checks.'},
 {id:'rK',p:'repo',n:'.ai-kit/kit.json',s:'kit stamp',st:'script',by:'Scripts',when:'Every script run.',ptr:'Scripts only.',what:'The kit version and where the home repo is.'}
 ];
 const FI=Object.fromEntries(F.map(f=>[f.id,f]));
 const SC=[
-{key:'one',label:'Vague bug, one repo',home:false,repoNote:'Mifos web-app (Angular, 4,574 files)',
-story:'Bug: "The overdue amount on the borrower screen looks wrong." Repo: Mifos web-app. The code never says "borrower".',
+{key:'one',label:'Vague bug, one repo',home:false,repoNote:'A loan servicing web app (Angular)',
+story:'Bug: "The overdue amount on the borrower screen looks wrong." Repo: an Angular loan servicing app. The code never says "borrower".',
 with:[
 {n:'Story arrives',k:'Input',t:100,turn:0,f:[],h:'The story arrives',who:'The developer says "start story 4821" to ctx-dev, or pastes it.',got:'The bug restated in 2 to 4 lines, with checks AC1 and AC2.',why:'No code words in it.'},
-{n:'AGENTS.md',k:'Route 1 · every chat',t:1141,turn:0,f:['rA'],h:'AGENTS.md is already in the chat',who:'The AI tool, by itself.',got:'<div class="quote">Story or bug in business words (not code names): docs/context/glossary.md, then find &lt;words&gt;</div>',why:'The only context paid for in every chat: 1,141 tokens in this repo.'},
+{n:'AGENTS.md',k:'Route 1 · every chat',t:1141,turn:0,f:['rA'],h:'AGENTS.md is already in the chat',who:'The AI tool, by itself.',got:'<div class="quote">Story or bug in business words (not code names): docs/context/glossary.md, then find &lt;words&gt;</div>',why:'The only context paid for in every chat: about 1,100 tokens in this repo.'},
 {n:'workflow.json',k:'Route 3 · story step',t:600,turn:1,f:['hW'],h:'Read the team settings',who:'The agent, because ctx-story says so first. In one repo the file is in the repo\'s own .ai-kit/.',got:'A display bug is not sensitive: no plan stop, no review.',why:'The team decides once how careful the agent is.'},
-{n:'Term map + find',k:'Route 3 + script',free:1,t:500,turn:1,f:['rG'],h:'Term map, then find',who:'<code>find overdue amount borrower</code>. The script searches, not the model: 0.33 s.',got:'<div class="quote">1. term map row: overdue, arrears → totalOverdue<br>2. via term map: loans-view.component.html<br>3. via term map: loan-account-dashboard.component.html</div>',why:'The real output on web-app. find follows the row\'s code names, so both candidate screens come next.'},
+{n:'Term map + find',k:'Route 3 + script',free:1,t:500,turn:1,f:['rG'],h:'Term map, then find',who:'<code>find overdue amount borrower</code>. The script searches, not the model.',got:'<div class="quote">1. term map row: overdue, arrears → totalOverdue<br>2. via term map: loan-summary.component.html<br>3. via term map: loan-dashboard.component.html</div>',why:'find follows the row\'s code names, so both candidate screens come next.'},
 {n:'Code',k:'Agent',t:9000,turn:2,f:[],h:'Read the two components',who:'The agent opens the two files find named.',got:'Both show an overdue figure. It stops once it can name the files and tests.',why:'The kit makes it open the right files first.'},
 {n:'Ask',k:'Agent',t:150,turn:1,f:[],h:'Ask what changes the plan',who:'The agent, from its list of unknowns.',got:'<div class="quote">Which screen: the loan General tab or the Dashboard tab?</div>',why:'Two entry points compete, and the code cannot say which the reporter meant.'},
 {n:'Plan',k:'Agent',t:300,turn:1,f:[],h:'Plan, with "Context read"',who:'The agent, in 5 to 10 lines.',got:'<div class="quote">Context read: AGENTS.md, workflow.json, docs/context/glossary.md (term map row for overdue)</div>',why:'You see what it opened and why, and can correct it.'},
-{n:'pages-for',k:'Script',free:1,t:200,turn:1,f:['rG','rR'],h:'Rules tied to the file',who:'<code>pages-for loans-view.component.ts</code> before editing: 0.14 s.',got:'The term map row that names the component, and the rule file for components.',why:'From the file back to its rules. An index cannot do this.'},
-{n:'Edit, PR',k:'Hook + script',free:1,t:200,turn:1,f:['hV'],h:'Edit, name the branch and PR',who:'post-edit after each edit (about 70 ms); <code>conventions name --type bugfix --id 4821</code>.',got:'bugfix/4821-overdue-amount; PR text with "Context impact: none".',why:'Names metrics tools can read.'}
+{n:'pages-for',k:'Script',free:1,t:200,turn:1,f:['rG','rR'],h:'Rules tied to the file',who:'<code>pages-for loan-summary.component.ts</code> before editing.',got:'The term map row that names the component, and the rule file for components.',why:'From the file back to its rules. An index cannot do this.'},
+{n:'Edit, PR',k:'Hook + script',free:1,t:200,turn:1,f:['hV'],h:'Edit, name the branch and PR',who:'post-edit after each edit; <code>conventions name --type bugfix --id 4821</code>.',got:'bugfix/4821-overdue-amount; PR text with "Context impact: none".',why:'Names metrics tools can read.'}
 ],
 without:[
 {n:'Story arrives',k:'Input',t:100,turn:0,f:[],h:'The story arrives',who:'The developer pastes it.',got:'The bug text.',why:'Same start.'},
 {n:'Repo AGENTS.md',k:'Every chat',t:1141,turn:0,f:['rA'],h:'The repo\'s own AGENTS.md, if it has one',who:'The AI tool.',got:'Build commands and style rules. Nothing about business words.',why:'No pointer for "borrower".'},
 {n:'grep borrower',k:'Model turn',bad:1,t:600,turn:1,f:[],h:'"Search for borrower"',who:'The agent.',got:'Nothing in the code. The app calls them clients.',why:'The story\'s word is not the code\'s word.'},
-{n:'grep overdue',k:'Model turn',bad:1,t:2500,turn:1,f:[],h:'"Try overdue amount"',who:'The agent.',got:'286 places, most in 14 translation files.',why:'Noise fills the chat.'},
-{n:'Translations',k:'Model turn',bad:1,t:6000,turn:2,f:[],h:'"Open the translation file"',who:'The agent reads a large en-US.json.',got:'Top line: "lookupRules: Enter an exact amount". Unrelated.',why:'The real top hit from the 16 Dec demo.'},
+{n:'grep overdue',k:'Model turn',bad:1,t:2500,turn:1,f:[],h:'"Try overdue amount"',who:'The agent.',got:'Hundreds of places, most in translation files.',why:'Noise fills the chat.'},
+{n:'Translations',k:'Model turn',bad:1,t:6000,turn:2,f:[],h:'"Open the translation file"',who:'The agent reads a large en-US.json.',got:'Top line: "lookupRules: Enter an exact amount". Unrelated.',why:'A typical top hit: unrelated.'},
 {n:'Search components',k:'Model turn',bad:1,t:12000,turn:3,f:[],h:'"Search the components"',who:'The agent greps .ts and .html files and opens three loan files.',got:'A General tab and a Dashboard tab both show an overdue figure.',why:'Most of the tokens go here.'},
 {n:'Guess',k:'Model turn',bad:1,t:300,turn:1,f:[],h:'"It must be the General tab"',who:'The agent.',got:'A guess. No question asked.',why:'The wrong screen means the wrong fix.'},
 {n:'Edit, PR',k:'Model turn',t:1800,turn:2,f:[],h:'Edit and name it',who:'The agent.',got:'fix-overdue, a free-form PR title, no rule check on the file.',why:'No pages-for, no hook, no naming.'}
 ]},
-{key:'prod',label:'Cross-repo story, PetClinic workspace',home:true,repoNote:'petclinic-visits-service, petclinic-api-gateway, petclinic-ui',
-story:'Story: "The front desk wants to cancel an appointment." The workspace: a Vue UI, an API gateway, customers, visits and vets services, and a home repo with the product context.',
+{key:'prod',label:'Cross-repo story, shop product',home:true,repoNote:'orders-service, api-gateway, shop-ui',
+story:'Story: "Support wants to void a purchase." The workspace: a web UI, an API gateway, customers, orders and catalog services, and a home repo with the product context.',
 with:[
-{n:'Story arrives',k:'Input',t:120,turn:0,f:[],h:'The story arrives',who:'The developer says it to ctx-dev in the product workspace.',got:'Restated, with AC1 to AC3.',why:'"Appointment" is not a word in the code.'},
-{n:'Home AGENTS.md',k:'Route 1 · every chat',t:1191,turn:0,f:['hA'],h:'The home AGENTS.md is in the chat',who:'The AI tool.',got:'Its "Where to look": one line per page, worded by the task.',why:'One product index, 1,191 tokens.'},
-{n:'workflow.json',k:'Route 3 · story step',t:600,turn:1,f:['hW'],h:'Read the team settings',who:'The agent, first step of ctx-story.',got:'Changing visit data is a sensitive kind, and more than one repo changes: stop for a yes on the plan; one ctx-reviewer review.',why:'Set once by the team.'},
-{n:'Term map + find',k:'Route 3 + script',free:1,t:320,turn:1,f:['hG','hC'],h:'Term map, then find across all repos',who:'<code>find cancel appointment</code> reads catalog.json and searches 7 repos in 0.3 s.',got:'<div class="quote">1. term map: Visit, "one appointment of a pet"<br>2. via term map: petclinic-visits-service/…/Visit.java</div>',why:'The real output on this workspace. Appointment means Visit.'},
-{n:'Where to look',k:'Route 4 · lines',t:935,turn:1,f:['hL1','hL2'],h:'Open the files whose lines match',who:'The agent matches the story to the lines "Book a visit, add or change visits" and "Owner details page, owner with pets and visits".',got:'The two flows that carry visits between the UI, the gateway and the visits service. List vets and register owner stay closed.',why:'Two of four flows, chosen by a stated line, not by a file name.'},
-{n:'Platform line',k:'Route 4 · line',t:207,turn:0,f:['hP'],h:'Who may cancel?',who:'The line "Access control, who may do what" matches "front desk".',got:'There is no login today: anyone can call the API.',why:'Errors, config and data pages stay closed: no line matches.'},
-{n:'Repo AGENTS.md',k:'Route 3 · story step',t:2270,turn:1,f:['rA'],h:'AGENTS.md of each repo it will change',who:'The agent: visits service, gateway, UI. Customers and vets stay closed.',got:'Rules and traps, such as "a posted id overwrites a visit" and the date time-zone trap.',why:'Each repo\'s rules win for its own code.'},
-{n:'Code',k:'Agent',t:14000,turn:3,f:[],h:'Read the code in three repos',who:'The agent opens VisitResource, Visit, the gateway client and VisitsPage.',got:'Files to change in each repo and the tests to add.',why:'The real work.'},
-{n:'Ask',k:'Agent',t:250,turn:1,f:[],h:'Ask, then plan and stop',who:'Data is a sensitive kind, so it always asks.',got:'<div class="quote">Cancel: delete the visit, or keep it marked cancelled? Can a past visit be cancelled?</div>',why:'The answer changes the schema in the visits service.'},
-{n:'pages-for',k:'Script',free:1,t:300,turn:1,f:['rH','hR'],h:'Rules tied to the files',who:'<code>pages-for VisitResource.java</code>: 0.13 s.',got:'Health item F-1 (a posted id overwrites a visit), the architecture row, and the two flow steps that name it.',why:'The real output: the agent learns the trap before editing.'},
-{n:'Build, review, PR',k:'Hook + script',free:1,t:3000,turn:2,f:['hV'],h:'Build, one review, PR text',who:'Visits service first, then gateway, then UI; one ctx-reviewer review.',got:'<div class="quote">Context read: home AGENTS.md, glossary, book-a-visit, view-owner-details, auth, 3 repo AGENTS.md<br>Context impact: book-a-visit step 5, view-owner-details step 5</div>',why:'The flows go out of date with this change; the Learn step offers the edit.'}
+{n:'Story arrives',k:'Input',t:120,turn:0,f:[],h:'The story arrives',who:'The developer says it to ctx-dev in the product workspace.',got:'Restated, with AC1 to AC3.',why:'"Purchase" is not a word in the code.'},
+{n:'Home AGENTS.md',k:'Route 1 · every chat',t:1191,turn:0,f:['hA'],h:'The home AGENTS.md is in the chat',who:'The AI tool.',got:'Its "Where to look": one line per page, worded by the task.',why:'One product index, about 1,200 tokens.'},
+{n:'workflow.json',k:'Route 3 · story step',t:600,turn:1,f:['hW'],h:'Read the team settings',who:'The agent, first step of ctx-story.',got:'Changing order data is a sensitive kind, and more than one repo changes: stop for a yes on the plan; one ctx-reviewer review.',why:'Set once by the team.'},
+{n:'Term map + find',k:'Route 3 + script',free:1,t:320,turn:1,f:['hG','hC'],h:'Term map, then find across all repos',who:'<code>find void purchase</code> reads catalog.json and searches every repo in one call.',got:'<div class="quote">1. term map: Order, "one purchase by a customer"<br>2. via term map: orders-service/…/Order.java</div>',why:'Purchase means Order.'},
+{n:'Where to look',k:'Route 4 · lines',t:950,turn:1,f:['hL1','hL2'],h:'Open the files whose lines match',who:'The agent matches the story to the lines "Place an order, add or change orders" and "Customer details page, customer with orders".',got:'The two flows that carry orders between the UI, the gateway and the orders service. Browse catalog and register customer stay closed.',why:'Two of four flows, chosen by a stated line, not by a file name.'},
+{n:'Platform line',k:'Route 4 · line',t:207,turn:0,f:['hP'],h:'Who may void it?',who:'The line "Access control, who may do what" matches "support".',got:'Only the support role may change a placed order; customers may not.',why:'Errors, config and data pages stay closed: no line matches.'},
+{n:'Repo AGENTS.md',k:'Route 3 · story step',t:2270,turn:1,f:['rA'],h:'AGENTS.md of each repo it will change',who:'The agent: orders service, gateway, UI. Customers and catalog stay closed.',got:'Rules and traps, such as "a posted id overwrites an order" and the date time-zone trap.',why:'Each repo\'s rules win for its own code.'},
+{n:'Code',k:'Agent',t:14000,turn:3,f:[],h:'Read the code in three repos',who:'The agent opens OrderResource, Order, the gateway client and OrdersPage.',got:'Files to change in each repo and the tests to add.',why:'The real work.'},
+{n:'Ask',k:'Agent',t:250,turn:1,f:[],h:'Ask, then plan and stop',who:'Data is a sensitive kind, so it always asks.',got:'<div class="quote">Void: delete the order, or keep it marked void? Can a shipped order be voided?</div>',why:'The answer changes the schema in the orders service.'},
+{n:'pages-for',k:'Script',free:1,t:300,turn:1,f:['rH','hR'],h:'Rules tied to the files',who:'<code>pages-for OrderResource.java</code>.',got:'Health item F-1 (a posted id overwrites an order), the architecture row, and the two flow steps that name it.',why:'The agent learns the trap before editing.'},
+{n:'Build, review, PR',k:'Hook + script',free:1,t:3000,turn:2,f:['hV'],h:'Build, one review, PR text',who:'Orders service first, then gateway, then UI; one ctx-reviewer review.',got:'<div class="quote">Context read: home AGENTS.md, glossary, place-an-order, customer-details, auth, 3 repo AGENTS.md<br>Context impact: place-an-order step 5, customer-details step 5</div>',why:'The flows go out of date with this change; the Learn step offers the edit.'}
 ],
 without:[
 {n:'Story arrives',k:'Input',t:120,turn:0,f:[],h:'The story arrives',who:'The developer opens the UI repo and pastes it.',got:'The story text.',why:'The agent sees one repo.'},
-{n:'grep appointment',k:'Model turn',bad:1,t:800,turn:1,f:[],h:'"Search for appointment"',who:'The agent.',got:'Nothing. The code says visit.',why:'The story\'s word is not the code\'s word.'},
-{n:'grep visit',k:'Model turn',bad:1,t:6000,turn:2,f:[],h:'"Search for visit"',who:'The agent, across the open folders.',got:'Dozens of hits in the UI, gateway and visits service.',why:'It reads its way through three repos.'},
-{n:'Read code',k:'Model turn',bad:1,t:18000,turn:4,f:[],h:'"Read the visit code"',who:'The agent opens VisitResource, Visit, VisitsPage, the gateway client.',got:'Enough to delete a row.',why:'Most of the tokens go here.'},
-{n:'Delete',k:'Model turn',bad:1,t:3000,turn:2,f:[],h:'"Add DELETE /visits/{id}"',who:'The agent decides alone.',got:'Visit history is lost; nobody was asked.',why:'A data decision made by guess.'},
-{n:'Miss the trap',k:'Model turn',bad:1,t:1500,turn:1,f:[],h:'Copy the create pattern',who:'The agent copies VisitResource.create.',got:'The same "posted id overwrites" bug in the new code.',why:'Nothing told it the pattern is legacy.'},
+{n:'grep appointment',k:'Model turn',bad:1,t:800,turn:1,f:[],h:'"Search for purchase"',who:'The agent.',got:'Nothing. The code says order.',why:'The story\'s word is not the code\'s word.'},
+{n:'grep visit',k:'Model turn',bad:1,t:6000,turn:2,f:[],h:'"Search for order"',who:'The agent, across the open folders.',got:'Hundreds of hits in the UI, gateway and orders service.',why:'It reads its way through three repos.'},
+{n:'Read code',k:'Model turn',bad:1,t:18000,turn:4,f:[],h:'"Read the order code"',who:'The agent opens OrderResource, Order, OrdersPage, the gateway client.',got:'Enough to delete a row.',why:'Most of the tokens go here.'},
+{n:'Delete',k:'Model turn',bad:1,t:3000,turn:2,f:[],h:'"Add DELETE /orders/{id}"',who:'The agent decides alone.',got:'Order history is lost; nobody was asked.',why:'A data decision made by guess.'},
+{n:'Miss the trap',k:'Model turn',bad:1,t:1500,turn:1,f:[],h:'Copy the create pattern',who:'The agent copies OrderResource.create.',got:'The same "posted id overwrites" bug in the new code.',why:'Nothing told it the pattern is legacy.'},
 {n:'Done',k:'Model turn',bad:1,t:500,turn:1,f:[],h:'"Done"',who:'The agent.',got:'No question, no review, flows now wrong, free-form PR name.',why:'The cost shows up in review or in production.'}
 ]}
 ];
@@ -511,7 +489,7 @@ let c=f.st==='every'?'every ':'';
 if(now.has(f.id))c+='now ';else if(opened.has(f.id))c+='was ';
 if(sel===f.id)c+='sel';
 return `<button type="button" data-f="${f.id}" class="${c}">${f.n}<small>${f.s}${f.tok?' · '+fmt(f.tok)+' tok':''}</small></button>`}).join('')}</div></div>`;
-$('fm').innerHTML=pane('home','Home repo (PetClinic workspace)',S.home?'Shared by every repo in the product. Sizes are real.':'Only in a product workspace. In one repo, workflow.json and conventions.json sit in the repo\'s own .ai-kit/.')+pane('repo','Each code repo',S.repoNote);
+$('fm').innerHTML=pane('home','Home repo (shop product)',S.home?'Shared by every repo in the product. Sizes are typical.':'Only in a product workspace. In one repo, workflow.json and conventions.json sit in the repo\'s own .ai-kit/.')+pane('repo','Each code repo',S.repoNote);
 const total=F.filter(f=>S.home||f.p==='repo').length+(S.home?0:2);
 $('opencount').textContent=`${opened.size} of ${total} context files opened so far`;
 }

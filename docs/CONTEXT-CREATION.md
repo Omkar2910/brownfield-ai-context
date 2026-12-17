@@ -24,9 +24,8 @@ Plus, at any level: **external context** for services the team calls but does no
 **lessons** added after each story (`ctx-learn`, default).
 
 Why Level 1 is short: studies of coding agents found that long, generated overview files make agents slower and
-often no more accurate, while short, human-checked facts help. In the 15 December test, the kit with only Level 1
-context passed 107 of 114 hidden upstream tests, against 97 and 96 for a plain agent. Levels 2 and 3 were not
-part of that test; section 9 says when they are worth it.
+often no more accurate, while short, human-checked facts help. Level 1 is the part every repo needs; section 9
+says when Levels 2 and 3 are worth it.
 
 ## 2. The flow
 
@@ -157,12 +156,12 @@ the owner reviews and commits it on a branch.
 | Section | What goes in it | Example (illustrative) |
 | --- | --- | --- |
 | Title and one or two lines | what the repo does, who calls it, main stack | "Loan servicing API, called by the web app and the batch jobs. Java 21, Spring Boot." |
-| Commands | build and unit tests, one test, run locally, lint and integration tests, exactly as the build files say | `./gradlew :fineract-provider:test --tests '*LoanTest'` |
-| Layout | one line per module or folder | "`fineract-loan/`: loan products, schedules, repayments" |
-| Rules that are not obvious from the code | answers to questions 1, 2 and 4, each with its reason and the code it names | "Permissions are checked through `PlatformSecurityContext.authenticatedUser().validateHasReadPermission`, never in controllers. Audit relies on it." |
+| Commands | build and unit tests, one test, run locally, lint and integration tests, exactly as the build files say | `./gradlew :loan-service:test --tests '*LoanTest'` |
+| Layout | one line per module or folder | "`loan-core/`: loan products, schedules, repayments" |
+| Rules that are not obvious from the code | answers to questions 1, 2 and 4, each with its reason and the code it names | "Permissions are checked through `SecurityContext.currentUser().requirePermission`, never in controllers. Audit relies on it." |
 | Traps | numbered, each with why it bites | "1. Released Liquibase changesets are never edited; add a new one. Checksums fail on every installed system." |
 | Sensitive areas | answers to question 5, with globs | "Repayment allocation: `**/loanaccount/domain/**`. Money moves." |
-| Legacy patterns: do not copy | **only if** the health check ran and a person confirmed a legacy pattern; otherwise this section does not exist | "Data access: new code uses Spring Data repositories. `*ReadPlatformServiceImpl` SQL strings are legacy: do not copy." |
+| Legacy patterns: do not copy | **only if** the health check ran and a person confirmed a legacy pattern; otherwise this section does not exist | "Data access: new code uses Spring Data repositories. `*ReadServiceImpl` SQL strings are legacy: do not copy." |
 | Where to look | one line per context file, worded by the task that needs it; the term map line; the home repo's `AGENTS.md` in a workspace. A file with no line here (and no link from a page that has one) is never opened, and `check` says so | "- Changing tables, queries or migrations: `docs/context/data.md`" |
 | (file) `docs/context/glossary.md` | the starter term map: 8 to 20 rows of the words stories and tickets use, and the code behind them (screen labels, routes, entities), plus the person's own words | "\| borrower, customer \| a client \| `ClientsViewComponent`, `GET /clients/{id}` \|" |
 | Definition of done | the test command passes, new behaviour has tests, update this file when a command, rule, trap or contract changes | |

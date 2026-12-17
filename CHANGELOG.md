@@ -53,7 +53,7 @@ needs and nothing else? Every file now has a written route, and a script checks 
 - `--with ctx-deep` still works and adds nothing (it says the skill is part of every install now).
 
 **Fixed**
-- `pages` and `next`: a repo with a plain `schema.sql` (for example `db/hsqldb/schema.sql`) and no migrations folder
+- `pages` and `next`: a repo with a plain `schema.sql` (for example `src/main/resources/schema.sql`) and no migrations folder
   now counts as owning data, so the data page is offered.
 
 ## 4.0.0-beta.5 (16 December 2026): see how context was found
@@ -154,8 +154,7 @@ changed; `"review": "auto"` keeps working as `sensitive`.
 
 ## 4.0.0-alpha.1 (December 2026): thin by default
 
-Built from the 3.1 vs no-kit test: a plain agent matched 3.1 on 3 of 5 stories at about a third of the tokens;
-3.1 won where it asked the right question. 
+One chat per story, with questions only where they change the result.
 
 **Added**
 - **`ctx-story` skill:** the whole story in one chat: read, an uncertainty ledger, questions with no cap

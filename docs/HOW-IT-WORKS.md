@@ -29,9 +29,6 @@ stories. Everything else from 3.x is an opt-in extra.
 | Legacy code | not covered | optional health check, "do not copy" patterns, refactor and upgrade stories with tests first |
 | Diagrams | none | optional Mermaid diagrams in product and in-depth pages |
 
-The 15 December test (ten stories on Apache Fineract and Mifos web-app, scored by the projects' own hidden tests)
-gave the 4.0 flow 107 of 114 passing tests, against 97 and 96 for a plain agent.
-
 ## 3. Architecture
 
 ```mermaid
@@ -180,7 +177,7 @@ Step by step (the full text is `ctx-story/SKILL.md`):
      lookups` prints it, with which tool called); `find --explain` shows how each hit was scored.
    - **Several repos:** ctx-dev reads each other repo itself (its `AGENTS.md`, then search). One `ctx-researcher`
      per other repo, in parallel, each returning a 40-line brief, only when you say "research the other repos"
-     or `research` is `parallel`. Our two cross-repo test stories (H4, H5) scored full marks without it.
+     or `research` is `parallel`.
    - **Design linked:** one `ctx-ui-mapper` per screen, returning a UI spec with gaps.
 2. **Uncertainty ledger.** A private list of unknowns, each with an impact (high: changes files, data or
    behaviour; medium: a detail the person can correct; low: any choice works) and whether it is a **sensitive
@@ -287,9 +284,10 @@ answers already settled.
 with a one-line reason in the pull request text. Questions go to the person. The review does not run again unless
 the person asks. No agent ever writes "approved": approval is a person's.
 
-**What this costs and what it misses** (replayed on the 15 December runs): review tokens fall from 1.39M to 0.69M;
-the median story cost with reviews falls from 2.68x to 2.12x a plain agent. The replay would have skipped one
-should-fix on a plain bug story (S5). Teams that want every story reviewed set `review: always`.
+**What this costs and what it misses:** a fresh review is a second agent reading the change, so it adds close to
+a second story's worth of tokens. Reviewing only sensitive changes keeps that cost where a mistake is expensive; a
+plain story can then reach the pull request with a should-fix a review would have caught. Teams that want every
+story reviewed set `review: always`.
 
 ## 8. The agents
 
@@ -408,20 +406,20 @@ score), `ctx-onboard`, `ctx-update`, and the 3.x story skills (`ctx-story-start`
 - **A cloud agent with nobody in the chat:** recommended answers, assumptions listed, and no building of a
   sensitive story without a person.
 - **Fixing or modernising legacy code:** not a separate agent in 4.0. Today it runs as ordinary stories (one per
-  fix or upgrade) through ctx-dev. A read-only audit skill that produces a ranked backlog was proposed on
-  16 December and is not built.
+  fix or upgrade) through ctx-dev. The optional `ctx-health` skill produces the ranked backlog those stories
+  come from.
 
-## 13. Evidence and what is not yet tested
+## 13. Measuring it in your team
 
-Tested on 15 December 2026 (Apache Fineract and Mifos web-app, ten stories, all roles on Opus, hidden upstream
-tests as the score): the ctx-story flow with fresh reviews. Report: "Thin ctx kit 4.0: test results".
+The kit records what it does, so a team can judge it on its own stories:
 
-| | Thin flow | Plain agent run 1 | Plain agent run 2 |
-| --- | --- | --- | --- |
-| Hidden tests passed | 107/114 | 97/114 | 96/114 |
-| Median tokens vs plain | 1.36x building, 2.68x with reviews | 1x | 1x |
+- **Is every page reachable?** `context-tools routes` and `doctor`.
+- **Which pages do agents open, and which never?** `context-tools usage` (from the read log).
+- **How was vague wording resolved?** `context-tools lookups` and `find --explain`.
+- **What did a story read and change?** "Context read" in the plan, "Context impact" in the pull request.
+- **With or without the kit:** run the same few stories both ways and compare the questions asked, review
+  findings, rework and tokens.
 
-Not yet tested in 4.0: the one-review rule and fix pass on real runs (only replayed), ctx-dev as an agent file
-rather than the skill in a plain chat, ctx-researcher and ctx-ui-mapper (tested in 3.0 only), ctx-create on these
-repos, a real Copilot run under the organisation's policies, and Windows. The recommended next test reruns the
-five harder stories (about 2M tokens) with this beta.
+Known limits of this beta: the one-review rule and fix pass, ctx-dev as an agent file, and ctx-researcher and
+ctx-ui-mapper have had little use so far; Copilot behaviour under an organisation's own policies and Windows
+should be checked by each team before wide rollout.
