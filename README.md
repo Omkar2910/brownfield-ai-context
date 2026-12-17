@@ -60,6 +60,7 @@ when you say "review this", and a checked route for every context file (`routes`
 | [docs/CONTEXT-CREATION.md](docs/CONTEXT-CREATION.md) | how context is created: the questions, the files, how it stays true |
 | [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | how a story runs, each agent, skill and setting, install |
 | [docs/LEGACY-CODE.md](docs/LEGACY-CODE.md) | the health check, "do not copy" patterns, refactor and upgrade stories |
+| [docs/how-the-agent-knows-what-to-read.html](docs/how-the-agent-knows-what-to-read.html) | interactive explainer: how the agent picks each context file, with and without the kit (open in a browser) |
 | [kit/README.md](kit/README.md) | installer reference: every flag, upgrade, removal |
 
 ## Quick start

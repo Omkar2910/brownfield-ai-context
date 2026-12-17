@@ -205,6 +205,8 @@ Step by step (the full text is `ctx-story/SKILL.md`):
 
 ## 6b. How the agent knows what to read
 
+For a step-by-step, interactive version, open [how-the-agent-knows-what-to-read.html](how-the-agent-knows-what-to-read.html) in a browser.
+
 Every context file has a **route**: a rule that tells the agent to open it, written down before any story
 starts. Nothing is opened "to be safe", and nothing relies on the agent guessing. There are five routes:
 
