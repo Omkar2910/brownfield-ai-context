@@ -604,7 +604,7 @@ function runCheck(repo, { base, strict } = {}) {
   if (!a.agentsMd) warnings.push('No AGENTS.md at the repo root. Run /ctx-create to create one.');
   else if (a.agentsMd.lines > MAX_AGENTS_LINES) warnings.push(`AGENTS.md has ${a.agentsMd.lines} lines (budget ${MAX_AGENTS_LINES}). Move detail into docs/context/ or a skill.`);
   const o = orgState(repo);
-  if (o && o.outdated.length) warnings.push(`Org rules are older than your local ${o.name} clone (${o.outdated.join(', ')}). Re-sync: node <kit>/kit/install.mjs . --org ${o.path}`);
+  if (o && o.outdated.length) warnings.push(`Org rules are older than your local ${o.name} clone (${o.outdated.join(', ')}). Re-sync: node <kit>/install.mjs . --org ${o.path}`);
   if (o && o.editedHere.length) warnings.push(`Org rules edited in this repo (${o.editedHere.join(', ')}). Change them in the org context repo instead; the next sync replaces local edits.`);
   if (a.agents.tokens > ALWAYS_ON_TOKENS) warnings.push(`Always-on context is about ${a.agents.tokens} tokens (budget ${ALWAYS_ON_TOKENS}): ${a.agents.items.map(i => i.file).join(', ')}.`);
   const old = oldFormatPages(repo, a.ctx.contextFiles);
@@ -2887,8 +2887,8 @@ function cmdDoctor() {
   const major = Number(process.versions.node.split('.')[0]);
   major >= 18 ? ok('node', `Node ${process.versions.node}`) : fail('node', `Node ${process.versions.node}: the kit needs Node 18 or newer`);
   const st = kitStamp(repo);
-  if (!st) warn('kit', 'No kit stamp (.ai-kit/kit.json). Was the kit installed here? node <kit>/kit/install.mjs <repo>');
-  else if (st._file !== '.ai-kit/kit.json') warn('kit', `Kit ${st.version} uses the 1.x layout (${st._file}). Upgrade: node <kit>/kit/install.mjs <repo> --upgrade`);
+  if (!st) warn('kit', 'No kit stamp (.ai-kit/kit.json). Was the kit installed here? node <kit>/install.mjs <repo>');
+  else if (st._file !== '.ai-kit/kit.json') warn('kit', `Kit ${st.version} uses the 1.x layout (${st._file}). Upgrade: node <kit>/install.mjs <repo> --upgrade`);
   else ok('kit', `Kit ${st.version} for ${[].concat(st.tools || st.tool || []).join(', ') || 'unknown tools'}${st.mode === 'workspace' ? ' (product workspace home)' : st.mode === 'member' ? ` (repo in the product workspace ${st.workspace})` : ''}`);
   const isMember = st && st.mode === 'member';
   if (isMember) {

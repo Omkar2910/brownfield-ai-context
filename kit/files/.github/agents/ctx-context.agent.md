@@ -27,7 +27,7 @@ unclear, offer the matching rows below as choices.
 | "audit the context", "prune", "which pages are never used", "how does the agent find X" | the audit and prune modes below | - |
 
 If a skill in the Needs column is not installed, say so in one line and give the install command
-(for example `node <kit>/kit/install.mjs <repo> --with ctx-external`); do not try to do its job without it.
+(for example `node <kit>/install.mjs <repo> --with ctx-external`); do not try to do its job without it.
 
 **Everything here is independent.** The health check is optional and never blocks anything: context, in-depth
 pages and diagrams can be created without it and without fixing any problem first. If `docs/context/health.md`

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Set up, extend or upgrade the AI Context Kit for a folder of repos, in one go.
 //
-//   node kit/setup.mjs                         in a terminal: asks what you want, shows the plan, runs it after you say yes
-//   node kit/setup.mjs scan  [--root <dir>] [--json]
-//   node kit/setup.mjs plan  [--root <dir>] [choices] [--json]
-//   node kit/setup.mjs apply [--root <dir>] [choices] --yes
+//   node <kit>/setup.mjs                       in a terminal: asks what you want, shows the plan, runs it after you say yes
+//   node <kit>/setup.mjs scan  [--root <dir>] [--json]
+//   node <kit>/setup.mjs plan  [--root <dir>] [choices] [--json]
+//   node <kit>/setup.mjs apply [--root <dir>] [choices] --yes
 //
-// --root     the folder that holds your repos. Default: the folder that holds the kit's own folder, so put the
-//            kit next to your repos (projects/ai-context-kit, projects/report-service, ...).
+// --root     the folder that holds your repos. Default: the folder that holds the kit folder, so put the kit
+//            folder next to your repos (projects/ctx-kit, projects/report-service, ...). A whole copy of the kit
+//            repository next to the repos works too (projects/brownfield-ai-context/kit).
 // Choices (all optional; anything left out takes the default `plan` shows):
 //   --setup workspace|repo        one home repo for the product (recommended for several repos), or each repo on its own
 //   --repos a,b,c                 which repos (folder names); default: every git repo in the folder
@@ -32,7 +33,9 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const kitDir = path.dirname(fileURLToPath(import.meta.url));
-const kitRepo = path.resolve(kitDir, '..');
+// The kit folder is shared on its own (workspace/ctx-kit) or inside a copy of the kit repository (workspace/<repo>/kit).
+const inKitRepo = path.basename(kitDir) === 'kit' && fs.existsSync(path.join(kitDir, '..', 'tools', 'test-kit.sh'));
+const kitRepo = inKitRepo ? path.resolve(kitDir, '..') : kitDir;
 const installer = path.join(kitDir, 'install.mjs');
 const kitVersion = fs.readFileSync(path.join(kitDir, 'VERSION'), 'utf8').trim();
 const argv = process.argv.slice(2);
@@ -77,7 +80,7 @@ function scan(root) {
   try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { return { root, repos, homes: [], error: `cannot read ${root}` }; }
   for (const e of entries.filter(x => x.isDirectory() && !x.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name))) {
     const dir = path.join(root, e.name);
-    if (path.resolve(dir) === kitRepo || !exists(path.join(dir, '.git'))) continue;
+    if ([kitRepo, kitDir].includes(path.resolve(dir)) || !exists(path.join(dir, '.git'))) continue;
     const stamp = readJson(path.join(dir, '.ai-kit', 'kit.json')) || readJson(path.join(dir, '.github', 'ai-kit.json')) || readJson(path.join(dir, '.claude', 'ai-kit.json'));
     const mode = !stamp ? 'none' : stamp.mode === 'workspace' ? 'home' : stamp.mode === 'member' ? 'member' : 'own';
     const ctxDir = path.join(dir, 'docs', 'context');
@@ -364,7 +367,7 @@ if (!cmd) {
   if (process.stdin.isTTY && process.stdout.isTTY) {
     try { await wizard(s0); } catch (e) { if (e && (e.code === 'ABORT_ERR' || e.name === 'AbortError')) { console.log('\nCancelled. Nothing changed.'); process.exitCode = 1; } else throw e; }
   }
-  else { console.log('Run it in a terminal to be asked, or use: node kit/setup.mjs scan | plan | apply --yes (see the top of kit/setup.mjs).'); process.exitCode = 2; }
+  else { console.log('Run it in a terminal to be asked, or use: node <kit>/setup.mjs scan | plan | apply --yes (see the top of kit/setup.mjs).'); process.exitCode = 2; }
 } else if (cmd === 'scan') {
   if (json) console.log(JSON.stringify({ ...s0, defaults: defaults(s0) }, null, 2)); else { printScan(s0); const d = defaults(s0); console.log(`\nSuggested: --setup ${d.setup}${d.setup === 'workspace' ? ` --home ${d.home}` : ''} --repos ${d.repos.join(',') || '(none)'} --tools ${d.tools.join(',')} --product-context ${d.productContext ? 'yes' : 'no'} --ci none`); }
 } else if (cmd === 'plan' || cmd === 'apply') {
@@ -383,4 +386,4 @@ if (!cmd) {
     if (!flag('--yes')) { printPlan(p); console.log('\nAdd --yes to run these steps.'); process.exitCode = 2; }
     else { printPlan(p); const r = apply(p); if (r.failed) process.exitCode = 1; else { console.log('\nNext:'); p.after.forEach(a => console.log(`  - ${a}`)); } }
   }
-} else { console.log('Usage: node kit/setup.mjs [scan|plan|apply] [--root <folder>] [choices] (see the top of kit/setup.mjs)'); process.exitCode = 2; }
+} else { console.log('Usage: node <kit>/setup.mjs [scan|plan|apply] [--root <folder>] [choices] (see the top of kit/setup.mjs)'); process.exitCode = 2; }

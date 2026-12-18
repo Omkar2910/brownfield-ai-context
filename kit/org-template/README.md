@@ -16,5 +16,5 @@ Rules for this repo:
 - A rule that must always hold also gets an automated check (lint rule, architecture test, pipeline step);
   agents follow written rules only part of the time.
 - Every change is reviewed by the owners in CODEOWNERS (or an Azure Repos branch policy).
-- After merging, each team re-syncs: `node <kit>/kit/install.mjs <repo> --org <path-to-this-repo>`.
+- After merging, each team re-syncs: `node <kit>/install.mjs <repo> --org <path-to-this-repo>`.
   `context-tools check` warns in every repo whose copy is older than this repo's local clone.

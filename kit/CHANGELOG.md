@@ -2,18 +2,23 @@
 
 ## 4.0.0-beta.8 (18 December 2026): the kit folder has its own setup agent
 
-Open the kit folder in the coding agent and say "set up the kit". Nothing needs to be copied or pointed to first.
+Put the `kit/` folder next to the repos (on its own is enough), open it in the coding agent and say "set up the
+kit". Nothing needs to be copied or pointed to first.
 
 **Added**
-- `AGENTS.md` and `CLAUDE.md` at the kit's root. They say what the folder is and send setup requests to
-  `kit/SETUP-AGENT.md`.
-- A `ctx-setup` agent or skill for each tool, at the kit's root: `.github/agents/ctx-setup.agent.md` (GitHub
+- `kit/AGENTS.md` and `kit/CLAUDE.md`. They say what the folder is and send setup requests to `SETUP-AGENT.md`.
+- A `ctx-setup` agent or skill for each tool, inside the kit folder: `.github/agents/ctx-setup.agent.md` (GitHub
   Copilot), `.claude/skills/ctx-setup/` (Claude Code, `/ctx-setup`), `.agents/skills/ctx-setup/` (Codex,
-  `$ctx-setup`). Each is a short pointer to `kit/SETUP-AGENT.md`, so the guide stays in one place. Claude Code
-  gets a skill, not a subagent, because setup asks the person questions.
-- These files serve only the kit folder. The installer copies from `kit/` and never installs them into repos.
+  `$ctx-setup`). Each is a short pointer to `SETUP-AGENT.md`, so the guide stays in one place. Claude Code gets a
+  skill, not a subagent, because setup asks the person questions.
+- These files serve only the kit folder. The installer copies from `files/`, `optional/` and the templates, and
+  never installs them into repos.
 
 **Changed**
+- The kit folder works on its own: `setup.mjs` looks for repos in the folder that holds the kit folder, or, in a
+  whole copy of the repository, in the folder that holds the repository. It never lists the kit as a repo.
+- `CHANGELOG.md` moved into `kit/`, so a shared kit folder carries it for upgrades.
+- `<kit>` in the guides now means the kit folder itself (`node <kit>/setup.mjs`, `<kit>/SETUP-AGENT.md`).
 - README, HOW-IT-WORKS section 5, `kit/README.md` and `SETUP-AGENT.md` describe the new start.
 
 ## 4.0.0-beta.7 (16 December 2026): a route for every context file

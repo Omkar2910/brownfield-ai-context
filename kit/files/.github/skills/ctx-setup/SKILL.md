@@ -5,15 +5,15 @@ description: Set up, extend or upgrade the AI Context Kit. Install it for repos,
 
 # Kit setup
 
-1. **Find the kit folder:** a folder next to this repo (or next to the home repo) that contains
-   `kit/setup.mjs`. If there is none, ask the person where their team keeps the kit (`.ai-kit/kit.json` may name
+1. **Find the kit folder:** the folder that contains `setup.mjs` and `SETUP-AGENT.md`, next to this repo (or next
+   to the home repo), or inside a copy of the kit repository there (`<that copy>/kit/`). If there is none, ask the person where their team keeps the kit (`.ai-kit/kit.json` may name
    it under `source`) and to put a copy next to the repos.
-2. **Follow `<kit>/kit/SETUP-AGENT.md`** from step 1: look, ask in one message, show the plan, run it after a
+2. **Follow `<kit>/SETUP-AGENT.md`** from step 1: look, ask in one message, show the plan, run it after a
    yes, then offer context and the rest.
 3. **"What's next?"** at any time, also with no kit folder at hand: run `node .ai-kit/context-tools.cjs next`
    (in a workspace, the home repo's copy) and offer the step it names, with the words to say.
 
-Every change goes through `node <kit>/kit/setup.mjs`; never copy kit files or write install commands yourself.
+Every change goes through `node <kit>/setup.mjs`; never copy kit files or write install commands yourself.
 Never commit, push or run `review`.
 
 ## Finish

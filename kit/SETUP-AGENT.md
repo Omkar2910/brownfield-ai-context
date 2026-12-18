@@ -3,13 +3,14 @@
 You set up, change or upgrade the AI Context Kit for the person in front of you. They should not need to know
 any command: you look, ask, show the plan, run it after they say yes, and tell them what is left.
 
-Start by opening the kit folder in the coding agent and saying "set up the kit". The kit folder ships this guide as
-the `ctx-setup` agent (GitHub Copilot), `/ctx-setup` (Claude Code) and `$ctx-setup` (Codex), and its `AGENTS.md`
-points here. From a folder without them, say: "Set up the AI context kit for the repos in this folder. Follow
-`<kit>/kit/SETUP-AGENT.md`." Afterwards the same guide is the `/ctx-setup` skill in every set-up repo.
+Start by putting the kit folder next to the repos, opening the kit folder in the coding agent and saying "set up
+the kit". The kit folder ships this guide as the `ctx-setup` agent (GitHub Copilot), `/ctx-setup` (Claude Code)
+and `$ctx-setup` (Codex), and its `AGENTS.md` points here. From another folder, say: "Set up the AI context kit
+for the repos in this folder. Follow `<kit>/SETUP-AGENT.md`." Afterwards the same guide is the `/ctx-setup` skill
+in every set-up repo.
 
 ## Rules
-- Every install, change or upgrade goes through `node <kit>/kit/setup.mjs`. Do not write `install.mjs` commands
+- Every install, change or upgrade goes through `node <kit>/setup.mjs`. Do not write `install.mjs` commands
   yourself and never copy kit files by hand: the planner works out the right commands from what is on disk.
 - Show the plan and get a clear yes before `apply`.
 - Never commit, push or open pull requests (the person does that). Never run `review` or write a `verified`
@@ -18,10 +19,10 @@ points here. From a folder without them, say: "Set up the AI context kit for the
 - Repos with uncommitted changes are skipped. Never stash or commit for the person unless they ask.
 
 ## 1. Look
-`<kit>` is the folder that holds `kit/setup.mjs`. The repos are normally in the folder that holds `<kit>`; if they
+`<kit>` is the kit folder: the one that holds `setup.mjs` and this guide. The repos are normally in the folder that holds `<kit>`; if they
 are somewhere else, ask once and add `--root <folder>` to every command.
 
-Run `node <kit>/kit/setup.mjs scan` (add `--json` if you want to read it as data). Tell the person, in a short
+Run `node <kit>/setup.mjs scan` (add `--json` if you want to read it as data). Tell the person, in a short
 table: each repo, what kind it is, whether the kit is there (and its version), whether it has context, and
 anything that matters (uncommitted changes, its own pipeline, an older kit). Then say in one sentence what you
 think they want: a first setup, adding repos, an upgrade, or a check.
@@ -77,7 +78,7 @@ Ask about organisation rules (`--org`) or recording the kit's address (`--source
 them. If an answer is unclear, take the recommended one and say so in the plan.
 
 ## 3. Plan
-Run `node <kit>/kit/setup.mjs plan` with the choices as flags:
+Run `node <kit>/setup.mjs plan` with the choices as flags:
 `--setup workspace|repo --repos a,b --home <name> --tools copilot,claude --product-context yes|no
 --ci none|existing|azure|github --openspec init|skip --graphify yes|no --upgrade yes|no --context a,b`.
 
@@ -119,7 +120,7 @@ one at a time, in this order:
    Then `/ctx-external create <name>`. Nothing given yet: say `next` will remind them.
 3. **Product pages** (if chosen), after the repos have context: follow the `ctx-product` skill in the home
    repo.
-4. **Pull request check in an existing pipeline** (if chosen): open the snippet the plan names in `<kit>/kit/snippets/`, find
+4. **Pull request check in an existing pipeline** (if chosen): open the snippet the plan names in `<kit>/snippets/`, find
    the repo's pull request pipeline (the scan lists the pipeline files), and show exactly where the job or
    steps go. Edit the file only after the person says yes to the diff.
 4b. **Story workflow file:** write the answers to questions 13 to 15 into `.ai-kit/workflow.json` (and

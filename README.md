@@ -51,7 +51,7 @@ asked; at most one fresh review per story, only for a sensitive change; context 
 many pages; new in this version: the health check, refactor and upgrade stories with safety rules, an optional
 commit-time guard against legacy patterns, optional Mermaid diagrams, the Locate step (term map, `find`,
 `pages-for`) with `find --explain` and the lookup log, the researcher only when you ask, a review on any story
-when you say "review this", and a checked route for every context file (`routes`). Details: [CHANGELOG.md](CHANGELOG.md).
+when you say "review this", and a checked route for every context file (`routes`). Details: [kit/CHANGELOG.md](kit/CHANGELOG.md).
 
 ## Documents
 
@@ -85,9 +85,9 @@ a skill name.
 For legacy code (optional): **ctx-context** "health check", then **ctx-dev** "fix health item H-1"
 ([docs/LEGACY-CODE.md](docs/LEGACY-CODE.md)). The health check never blocks anything: context, in-depth pages and
 diagrams can be created without it.
-**Let an agent do the setup (recommended for several repos):** put the kit folder next to the repos, open the kit
-folder in VS Code (Copilot), Claude Code or Codex, and say "set up the kit". The kit ships its own setup agent
-(`ctx-setup`), so there is nothing to copy or point to first. Details: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
+**Let an agent do the setup (recommended for several repos):** put the `kit/` folder (on its own, or the whole
+repository) next to the repos, open the `kit/` folder in VS Code (Copilot), Claude Code or Codex, and say "set up
+the kit". The kit folder has its own setup agent (`ctx-setup`), so there is nothing to copy or point to first. Details: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
 section 5.
 
 ## Status

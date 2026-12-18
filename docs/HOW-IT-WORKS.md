@@ -122,8 +122,9 @@ node kit/install.mjs ../my-repo --with ctx-plan-reviewer,ctx-external
 Or let the setup planner work out the commands: `node kit/setup.mjs` (it scans the folder, asks a few questions
 and runs the installer).
 
-Or let an agent do it: put the kit folder next to the repos, open the kit folder in your coding agent and say
-"set up the kit". The kit folder has its own setup agent, found with no extra step:
+Or let an agent do it: put the `kit/` folder next to the repos (the folder on its own is enough; a whole copy of
+this repository works too), open the `kit/` folder in your coding agent and say "set up the kit". The kit folder
+has its own setup agent, found with no extra step:
 
 | Agent | What it finds in the kit folder | How you start it |
 | --- | --- | --- |
@@ -131,8 +132,9 @@ Or let an agent do it: put the kit folder next to the repos, open the kit folder
 | Claude Code | `.claude/skills/ctx-setup/`, `CLAUDE.md` (imports `AGENTS.md`) | `/ctx-setup`, or say "set up the kit" |
 | OpenAI Codex | `.agents/skills/ctx-setup/`, `AGENTS.md` | `$ctx-setup`, or say "set up the kit" |
 
-All three follow `kit/SETUP-AGENT.md` and run `kit/setup.mjs`, which scans the folder that holds the kit. These
-files serve only the kit folder; the installer never copies them into repos. The setup writes to the repos next
+All three follow `SETUP-AGENT.md` and run `setup.mjs` in the kit folder, which scans the folder that holds the
+kit folder (or, in a whole copy of this repository, the folder that holds the repository). These files serve
+only the kit folder; the installer never copies them into repos. The setup writes to the repos next
 to the kit folder, so the agent may ask for approval before it runs a command. After the install, the same guide
 is the `/ctx-setup` skill in every repo.
 

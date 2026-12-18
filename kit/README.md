@@ -27,8 +27,10 @@ node kit/setup.mjs apply [choices] --yes
 
 Choices: `--setup workspace|repo --repos a,b --home <name> --tools copilot,claude,codex --product-context yes|no
 --ci none|existing|azure|github --openspec init|skip --graphify yes|no --upgrade yes|no --org <path> --source <url>
---context a,b --with a,b|all --allow-dirty --root <folder>`. An agent follows `SETUP-AGENT.md` to ask you and run it: open the kit folder in the agent and say "set up the kit"
-(the kit folder's own `ctx-setup` agent or skill and its `AGENTS.md` point there).
+--context a,b --with a,b|all --allow-dirty --root <folder>`. An agent follows `SETUP-AGENT.md` to ask you and run it: put this folder next to your repos (on its own is
+enough), open it in the agent and say "set up the kit". Its own `AGENTS.md` and `ctx-setup` agent or skill point
+there. The planner looks for repos in the folder that holds this one (or, in a whole copy of the kit repository,
+the folder that holds the repository).
 `--ci existing` installs nothing: it points you to `snippets/ci-step-*.yml` to add to the pipeline you already have.
 
 By hand:
@@ -121,7 +123,7 @@ readiness weights to `.ai-kit/readiness.json`; renames the skills (`context-boot
 `ctx-story-start`); points the Claude Code hooks at the new path; and lists files your team wrote that still
 name the old paths. It never edits `AGENTS.md`, rule files or `docs/context/`. `migrate` then converts the
 1.x status line (`> Dimension: … · Status: …`) into frontmatter. Upgrades cost no tokens: nothing in them
-needs an agent. See [`../CHANGELOG.md`](../CHANGELOG.md).
+needs an agent. See [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Product workspace: what goes where
 
