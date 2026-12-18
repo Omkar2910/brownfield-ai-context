@@ -586,4 +586,12 @@ for d in "$R/home/.github/skills" "$R/home/.claude/skills"; do ! grep -rq 'ctx-s
 grep -q 'Context read' "$R/home/.github/skills/ctx-story/SKILL.md" && grep -q 'Context impact' "$R/home/.github/skills/ctx-story/SKILL.md" && grep -q 'Route by its' "$R/home/.github/skills/ctx-story/SKILL.md" && ok "ctx-story: routes by Where to look, names Context read and Context impact" || bad "ctx-story routing text"
 grep -q 'Starter term map' "$R/home/.github/skills/ctx-create/SKILL.md" && grep -q 'Route every page' "$R/home/.github/skills/ctx-deep/SKILL.md" && grep -q 'Route every page' "$R/home/.claude/skills/ctx-product/SKILL.md" && ok "ctx-create writes a term map; ctx-deep and ctx-product route every page" || bad "page-writing skills: routing"
 grep -q 'NotebookEdit|Read"' "$R/home/.claude/settings.json" && ok "Claude Code: page reads are logged (usage works in Claude Code too)" || bad "Claude read logging"
+echo "Kit folder: its own setup agent"
+for f in AGENTS.md CLAUDE.md .github/agents/ctx-setup.agent.md .claude/skills/ctx-setup/SKILL.md .agents/skills/ctx-setup/SKILL.md; do
+  if [ "$f" = CLAUDE.md ]; then [ -f "$KIT/$f" ] && ok "kit folder: $f" || bad "kit folder: $f"
+  else grep -qs 'SETUP-AGENT.md' "$KIT/$f" && ok "kit folder: $f points to SETUP-AGENT.md" || bad "kit folder: $f"; fi; done
+grep -q 'kit/SETUP-AGENT.md' "$KIT/AGENTS.md" && [ "$(cat "$KIT/CLAUDE.md")" = "@AGENTS.md" ] && ok "kit folder: AGENTS.md sends setup to SETUP-AGENT.md, CLAUDE.md imports it" || bad "kit folder: AGENTS.md / CLAUDE.md"
+for f in "$KIT/.claude/skills/ctx-setup/SKILL.md" "$KIT/.agents/skills/ctx-setup/SKILL.md" "$KIT/.github/agents/ctx-setup.agent.md"; do head -2 "$f" | grep -q '^name: ctx-setup$' || bad "setup agent name in $f"; done
+mkrepo "$T/kitroot"; $I "$T/kitroot" --tool all >/dev/null
+! grep -rqs 'This folder is the ctx kit itself' "$T/kitroot" && [ ! -f "$T/kitroot/.github/agents/ctx-setup.agent.md" ] && ok "kit folder files are never installed into a repo" || bad "kit folder files leaked into a repo"
 echo ""; echo "Passed: $pass, failed: $fail"; [ "$fail" -eq 0 ]

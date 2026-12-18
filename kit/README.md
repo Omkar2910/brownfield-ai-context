@@ -27,7 +27,8 @@ node kit/setup.mjs apply [choices] --yes
 
 Choices: `--setup workspace|repo --repos a,b --home <name> --tools copilot,claude,codex --product-context yes|no
 --ci none|existing|azure|github --openspec init|skip --graphify yes|no --upgrade yes|no --org <path> --source <url>
---context a,b --with a,b|all --allow-dirty --root <folder>`. An agent follows `SETUP-AGENT.md` to ask you and run it.
+--context a,b --with a,b|all --allow-dirty --root <folder>`. An agent follows `SETUP-AGENT.md` to ask you and run it: open the kit folder in the agent and say "set up the kit"
+(the kit folder's own `ctx-setup` agent or skill and its `AGENTS.md` point there).
 `--ci existing` installs nothing: it points you to `snippets/ci-step-*.yml` to add to the pipeline you already have.
 
 By hand:

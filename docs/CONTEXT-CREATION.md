@@ -1,6 +1,6 @@
 # ctx kit 4.0: context creation
 
-Version 4.0.0-beta.7. This page explains the first half of the kit: how the context that agents read is created,
+Version 4.0.0-beta.8. This page explains the first half of the kit: how the context that agents read is created,
 which files are written, what each one is for, how the questions to people are asked, and how the context stays
 true afterwards. The story half is in [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 

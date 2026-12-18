@@ -35,7 +35,7 @@ flowchart TB
 
 ctx-dev does the work. The five helpers run only when a story needs them (dotted lines), each in a fresh context.
 
-## What is in this version (4.0.0-beta.7)
+## What is in this version (4.0.0-beta.8)
 
 | Part | What it is |
 | --- | --- |
@@ -85,9 +85,12 @@ a skill name.
 For legacy code (optional): **ctx-context** "health check", then **ctx-dev** "fix health item H-1"
 ([docs/LEGACY-CODE.md](docs/LEGACY-CODE.md)). The health check never blocks anything: context, in-depth pages and
 diagrams can be created without it.
-For several repos, or to let an agent do the setup, see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) section 5.
+**Let an agent do the setup (recommended for several repos):** put the kit folder next to the repos, open the kit
+folder in VS Code (Copilot), Claude Code or Codex, and say "set up the kit". The kit ships its own setup agent
+(`ctx-setup`), so there is nothing to copy or point to first. Details: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
+section 5.
 
 ## Status
 
-4.0.0-beta.7, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
+4.0.0-beta.8, December 2026. Node 18 or newer; Windows, macOS and Linux. The kit's own tests: `bash tools/test-kit.sh`.
 MIT licence.

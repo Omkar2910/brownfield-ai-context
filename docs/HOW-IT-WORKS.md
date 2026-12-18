@@ -1,6 +1,6 @@
 # ctx kit 4.0: design and how it works
 
-Version 4.0.0-beta.7 (16 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
+Version 4.0.0-beta.8 (18 December 2026). This page is the reference for what kit 4.0 installs, how a story runs,
 and what each agent, skill and file does. How the context is created (the files, the questions, the levels) is in
 [CONTEXT-CREATION.md](CONTEXT-CREATION.md); legacy code and refactoring are in [LEGACY-CODE.md](LEGACY-CODE.md).
 
@@ -120,7 +120,21 @@ node kit/install.mjs ../my-repo --with ctx-plan-reviewer,ctx-external
 ```
 
 Or let the setup planner work out the commands: `node kit/setup.mjs` (it scans the folder, asks a few questions
-and runs the installer), or ask the agent `/ctx-setup`.
+and runs the installer).
+
+Or let an agent do it: put the kit folder next to the repos, open the kit folder in your coding agent and say
+"set up the kit". The kit folder has its own setup agent, found with no extra step:
+
+| Agent | What it finds in the kit folder | How you start it |
+| --- | --- | --- |
+| GitHub Copilot (VS Code) | `.github/agents/ctx-setup.agent.md`, `AGENTS.md` | pick the `ctx-setup` agent, or say "set up the kit" |
+| Claude Code | `.claude/skills/ctx-setup/`, `CLAUDE.md` (imports `AGENTS.md`) | `/ctx-setup`, or say "set up the kit" |
+| OpenAI Codex | `.agents/skills/ctx-setup/`, `AGENTS.md` | `$ctx-setup`, or say "set up the kit" |
+
+All three follow `kit/SETUP-AGENT.md` and run `kit/setup.mjs`, which scans the folder that holds the kit. These
+files serve only the kit folder; the installer never copies them into repos. The setup writes to the repos next
+to the kit folder, so the agent may ask for approval before it runs a command. After the install, the same guide
+is the `/ctx-setup` skill in every repo.
 
 After installing:
 1. Check it is wired up: `node .ai-kit/context-tools.cjs doctor`. In VS Code run "Chat: Open Customizations";

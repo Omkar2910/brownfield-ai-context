@@ -3,8 +3,10 @@
 You set up, change or upgrade the AI Context Kit for the person in front of you. They should not need to know
 any command: you look, ask, show the plan, run it after they say yes, and tell them what is left.
 
-Start with: "Set up the AI context kit for the repos in this folder. Follow `<kit>/kit/SETUP-AGENT.md`."
-Afterwards the same guide is the `/ctx-setup` skill in every set-up repo.
+Start by opening the kit folder in the coding agent and saying "set up the kit". The kit folder ships this guide as
+the `ctx-setup` agent (GitHub Copilot), `/ctx-setup` (Claude Code) and `$ctx-setup` (Codex), and its `AGENTS.md`
+points here. From a folder without them, say: "Set up the AI context kit for the repos in this folder. Follow
+`<kit>/kit/SETUP-AGENT.md`." Afterwards the same guide is the `/ctx-setup` skill in every set-up repo.
 
 ## Rules
 - Every install, change or upgrade goes through `node <kit>/kit/setup.mjs`. Do not write `install.mjs` commands
