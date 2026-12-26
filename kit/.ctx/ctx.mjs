@@ -98,7 +98,7 @@ function main() {
   if (cmd === 'done') {
     const pg = made(), r = G.done(root, cfg, ix(), history(root, cfg), cross(pg), text()); log({ ready: r.ready, refused: r.no.length });
     if (!r.ready) { say(`NOT FINISHED. ${r.no.length} to fix:`); r.no.forEach((n) => say(`- ${n}`)); if (r.rv.look?.length) { say('Also worth a look:'); r.rv.look.slice(0, 6).forEach((i) => say(`- ${i.file}  (${i.why[0]})`)); } process.exitCode = 1; return; }
-    say('READY FOR REVIEW. Text for the pull request:\n\n### Checks');
+    say(`READY FOR REVIEW${r.notTested ? ', BUT NOT TESTED. Tell the person first' : ''}. Text for the pull request:\n\n### Checks`);
     r.rep.ac.forEach((a) => say(`- ${a.text}: ${a.proof}`)); r.checks.forEach((c) => say(`- ${c.ok ? 'Passed' : 'Not passing'}: \`${c.run.slice(0, 160)}\`${c.tests != null ? ` (${c.tests} tests)` : ''}`));
     if (r.rep.assumed.length) { say('\n### Please confirm'); r.rep.assumed.forEach((a) => say(`- ${a}`)); }
     if (r.notes.length || r.rep.approved) { say('\n### Look at this first'); r.notes.forEach((n) => say(`- ${n}`)); if (r.rep.approved) say(`- Agreed before the change: ${r.rep.approved}`); if (r.rep.reviewed) say(`- Fresh review: ${r.rep.reviewed}`); }
@@ -113,6 +113,7 @@ function main() {
     if (!flags.has('--save')) return print(B.report(root, cfg, args), { q: args.join(' ') });
     const r = B.save(root, cfg, args); if (!r.exists) throw new Error(`There is no ${r.file} yet.`); r.bad.forEach((b) => say(`- ${b}`));
     if (r.held.length) say(`The code behind these changed: ${r.held.join(', ')}. Read it, correct the row, then name them: node .ctx/ctx.mjs rules --save "${r.held[0]}"`);
+    const still = r.rules.filter((x) => args.includes(x.id) && /^differs/i.test(x.status)).map((x) => x.id); if (still.length) say(`Still "differs": ${still.join(', ')}. Does the code now do what the person wanted? Then write that as the rule, take out "Wanted", and set "confirmed" with the same name.`);
     say(`${r.rules.length} rules, ${r.questions.length} open questions. ${r.bad.length ? 'Correct the lines above and run this again.' : 'The code behind them is saved in .ctx/rules.json.'}`); if (r.bad.length || r.held.length) process.exitCode = 1; return;
   }
   if (cmd === 'verify') {

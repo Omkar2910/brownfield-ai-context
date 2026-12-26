@@ -162,7 +162,7 @@ export function parseReport(text) {
 }
 
 export function done(root, cfg, ix, hist, cross, text) {
-  const rep = parseReport(text), rv = review(root, cfg, ix, hist, cross), no = [], notes = [...(cross?.notes || [])];
+  let untested = false; const rep = parseReport(text), rv = review(root, cfg, ix, hist, cross), no = [], notes = [...(cross?.notes || [])];
   const left = (k) => rep.left.find((l) => l.what === k || k.startsWith(l.what) || l.what.startsWith(k) || l.what.includes(path.posix.basename(k)));
   if (!rv.files.length) return { ready: false, no: ['No files were changed.'], notes, rep, rv, checks: [] };
   if (!rep.ac.length) no.push('No acceptance checks. Add one line for each: AC <what must be true> => <test file, or how you saw it>');
@@ -180,7 +180,7 @@ export function done(root, cfg, ix, hist, cross, text) {
   for (const c of checks) if (c.old) notes.push(`${c.name} was already failing before this change. Nothing new was added.`);
   const onlyText = rv.files.every((f) => !isCode(f));
   if (!checks.length) no.push(ev.length ? 'Files changed after the last check. Run: node .ctx/ctx.mjs check' : 'Nothing was checked. Run: node .ctx/ctx.mjs check');
-  else if (!okTests && !onlyText) { const l = left('check:tests'); if (l) notes.push(`No test passed on these files. Reason given: ${l.why}`); else no.push('No test passed on these files. Run the tests with: node .ctx/ctx.mjs check -- <test command>. If that is not possible: LEFT check:tests - <reason>'); }
+  else if (!okTests && !onlyText) { const l = left('check:tests'); if (l) { notes.push(`No test passed on these files. Reason given: ${l.why}`); untested = true; } else no.push('No test passed on these files. Run the tests with: node .ctx/ctx.mjs check -- <test command>. If that is not possible: LEFT check:tests - <reason>'); }
   const seen = loadState(root).before;
   if (/^(bug|fix)/.test(rep.kind) && !onlyText && !seen?.tests) { const l = left('check:before'); if (l) notes.push(`Not shown that the test fails on the old code. Reason given: ${l.why}`); else no.push('For a bug, show that the new test fails on the old code: node .ctx/ctx.mjs check --before -- <test command>. If that is not possible: LEFT check:before - <reason>'); }
   else if (seen?.tests) notes.push(`The new test fails on the old code: ${seen.tests.join(', ')}`);
@@ -190,7 +190,7 @@ export function done(root, cfg, ix, hist, cross, text) {
   if (rv.ask.length && !rep.approved) no.push(`${rv.ask[0]} is in an area where a person must agree first. Ask, then add: APPROVED <name, what they agreed to>`);
   if (rv.ask.length && !rep.reviewed) no.push('This area also needs a fresh review (ctx-reviewer). Then add: REVIEWED <result>');
   for (const f of rv.facts) if (isExpired(f, today())) notes.push(`Fact past its review date, check with ${f.owner}: ${f.rule}`);
-  const res = { ready: !no.length, no, notes, rep, rv, checks, tree };
+  const res = { notTested: untested, ready: !no.length, no, notes, rep, rv, checks, tree };
   saveState(root, { ...loadState(root), done: res.ready ? { tree, at: new Date().toISOString() } : null, refused: (loadState(root).refused || 0) + (res.ready ? 0 : 1) });
   return res;
 }

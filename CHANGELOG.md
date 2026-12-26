@@ -1,9 +1,11 @@
 # Changelog
 
-## 5.0.0-alpha.5
+## 5.0.0-alpha.6
 
 - **Likely files learn from earlier work.** `start` compares the request with earlier commit messages and moves the files of similar changes up. A screen's code, template and style are one line.
-- **Questions are asked with choices.** The skills name the question tool of Claude Code and of Copilot in VS Code. Without such a tool the person gets a numbered list.
+- **Questions are asked with choices.** The skills name the question tool of Claude Code and of Copilot in VS Code. Without such a tool the person gets a numbered list. That includes the yes to a plan. An answer to a rule question is saved without asking again.
+- **Rules page:** ranges of lines follow the code, a wish is written as "Wanted:" behind what the code does today, and a question that belongs to no rule is reported.
+- "Review this" starts the reviewer. `done` says `NOT TESTED` in its first line when no test ran.
 - **A picture of the API** in `api.md`: what callers ask for, the class that answers, what it uses, and other applications. All pictures share one colour for each kind of box, the overview of all applications has fewer lines, and Azure DevOps wikis can draw them (they do not know `flowchart`).
 - **More is read:** Cassandra and MongoDB tables, Entity Framework tables, the events of .NET message libraries, and endpoints from RAML and OpenAPI contracts. An endpoint that is only in the contract is listed as such.
 - API paths built from constants, several paths or methods in one annotation, and wildcard imports are read correctly. Large repositories are read much faster.

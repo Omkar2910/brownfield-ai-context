@@ -1,11 +1,13 @@
 ---
 name: ctx-work
-description: Make any change to this codebase - fix a bug, add or change a field or feature, clean up, speed up, upgrade, add a test, do a ticket or spec. Use it first, before reading code, whenever the person wants the code to behave or look different, also when the request is short or vague ("this page is slow", "need a new field here", "X does not work", a ticket number). Finds the right files, confirmed rules and other applications affected. Not for questions where nothing changes.
+description: Make any change to this codebase - fix a bug, add or change a field or feature, clean up, speed up, upgrade, add a test, do a ticket or spec, or review a change ("review this"). Use it first, before reading code, whenever the person wants the code to behave or look different, also when the request is short or vague ("this page is slow", "need a new field here", "X does not work", a ticket number). Finds the right files, confirmed rules and other applications affected. Not for questions where nothing changes.
 ---
 
 # Work
 
 No `.ctx` folder in the repository? Then it does not use the kit yet. Do the work as usual, without the `ctx.mjs` commands below, and say once, at the end, that "set this up" adds it.
+
+**Only a review is asked for?** Start the `ctx-reviewer` agent with the request, if you know it, and the changed files. Give its findings to the person, the most serious first, and change nothing. The steps below are for changes.
 
 The request can be a ticket, a detailed spec or one sentence. The steps are always the same. How much you do in each depends on the risk:
 a text change needs a minute, a change to money, access or a table needs all of it. With several repositories open, run the commands in the folder of the
@@ -19,14 +21,15 @@ repository you change.
    read whole catalogue pages.
 3. **Agree.** List what the request and the code leave open: exact result, empty or wrong input, existing data, who is allowed, other applications.
    Settle each from the code if you can. Ask the person only what would change the result: at most four questions in one message, each with two to four
-   options, your suggestion first, and what the code does today. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer. If nobody can answer, take the safest
+   options, your suggestion first, "I don't know" last, and what the code does today. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer. If nobody can answer, take the safest
    reading and record it as `ASSUMED`.
-   **Write a one-page plan and wait for a yes** when `start` says a person must agree, when a business rule changes, or when another application has to change
+   **Write a one-page plan and ask for a yes, again with choices (go ahead, change something, stop),** when `start` says a person must agree, when a business rule changes, or when another application has to change
    too. Follow `references/plan.md`. Otherwise go on.
 4. **Change.** Follow the code next to your change. Before you change a table, endpoint, event or shared class, run
    `node .ctx/ctx.mjs impact <files>`, or `impact <table.column>` to see where a column ends up.
 5. **Look around.** Run `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected. "Retest there" goes into the
    pull request. If the code behind a business rule changed, correct its row in `docs/catalog/rules.md` and run `rules --save <id>`.
+   Did you build what a "Wanted" in a rule asked for? Then the rule is what the code does now, and it is `confirmed`. A detail you built differently from the approved plan: ask before, not after.
 6. **Prove.** Run `node .ctx/ctx.mjs check`, or `check -- <command>`. It also updates `docs/catalog`. How to prove it depends on the kind:
 
    | Kind | Proof |
@@ -49,7 +52,7 @@ repository you change.
    ```
 
    It answers `NOT FINISHED` with a list, or `READY FOR REVIEW` with text for the pull request. An edit after a check means the check has to run
-   again. Never say the work is done without `READY FOR REVIEW`. After two failed repair rounds on the same point, stop and tell the person.
+   again. Never say the work is done without `READY FOR REVIEW`. `NOT TESTED` in that line is the first thing you tell the person. After two failed repair rounds on the same point, stop and tell the person.
 
 Finish with a short message: what changed, what you assumed, what to look at first. If a person corrected you, offer to save the rule with the
 `ctx-discover` skill. Do not push, merge or close a ticket yourself.

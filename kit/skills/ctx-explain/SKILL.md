@@ -1,6 +1,6 @@
 ---
 name: ctx-explain
-description: Answer a question about this codebase, with a file and line for every statement - what it does, how something works, where something is, who uses it, why an error appears. Use it for any such question, also a short one or a pasted error ("what does this repo do", "why is this failing", "where do we check X"). Nothing is changed. When the person also wants it fixed, use ctx-work.
+description: Answer a question about this codebase, with a file and line for every statement - what it does, how something works, where something is, who uses it, why an error appears. Use it for any such question, also a short one or a pasted error ("what does this repo do", "why is this failing", "where do we check X", "what breaks if I drop this column"). Nothing is changed. When the person also wants it fixed, use ctx-work.
 ---
 
 # Explain
