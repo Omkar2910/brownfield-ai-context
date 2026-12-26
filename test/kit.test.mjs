@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { KIT, repo, put, get, commit, ctx, inst, conf, g, SHOP, API } from './helpers.mjs';
 import { extract, cleanPath } from '../kit/.ctx/lib/index.mjs'; import { pathMatch } from '../kit/.ctx/lib/map.mjs';
-import { testCount } from '../kit/.ctx/lib/gate.mjs'; import { globRe } from '../kit/.ctx/lib/repo.mjs';
+import { testCount, shorten } from '../kit/.ctx/lib/gate.mjs'; import { globRe } from '../kit/.ctx/lib/repo.mjs';
 
 test('globs', () => {
   assert.ok(globRe('**/*.{spec,test}.{ts,js}').test('a/b.spec.ts')); assert.ok(globRe('**/*.ts').test('a.ts')); assert.ok(globRe('**/{test_*,*_test}.py').test('x/test_a.py')); assert.ok(!globRe('src/*.ts').test('src/a/b.ts'));
@@ -34,6 +34,10 @@ test('test counts: caches, logger plugins and empty runs', () => {
   assert.equal(testCount('> Task :a:compileTestJava NO-SOURCE\n> Task :a:test NO-SOURCE\nBUILD SUCCESSFUL'), 0);
   assert.equal(testCount('\x1b[1;32mSUCCESS: \x1b[39mExecuted 5 tests in 3.6s'), 5);
   assert.equal(testCount('Tests:       2 failed, 3 passed, 5 total'), 5);
+});
+test('long output keeps the lines that name a failure, and drops overwritten progress', () => {
+  const l = Array.from({ length: 200 }, (_, i) => (i === 100 ? 'late fee FAILED' : `line ${i}`)).join('\n'); assert.match(shorten(l), /late fee FAILED/); assert.ok(shorten(l).split('\n').length < 50);
+  assert.equal(shorten(Array.from({ length: 90 }, (_, i) => `Executed ${i}`).join('\n\x1b[1A\x1b[2K')), 'Executed 89');
 });
 test('check picks the tests that belong to the change, in one Gradle call, without helpers or integration tests', () => {
   const J = (n, p = 'src/main') => ({ [`${n}/build.gradle`]: '', [`${n}/${p}/java/x/${n}/Tax.java`]: `package x.${n};\npublic class Tax { }\n`, [`${n}/src/test/java/x/${n}/TaxTest.java`]: `package x.${n};\nclass TaxTest { Tax t; }\n` });
@@ -115,4 +119,14 @@ test('install: files or plugin, twice changes nothing, keeps edits and other set
   put(d, { '.claude/skills/ctx-work/SKILL.md': 'mine' }); assert.match(inst(d).out, /kept {4}\.claude\/skills\/ctx-work/); inst(d, '--force'); assert.notEqual(get(d, '.claude/skills/ctx-work/SKILL.md'), 'mine');
   inst(d, '--plugin', 'https://dev.azure.com/o/p/_git/kit', '--tools', 'claude,copilot'); assert.ok(!fs.existsSync(path.join(d, '.claude/skills'))|| !fs.existsSync(path.join(d, '.claude/skills/ctx-work/SKILL.md'))); const k = JSON.parse(get(d, '.claude/settings.json')); assert.equal(k.hooks, undefined); assert.deepEqual(k.extraKnownMarketplaces['ctx-kit'].source, { source: 'git', url: 'https://dev.azure.com/o/p/_git/kit' }); assert.equal(k.enabledPlugins['ctx@ctx-kit'], true);
   put(d, { '.ctx/facts/mine.md': FACT }); inst(d, '--remove'); assert.ok(!fs.existsSync(path.join(d, '.ctx/ctx.mjs'))); assert.ok(fs.existsSync(path.join(d, '.ctx/facts/mine.md'))); assert.deepEqual(JSON.parse(get(d, '.claude/settings.json')), { model: 'x' }); assert.doesNotMatch(get(d, 'AGENTS.md'), /ctx:start/);
+});
+
+test('start leads from words to the screen, and through the contract of another application to the code here', () => {
+  const p = product(); put(p.api, { 'src/main/java/o/api/Notice.java': 'package o.api;\npublic class Notice {\n  public enum Action { BLOCK, RELEASE }\n  private Action action;\n  private String comment;\n}\n',
+    'src/main/java/o/web/NoticeController.java': 'package o.web;\nimport org.springframework.web.bind.annotation.*;\n@RestController\npublic class NoticeController {\n  @GetMapping("/v1/orders/{id}/notices")\n  public java.util.List<Notice> notices(@PathVariable String id) { return null; }\n}\n' });
+  ctx(p.api, ['catalog']); commit(p.api, 'notices'); ctx(p.api, ['publish']);
+  put(p.web, { 'src/order/notice.service.ts': "export class NoticeService {\n  listNotices(id: string) {\n    return this.http.get(`/v1/orders/${id}/notices`);\n  }\n}\n", 'src/order/history.ts': "export const load = (s) => s.listNotices('1');\n", 'src/order/order.detail.component.html': '<h1>{{order.id}}</h1>\n' });
+  ctx(p.web, ['catalog']); commit(p.web, 'uses notices'); ctx(p.web, ['publish']); ctx(p.web, ['sync']);
+  const o = ctx(p.web, ['start', '-'], 'Show on the order page why it was blocked').out;
+  assert.match(o, /## Likely files\n- src\/order\/order\.detail\.component\.html {2}\(screen: order\)/); assert.match(o, /GET \/v1\/orders\/\{\}\/notices\. Notice: .*comment.*BLOCK, RELEASE.*Called here in src\/order\/notice\.service\.ts \(listNotices\), used by src\/order\/history\.ts/);
 });

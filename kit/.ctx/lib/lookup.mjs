@@ -39,6 +39,29 @@ export const readers = (cat, table) => cat.links.filter((r) => r.section === 'Ta
 export const callers = (cat, endpoint) => cat.links.filter((r) => r.section === 'Calls between applications' && r.cells.Of === cat.name && r.cells.Endpoint === endpoint);
 const readerLine = (r) => `- table ${r.cells.Table} is read directly by **${r.cells['Read by']}**: ${r.cells.Files}`;
 
+// From the words of the request to code in this repo, through the contract of another application:
+// a value or type there, the endpoints that carry it, and the files here that call them.
+function throughContracts(root, ix, cat, hits) {
+  const out = new Map(), named = hits.some((r) => r.boost); // an application named in the request comes before the others
+  for (const h of hits.filter((r) => r.app !== cat.name && (!named || r.boost) && ['Reference values in code', 'Types in the endpoints', 'Endpoints'].includes(r.section)).slice(0, 12)) {
+    const rs = cat.rows.filter((r) => r.app === h.app), types = rs.filter((r) => r.section === 'Types in the endpoints' && (r === h || (h.cells.Name && r.cells.File === h.cells.File && new RegExp(`: (?:\\w+<)?${h.cells.Name}\\b`).test(r.cells.Fields))));
+    for (const e of h.section === 'Endpoints' ? [h] : rs.filter((r) => r.section === 'Endpoints' && types.some((t) => new RegExp(`\\b${t.cells.Type}\\b`).test(`${r.cells.Takes} ${r.cells.Returns}`)))) {
+      const key = `${h.app} ${e.cells.Endpoint}`; if (out.has(key) || !cat.links.some((r) => r.section === 'Calls between applications' && r.cells.Of === h.app && r.cells['Called by'] === cat.name && r.cells.Endpoint === e.cells.Endpoint)) continue;
+      const here = [];
+      for (const [f, x] of Object.entries(ix.files)) for (const [v, p, line] of x.calls || []) if (`${v} ${p}` === e.cells.Endpoint && !isTest(f)) {
+        const above = read(root, f).split('\n').slice(0, line).reverse(), fn = above.map((l) => l.match(/^\s*(?:(?:public|private|protected|async|static|export|function|const)\s+)*(\w+)\s*(?:=\s*(?:async\s*)?)?\(.*[{>]\s*$/)?.[1]).find((n) => n && !/^(if|for|while|switch|catch|constructor)$/.test(n));
+        const by = fn ? git(root, ['grep', '-lF', '--untracked', '-e', `.${fn}(`]).split('\n').filter((u) => u && u !== f && ix.files[u] && !isTest(u)) : [];
+        here.push([f, fn, by.slice(0, 3)]);
+      }
+      const t = types.find((x) => new RegExp(`\\b${x.cells.Type}\\b`).test(`${e.cells.Takes} ${e.cells.Returns}`)); if (here.length) out.set(key, { app: h.app, end: e.cells.Endpoint, t, value: h.section === 'Reference values in code' ? h : null, here });
+    }
+  }
+  const lines = new Map(); // one line for each type, not for each endpoint
+  for (const o of out.values()) { const k = `${o.app} ${o.t?.cells.Type || o.end}`, l = lines.get(k) || { ...o, ends: [], at: [] }; l.ends.push(o.end); l.at.push(...o.here); lines.set(k, l); }
+  const place = (at) => [...new Set(at.map((x) => x[0]))].slice(0, 3).map((f) => { const m = at.filter((x) => x[0] === f); return `${f}${m[0][1] ? ` (${m.map((x) => x[1]).filter(Boolean).join(', ')})` : ''}${m.some((x) => x[2].length) ? `, used by ${[...new Set(m.flatMap((x) => x[2]))].slice(0, 4).join(', ')}` : ''}`; }).join('; ');
+  return [...lines.values()].slice(0, 3).map((l) => `- **${l.app}** ${l.ends.slice(0, 5).join(', ')}${l.t ? `. ${l.t.cells.Type}: ${l.t.cells.Fields.length > 260 ? `${l.t.cells.Fields.slice(0, 260)}...` : l.t.cells.Fields}` : ''}${l.value ? `. ${l.value.cells.Name}: ${l.value.cells.Values.slice(0, 120)}` : ''}. Called here in ${place(l.at)}`);
+}
+
 // Likely files: the words of the text in path and content, plus names, screen texts and quoted texts that point at one place.
 function likelyFiles(root, ix, text, limit) {
   const low = text.toLowerCase(), boost = new Map(), why = new Map(), add = (f, n, w) => { boost.set(f, (boost.get(f) || 0) + n); why.set(f, w); };
@@ -51,15 +74,19 @@ function likelyFiles(root, ix, text, limit) {
     for (const [k, v] of hits.sort((a, b) => b[1].length - a[1].length).slice(0, 8)) grep(k, 10, `shows "${v}"`, ['*.html', '*.ts', '*.tsx', '*.jsx', '*.vue', '*.js']);
   }
   for (const q of [...text.matchAll(/["'`]([^"'`\n]{5,80})["'`]|\b([a-z]+(?:[._-][a-z0-9]+){2,})\b/g)].map((m) => m[1] || m[2]).slice(0, 8)) grep(q, 11, `contains "${q.slice(0, 40)}"`);
+  // "on the customer page": the screens with that name, the detail page first.
+  const screens = [...low.matchAll(/\b([a-z]{3,}) (?:details? )?(?:page|screen|view|dialog|form|tab)\b/g)].flatMap((m) => ix.all.filter((f) => /\.(html|tsx|jsx|vue|svelte|cshtml)$/.test(f) && !isTest(f)).map((f) => ({ f, n: path.posix.basename(f).toLowerCase().split(/[.\-_]/).slice(0, -1).filter((x) => x !== 'component') })).filter((x) => x.n[0] === m[1])
+    .map((x) => ({ file: x.f, why: `screen: ${m[1]}`, r: (/^(details?|page|view|show)$/.test(x.n[1] || '') ? 0 : 2) + x.n.length + x.f.split('/').length / 10 })).sort((a, b) => a.r - b.r).slice(0, 2));
   const q = words(text), files = ix.all.filter((f) => ix.files[f] && isCode(f) && !isTest(f) && !/component-test/.test(f));
   const docs = files.map((f) => ({ f, boost: boost.get(f), t: [...words(f), ...words(path.posix.basename(f)), ...words(read(root, f).slice(0, 120_000).replace(/^\s*\/\*[\s\S]*?\*\//, ''))] }));
-  const top = rank(docs, q); return top.slice(0, limit).filter((d) => d.score > top[0].score * 0.3).map((d) => ({ file: d.f, why: why.get(d.f) || d.hit.slice(0, 5).join(', ') }));
+  const inPath = new Map(rank(files.map((f) => ({ f, t: words(f) })), q, 0.3, 0.6).map((d) => [d.f, d.score])); for (const d of docs) d.boost = (d.boost || 0) + (inPath.get(d.f) || 0) * 0.8; const top = rank(docs, q), seen = new Set(screens.map((x) => x.file)); return [...screens, ...top.slice(0, limit).filter((d) => d.score > top[0].score * 0.3).map((d) => ({ file: d.f, why: why.get(d.f) || d.hit.slice(0, 5).join(', ') })).filter((x) => !seen.has(x.file))];
 }
 
 export function start(root, cfg, ix, cat, facts, late, text) {
-  const files = likelyFiles(root, ix, text, 8), q = words(text), out = [];
+  const q = words(text), out = [];
+  const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Known debt', 'Values in the repository', 'Settings the code reads'].includes(r.section); }), q), best = all[0]?.score || 0;
+  const via = throughContracts(root, ix, cat, all), files = likelyFiles(root, ix, text, 8);
   const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
-  const all = rank(cat.rows.filter((r) => r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Known debt', 'Values in the repository', 'Settings the code reads'].includes(r.section)), q), best = all[0]?.score || 0;
   const own = all.filter((r) => r.app === cat.name && r.score > best * 0.45).slice(0, 8), other = all.filter((r) => r.app !== cat.name && r.score > best * 0.6).slice(0, 5);
   const tables = new Set(own.filter((r) => r.file === 'data.md' && r.sub).map((r) => r.sub)), mine = [...new Set(cat.rows.filter((r) => r.app === cat.name && r.section === 'Tables').map((r) => r.sub))];
   for (const x of files) { const s = read(root, x.file); for (const t of mine) if (s.includes(t)) tables.add(t); }
@@ -68,7 +95,7 @@ export function start(root, cfg, ix, cat, facts, late, text) {
   if (own.length) out.push('## Catalogue', ...own.map((r) => show(r, cat.name)), '');
   const n = neighbours(cat), direct = [...tables].flatMap((t) => readers(cat, t)).map(readerLine);
   out.push('## Other applications');
-  if (cat.links.length) out.push(`Uses: ${n.uses.join(', ') || 'none found'}.`, `Used by: ${n.usedBy.join(', ') || 'none found'}.`, ...direct, ...other.map((r) => show(r, cat.name)));
+  if (cat.links.length) out.push(`Uses: ${n.uses.join(', ') || 'none found'}.`, `Used by: ${n.usedBy.join(', ') || 'none found'}.`, ...direct, ...via, ...other.map((r) => show(r, cat.name)));
   const ask = files.map((x) => x.file).filter((f) => matchAny(f, cfg.ask)), old = files.map((x) => x.file).filter((f) => matchAny(f, cfg.legacy));
   if (ask.length) out.push('', `A person must agree to the plan before you change: ${ask.join(', ')}`); if (old.length) out.push('', `Old code, do not copy its style: ${old.join(', ')}`);
   return { out, files: files.length, own: own.length };

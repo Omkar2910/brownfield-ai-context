@@ -61,10 +61,12 @@ export function plan(root, cfg, ix, changed, { full = false } = {}) {
   return { cmds, missed, tests };
 }
 
-// The first and last part of long output, without colours and with long lines cut.
-function shorten(out, max = 40) {
-  const l = clean(out).split('\n').filter((x) => x.trim()).map((x) => (x.length > 260 ? `${x.slice(0, 260)}...` : x));
-  return l.length <= max ? l.join('\n') : [...l.slice(0, max / 2), `... ${l.length - max} lines left out ...`, ...l.slice(-max / 2)].join('\n');
+// The first and last part of long output, and the lines in between that name a failure. Progress lines that the tool itself overwrites are dropped.
+export function shorten(out, max = 40) {
+  let prev; do { prev = out; out = out.replace(/[^\n]*\n\x1b\[1A\x1b\[2K/g, ''); } while (out !== prev);
+  const l = clean(out).split('\n').filter((x) => x.trim()).map((x) => (x.length > 260 ? `${x.slice(0, 260)}...` : x)); if (l.length <= max) return l.join('\n');
+  const mid = l.slice(max / 2, -max / 2), bad = [...new Set(mid.filter((x) => /\b(FAIL(ED|URE)?|\w*Error|not ok)\b/.test(x)))].slice(0, 12);
+  return [...l.slice(0, max / 2), ...bad, `... ${mid.length - bad.length} lines left out ...`, ...l.slice(-max / 2)].join('\n');
 }
 
 export function check(root, cfg, ix, { full = false, custom = '', log = () => {} } = {}) {
