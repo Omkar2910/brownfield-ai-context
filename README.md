@@ -9,7 +9,7 @@ This kit gives them, and the people who use them, four things:
 | --- | --- | --- |
 | 1 | A **catalogue** of each application, made from its code: architecture picture, building blocks, endpoints, events, tables, settings | `docs/catalog/` in each repository |
 | 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | One shared Git repository per product, filled by the pipelines |
-| 3 | **Rules people confirmed**, each with an owner and a review date | `.ctx/facts/` in each repository |
+| 3 | **Business rules** with their place in the code, who confirmed them, and the open questions. Rules only people know, each with an owner and a review date | `docs/catalog/rules.md` and `.ctx/facts/` in each repository |
 | 4 | **Four commands**, three agents and three hooks that bring the right lines of 1 to 3 into the work, and check that it is finished | A plugin, or files in the repository |
 
 It is plain files in Git and one small program without dependencies. No server, no account, no AI inside the scripts. It needs Git and Node 20 or newer, and works with
