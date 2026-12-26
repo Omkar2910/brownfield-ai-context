@@ -37,10 +37,12 @@ export function pages(o) {
     section('What the scripts could not read', tbl(['What', 'Count'], o.unread)));
 
   out['api.md'] = page(`${n}: APIs`, 'Endpoints it offers and calls it makes.',
+    section('Overview', o.endpoints.length + o.calls.length ? 'From left to right: what callers ask for, the class that answers, what it uses, other applications.' : '', fence(D.apis(o))),
     section('Endpoints', tbl(['Endpoint', 'Takes', 'Returns', 'Access', 'File'], o.endpoints.map((e) => [`${e.verb} ${e.path}`, e.takes, e.returns, e.access, s(e.file)]))),
     section('Types in the endpoints', tbl(['Type', 'Fields', 'File'], o.types.map(([a, b, f]) => [a, b, s(f)]))),
     section('Client classes for other applications', tbl(['Operation', 'Endpoint', 'File'], o.clients.map((c) => [`${c.cls}.${c.method}`, `${c.verb} ${c.path}`, s(c.file)]))),
     section('Calls it makes', tbl(['Call', 'Base address', 'File', 'Used in'], o.calls.map((c) => [`${c.verb} ${c.path}`, c.target, s(c.file), c.usedIn.join(', ')]))),
+    section('In a contract, not found in the code', tbl(['Endpoint', 'File'], o.onlyContract.map((e) => [`${e.verb} ${e.path}`, s(e.file)]))),
     section('Specification files', tbl(['File'], o.specs.map((f) => [f]))));
 
   out['events.md'] = page(`${n}: events`, 'Messages it sends and listens to.',
@@ -54,7 +56,7 @@ export function pages(o) {
   const names = Object.keys(o.tables).sort();
   out['data.md'] = page(`${n}: data`, `Tables, what the columns mean, reference values and reports.${names.length ? ' "Personal data?" is a guess from the column name.' : ''}`,
     section('Data model', D.dataModel(o.tables).map(fence).join('\n\n')),
-    section('Tables', names.map((x) => { const t = o.tables[x]; return `### ${x}\n\n${t.entity ? `Class ${t.entity}, ${s(t.entityFile)}. ` : ''}${t.fromCode ? 'No migration creates it: read from the class.' : `Created in ${s(t.file)}.`}\n\n${tbl(['Column', 'Type', 'Required', 'Key', 'Field in code', 'Meaning', 'Personal data?'], cols(t).map(([c, v]) => [c, v.type, v.required ? 'yes' : '', key(t, c), v.field, v.note, PERSONAL.test(c) ? 'maybe' : '']))}`; }).join('\n\n')),
+    section('Tables', names.map((x) => { const t = o.tables[x]; return `### ${x}\n\n${t.entity ? `Class ${t.entity}, ${s(t.entityFile)}. ` : ''}${t.store === 'type' ? 'A type inside other tables. ' : t.store ? `${t.store}. ` : ''}${t.fromCode ? 'No migration creates it: read from the class.' : `Created in ${s(t.file)}.`}\n\n${tbl(['Column', 'Type', 'Required', 'Key', 'Field in code', 'Meaning', 'Personal data?'], cols(t).map(([c, v]) => [c, v.type, v.required ? 'yes' : '', key(t, c), v.field, v.note, PERSONAL.test(c) ? 'maybe' : '']))}`; }).join('\n\n')),
     section('Logic in the database', tbl(['Name', 'Kind', 'On', 'Reads', 'Writes', 'Calls', 'Called in', 'File'], o.routines.map((r) => [r.name, r.kind, r.on, r.reads.join(', '), r.writes.join(', '), r.calls.join(', '), files(r.calledIn), s(r.file)]))),
     section('Tables of other applications that are read here', tbl(['Table', 'Files'], o.foreignTables.map(([t, f]) => [t, files(f)]))),
     section('Reference values in the database', tbl(['Table', 'Columns', 'Values', 'File'], o.seeds.map(([a, b, c, f]) => [a, b, /passw|secret|token/i.test(b) ? '(hidden)' : c, s(f)]))),

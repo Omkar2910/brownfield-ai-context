@@ -1,4 +1,5 @@
 // The database as it is after all migrations: SQL files, Liquibase XML, and JPA classes where no migration creates the table.
+import { stores } from './stores.mjs';
 import path from 'node:path';
 
 const natural = (a, b) => path.posix.basename(a).localeCompare(path.posix.basename(b), 'en', { numeric: true }) || (a < b ? -1 : 1);
@@ -83,7 +84,7 @@ function liquibase(s, f, tables) {
 }
 
 const snake = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
-export function schema(main, text, ix) {
+export function schema(main, text, ix, consts) {
   const tables = {}, seeds = [], procs = []; let sqlNotRead = 0; const plain = /\.(sql|pls|plsql|pkb|pks|prc|fnc|trg)$/i;
   const files = main.filter((f) => plain.test(f) && /create\s+table|alter\s+table|insert\s+into|drop\s+table|comment\s+on|create\s+(?:or\s+\w+\s+)?(?:\w+\s+)?(?:view|proc|function|trigger|package)/i.test(text(f)) || /\.xml$/.test(f) && /<databaseChangeLog/.test(text(f))).sort(natural);
   for (const f of files) if (plain.test(f)) sqlNotRead += sql(text(f), f, tables, seeds, procs); else liquibase(text(f), f, tables);
@@ -97,6 +98,7 @@ export function schema(main, text, ix) {
       if (!known && /@(ManyToOne|OneToOne)\b/.test(m[1])) t.fk.push({ id: '', cols: [c], toClass: m[2].trim() });
     }
   }
+  if (consts) stores(main, text, ix, consts, tables);
   const byClass = new Map(Object.entries(tables).filter(([, t]) => t.entity).map(([n, t]) => [t.entity, n]));
   for (const t of Object.values(tables)) t.fk = t.fk.map((k) => (k.toClass ? { ...k, to: byClass.get(k.toClass) } : k)).filter((k) => k.to);
   // Tables that queries here read but that this repo does not create: probably owned by another application.

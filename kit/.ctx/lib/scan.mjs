@@ -1,5 +1,6 @@
 // Reads one repository into plain facts for the catalogue. No AI, no network, only what the code and its settings show.
 import path from 'node:path';
+import { contract, isContract } from './contract.mjs';
 import { read, listFiles, isTest, isCode } from './repo.mjs';
 import { buildIndex, cleanPath } from './index.mjs';
 import { schema } from './schema.mjs';
@@ -26,7 +27,7 @@ const SYSTEMS = [
   ['MongoDB', /com\.mongodb|data\.mongodb|['"]mongo(ose|db)['"]/], ['Cassandra', /com\.datastax|data\.cassandra/], ['SFTP', /com\.jcraft\.jsch|ssh2-sftp/],
 ];
 // File types that hold interfaces or logic the scripts do not read. They are counted and reported, never passed over in silence.
-const UNREAD = { '.raml': 'RAML', '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.jsp': 'JSP', '.swift': 'Swift', '.dart': 'Dart' };
+const UNREAD = { '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.jsp': 'JSP', '.swift': 'Swift', '.dart': 'Dart' };
 
 export function scan(root, cfg) {
   const ix = buildIndex(root, cfg), cat = cfg.catalog, folder = `${cat.folder}/`;
@@ -41,11 +42,11 @@ export function scan(root, cfg) {
   Object.assign(o, inventory(root, main, text), { stack: stack(main, text), libs: libraries(main, text) });
   o.modules = modules(main, text);
   o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => ({ name, file: f, kind: kindOf(name, f) })));
-  Object.assign(o, api(code, ix, text, cat));
+  Object.assign(o, api(code, ix, text, cat, main));
   o.uses = inHouse(code, ix, text);
   Object.assign(o, events(code, ix, text, cat, consts, o));
   Object.assign(o, settings(main, text, consts));
-  Object.assign(o, schema(main, text, ix));
+  Object.assign(o, schema(main, text, ix, consts));
   o.enums = code.flatMap((f) => enums(text(f), f));
   o.reports = reports(main, text, cat, ix, o.routines); for (const r of o.routines) r.calledIn = code.filter((f) => new RegExp(`\\b${r.name}\\b`, 'i').test(text(f)));
   o.systems = uniq(code.flatMap((f) => { const t = text(f).split('\n').filter((l) => l.length < 500 && /import|using|require|from/.test(l)).join('\n'); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
@@ -145,7 +146,7 @@ function method(s, line, access) {
   return { name: sig?.[2] || '', takes: (body || '').replace(/\s+/g, ' ').trim(), returns: !ret || /^(void|Void|\?|Object|return|new)$/.test(ret) ? '' : ret, access: uniq(rules).join('; ') };
 }
 
-function api(code, ix, text, cat) {
+function api(code, ix, text, cat, main) {
   const endpoints = [], clients = [], calls = []; let notRead = 0;
   for (const f of code) {
     const e = ix.files[f], s = text(f), who = targetName(s); notRead += e.unknown || 0;
@@ -153,14 +154,18 @@ function api(code, ix, text, cat) {
     const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(s);
     for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else calls.push({ verb: v, path: p, target: who, file: f, usedIn: usedIn(f, functionAt(s, l), code, ix, text) }); }
   }
+  // Contracts say what the application offers when the code is generated from them. A contract that no endpoint here fits may be the one of another application.
+  const plain = (p) => p.replace(/\{[^}]*\}/g, '{}').replace(/\/$/, '') || '/', have = new Set(endpoints.map((e) => `${e.verb} ${plain(e.path)}`)), contracts = main.filter((f) => /\.(raml|ya?ml|json)$/.test(f) && !/(^|\/)(node_modules|raml-util|target|build|dist)\//.test(f) && isContract(text(f)));
+  for (const f of contracts) for (const [v, p] of contract(f, text)) if (!have.has(`${v} ${plain(p)}`) && (!endpoints.length || !endpoints.some((e) => e.verb === v && (pathMatch(plain(p), e.path, []) || (e.path.length > 2 && plain(p).endsWith(e.path)))))) { have.add(`${v} ${plain(p)}`); (endpoints.contract ||= []).push({ verb: v, path: plain(p), file: f, takes: '', returns: '', access: '', name: '', contract: true }); }
+  if (!endpoints.length && endpoints.contract) endpoints.push(...endpoints.contract); const onlyContract = endpoints.some((e) => e.contract) ? [] : endpoints.contract || [];
   // A client class for our own endpoints is a library that other applications use. Any other client class is a call we make.
   const prefixes = uniq(code.flatMap((f) => [...text(f).matchAll(/@FeignClient\s*\([^)]*?path\s*=\s*"([^"]+)"/g)].map((m) => m[1])));
   for (const c of clients) c.own = endpoints.filter((e) => e.verb === c.verb || e.verb === 'ANY').map((e) => [pathMatch(c.path, e.path, prefixes), e.path]).filter(([n]) => n).sort((a, b) => b[0] - a[0])[0]?.[1];
   const offered = new Set(clients.filter((c) => c.own).map((c) => c.cls)); for (const c of clients) if (c.own) c.path = c.own;
   for (const c of clients) if (!offered.has(c.cls)) calls.push({ verb: c.verb, path: c.path, target: c.target, file: c.file });
-  const specs = [...ix.all].filter((f) => /\.(ya?ml|json)$/.test(f) && /openapi|swagger|asyncapi/i.test(f));
+  const specs = uniq([...contracts, ...[...ix.all].filter((f) => /\.(ya?ml|json)$/.test(f) && /openapi|swagger|asyncapi/i.test(f))]);
   const types = typeRows(endpoints.flatMap((e) => `${e.takes} ${e.returns}`.match(/\b[A-Z]\w+/g) || []), code, ix, text);
-  return { endpoints, clients: clients.filter((c) => offered.has(c.cls)), calls: uniq(calls), callsNotRead: notRead, specs, types };
+  return { endpoints, clients: clients.filter((c) => offered.has(c.cls)), calls: uniq(calls), callsNotRead: notRead, specs, types, onlyContract };
 }
 // The fields of the classes with these names.
 function typeRows(list, code, ix, text) {
@@ -187,7 +192,7 @@ function usedIn(f, fn, code, ix, text) {
 // The name of the base address in a file, for example ordersBaseUrl or @FeignClient(name = "orders").
 function targetName(s) {
   const m = s.match(/@FeignClient\s*\([^)]*?(?:name|value|url)\s*=\s*"\$?\{?([\w.-]+)/) || s.match(/@FeignClient\s*\(\s*"([\w.-]+)"/) || s.match(/@Inject\(\s*['"](\w+)['"]\s*\)[^,)]*(?:url|uri|host|base)/i) || s.match(/\b(?:environment|config|process\.env|settings)\.([\w.]*(?:url|uri|host|endpoint)\w*)/i) || s.match(/\b(\w+?(?:Base)?(?:Url|URL|Uri|_URL|_HOST))\b/);
-  return (m ? m[1] : '').replace(/[._-]?(service)?[._-]?(base)?[._-]?(url|uri|host|endpoint)$/i, '').replace(/^(this|base|api)$/i, '');
+  return (m ? m[1] : '').replace(/[._-]?(service)?[._-]?(base)?[._-]?(url|uri|host|endpoint)$/i, '').replace(/^(this|base|api|current|request|redirect|(get|set|is|to|has)[A-Z]\w*)$/, '');
 }
 
 // Classes from our own organisation that are not in this repo, with the methods used on them.
@@ -216,7 +221,18 @@ function events(code, ix, text, cat, consts, o) {
       const topic = own.topic && consts.get(`${k}.${own.topic}`) || (appName || o.name).replace(/\/(v\d+)$/, '-$1');
       sends.push([topic, v || ref, aliases(v, ref), f, method(s, s.slice(0, m.index).split('\n').length, []).returns.replace(/^String$/, 'text')]);
     }
-    for (const m of s.matchAll(/\b\w*(?:kafka|rabbit|jms|sns|sqs|bus|producer|publisher|streamBridge|eventBus)\w*\s*\.\s*(?:send|convertAndSend|publish|publishEvent|sendMessage|SendAsync|Publish)\s*\(\s*("[^"]*"|'[^']*'|[A-Z][\w.]+)((?:[^;()]|\((?:[^()]|\([^()]*\))*\))*)/gi)) { const ref = m[1].replace(/^'|'$/g, '"'), v = consts.resolve(ref, cls); sends.push([v || ref, '', ref[0] === '"' ? '' : ref, f, sentType(s, m[2])]); }
+    for (const m of s.matchAll(/\b\w*(?:kafka|rabbit|jms|sns|sqs|bus|producer|publisher|streamBridge|eventBus)\w*\s*\.\s*(?:send|convertAndSend|publish|publishEvent|sendMessage|SendAsync|Publish)\s*\(\s*("[^"]*"|'[^']*'|[A-Z][\w.]+)((?:[^;()]|\((?:[^()]|\([^()]*\))*\))*)/gi)) {
+      if (/publisher\w*\s*\.\s*publishEvent\s*\(/i.test(m[0])) continue; // stays inside the application
+      const ref = m[1].replace(/^'|'$/g, '"'), v = consts.resolve(ref, cls); if (v || ref[0] === '"') { sends.push([v || ref, '', ref[0] === '"' ? '' : ref, f, sentType(s, m[2])]); continue; }
+      // Not a text: an event object, or a name that is only known while the program runs.
+      const cl = eventClass(s, `${ref}${m[2]}`), set = s.match(new RegExp(`@Value\\(\\s*"(\\$\\{[^"]+)"\\s*\\)[^;=]*\\b${ref}\\b`))?.[1];
+      if (/Event$|Message$|Command$/.test(cl)) sends.push([cl, '', '', f, cl]); else if (/^[A-Z]/.test(ref) && ref.includes('.') && !/\.(builder|of|create)$/.test(ref)) sends.push([ref, '', ref, f, sentType(s, m[2])]); else if (!/^(event|evt|logEvt)/i.test(ref)) sends.push([set || `(set while running: ${ref})`, '', ref, f, sentType(s, m[2])]);
+    }
+    // Message libraries of .NET: the event is a class, and the class is the name on the bus.
+    if (/\.cs$/.test(f)) {
+      for (const m of s.matchAll(/\bnew\s+(\w+(?:IntegrationEvent|Event|Message|Command))\s*\(/g)) if (/IntegrationEvent$/.test(m[1]) || /\b(IBus|IPublishEndpoint|IMessageSession|IMessageBus|IEventBus|ISendEndpoint\w*|ServiceBusSender)\b/.test(s)) sends.push([m[1], '', '', f, m[1]]);
+      for (const m of s.matchAll(/\b(?:I\w*EventHandler|IConsumer|IHandleMessages|IMessageHandler)<(\w+)>/g)) if (/\b(class|record)\b/.test(s) && /[a-z]/.test(m[1]) && !/DomainEvent$/.test(m[1]) && !/\binterface\s+I\w*Handler/.test(s)) listens.push([m[1], '(all)', '', f, m[1]]);
+    }
     for (const m of s.matchAll(/@(Jms|Kafka|Rabbit|Sqs|Pulsar)Listener\s*\(((?:[^()]|\([^()]*\))*)\)/g)) {
       const d = arg(m[2], 'destination|topics|queues|value|queueNames') || (m[2].match(/^\s*("[^"]*")/) || [])[1] || '', e = arg(m[2], 'selector');
       const dv = d && consts.resolve(d, cls), ev = e && consts.resolve(e, cls);
@@ -230,6 +246,7 @@ function events(code, ix, text, cat, consts, o) {
 }
 
 // What a message carries: the class of the last argument of a send, and what a listener takes or turns the text into.
+function eventClass(s, a) { const n = a.match(/^new\s+(\w+)/)?.[1] || a.match(/^(\w+)\.builder/)?.[1]; if (n) return n; const v = a.match(/^@?(\w+)/)?.[1]; return (v && (s.match(new RegExp(`\\b${v}\\s*=\\s*new\\s+(\\w+)`)) || s.match(new RegExp(`\\b([A-Z]\\w*)(?:<[^;(){}]*>)?\\s+${v}\\b`)))?.[1]) || ''; }
 function sentType(s, args) {
   const a = args.split(',').pop().trim(), n = a.match(/^new\s+(\w+)/); if (n) return n[1]; const inner = a.match(/(?:toJson|writeValueAsString|stringify|serialize)\w*\(\s*(\w+)/)?.[1] || a.match(/^(\w+)$/)?.[1]; if (!inner || /^\d/.test(inner)) return '';
   const t = s.match(new RegExp(`\\b([A-Z]\\w*(?:<[^;(){}]*>)?)\\s+${inner}\\b`)); return t ? t[1].replace(/^String$/, 'text') : '';

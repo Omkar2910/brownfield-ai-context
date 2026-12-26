@@ -13,12 +13,12 @@ Every page is made from code and settings. "Partly" says what is still missing.
 | Technology stack | `application.md`: Technology, Libraries with versions | Yes |
 | Application dependency map | `product.md`: System overview, Links, Around each application | Yes |
 | Technical debt | `application.md`: Known debt (TODO, FIXME, deprecated) | Partly: end of support dates and a planned backlog are missing |
-| API catalogue | `api.md`: Endpoints with input, output and access, Types, Specification files | Yes |
+| API catalogue | `api.md`: Overview picture, Endpoints with input, output and access, Types, Specification files. RAML and OpenAPI contracts are read | Yes |
 | Integration architecture | `product.md`: System overview. `application.md`: Systems outside | Yes |
 | API dependencies | `product.md`: Calls between applications | Yes, with the screens or endpoints that use each call. Versions of our own libraries that differ. How often a call is made needs traffic data |
 | Events and messaging | `events.md` with picture. `product.md`: Events between applications | Yes, with the type of a message and its fields where the code names the class |
 | External systems | `application.md`: Systems outside | Partly: found from libraries and addresses in settings, without their contracts |
-| Database schema | `data.md`: Data model picture, Tables with keys, Logic in the database (procedures, functions, triggers, views) | Yes. SQL that is put together in code is not read |
+| Database schema | `data.md`: Data model picture, Tables with keys, Logic in the database (procedures, functions, triggers, views) | Yes, for SQL, Liquibase, JPA, Entity Framework, Cassandra and MongoDB. SQL that is put together in code is not read |
 | Data dictionary | `data.md`: Type, field in code, note from the database, guess for personal data | Partly: business meaning only where the database has notes or a rule says it |
 | Master and reference data | `data.md`: Reference values | Partly: which application is the master is a rule for people to confirm |
 | Analytics and reporting | `data.md`: Reports with fields and tables | Partly: formulas of measures are not read |

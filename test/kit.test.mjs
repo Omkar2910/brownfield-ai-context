@@ -71,8 +71,8 @@ test('catalogue: tables after all migrations, keys, notes, secrets and diagrams'
   assert.match(get(d, 'docs/catalog/api.md'), /POST \/v1\/orders\/\{\}\/cancel/); assert.match(get(d, 'docs/catalog/events.md'), /order-cancelled/);
 });
 test('catalogue: says what it could not read, and own annotations are learned from the settings', () => {
-  const A = 'package a;\npublic class C { @SendsOrderEvent(name = "x") void a() {} @SendsOrderEvent(name = "y") void b() {} }\n'.replace(/ @/g, '\n @'); const d = repo({ 'pom.xml': '<project/>', 'src/main/java/a/C.java': A, 'api/x.raml': '#%RAML' });
-  assert.match(ctx(d, ['catalog']).out, /RAML files are not read: 1/); assert.match(get(d, 'docs/catalog/application.md'), /@SendsOrderEvent is not known/);
+  const A = 'package a;\npublic class C { @SendsOrderEvent(name = "x") void a() {} @SendsOrderEvent(name = "y") void b() {} }\n'.replace(/ @/g, '\n @'); const d = repo({ 'pom.xml': '<project/>', 'src/main/java/a/C.java': A, 'api/x.proto': '#%RAML' });
+  assert.match(ctx(d, ['catalog']).out, /Protocol Buffers files are not read: 1/); assert.match(get(d, 'docs/catalog/application.md'), /@SendsOrderEvent is not known/);
   conf(d, { catalog: { events: [{ annotation: 'SendsOrderEvent', event: 'name' }] } }); assert.match(ctx(d, ['catalog']).out, /2 events sent/);
 });
 test('verify fails when the catalogue does not fit the code, and check repairs it', () => {
@@ -183,4 +183,24 @@ test('catalogue: what a message carries, and versions of our own libraries that 
 test('agents: three, they point to skills that exist, and are copied for both tools', () => {
   const d = repo(SHOP), names = fs.readdirSync(path.join(KIT, 'kit/agents')).sort(); assert.deepEqual(names, ['ctx-analyst.md', 'ctx-dev.md', 'ctx-reviewer.md']);
   for (const n of names) { assert.ok(fs.existsSync(path.join(d, '.claude/agents', n))); assert.ok(fs.existsSync(path.join(d, '.github/agents', n.replace('.md', '.agent.md')))); for (const m of get(KIT, `kit/agents/${n}`).matchAll(/`(ctx-[a-z]+)`/g)) assert.ok(names.includes(`${m[1]}.md`) || fs.existsSync(path.join(KIT, 'kit/skills', m[1], 'SKILL.md')), m[1]); }
+});
+test('reading: API paths from constants, contracts, tables without SQL, messages of .NET, and the API picture', () => {
+  const d = repo({
+    'src/main/java/a/Base.java': 'package a;\npublic class Base {\n  public static final String ROOT = "/api" + "/v2";\n}\n',
+    'src/main/java/a/OrderController.java': 'package a;\n@RestController\n@RequestMapping(path = Base.ROOT + "/orders", produces = {"application/json", "text/csv"})\npublic class OrderController {\n  @GetMapping(path = {"/{id}", "/by-id/{id}"}, headers = "X=(1)")\n  public String one() { return null; }\n  @RequestMapping(value = "/multi", method = {RequestMethod.GET, RequestMethod.HEAD})\n  public void multi() {}\n}\n',
+    'src/main/java/a/Roles.java': 'package a;\nimport com.datastax.driver.core.schemabuilder.SchemaBuilder;\nclass Roles {\n  static final String TABLE_NAME = "app_roles";\n  static final String ID = "identifier";\n  void build() {\n    SchemaBuilder.createType("app_right").ifNotExists().addColumn("path", DataType.text());\n    SchemaBuilder.createTable(TABLE_NAME)\n      .addPartitionKey(ID, DataType.text())\n      .addUDTListColumn("rights", SchemaBuilder.frozen("app_right"));\n  }\n}\n',
+    'src/main/java/a/Note.java': 'package a;\nimport org.springframework.data.mongodb.core.mapping.Document;\n@Document(collection = "notes")\npublic class Note {\n  @Id\n  private String id;\n  @Field("txt")\n  private String text;\n}\n',
+    'docs/api.raml': '#%RAML 1.0\ntitle: x\n/loans:\n  get:\n  /{loanId}:\n    delete:\n',
+    'net/Migrations/ShopModelSnapshot.cs': 'class S {\n        modelBuilder.Entity("Shop.Buyer", b =>\n            {\n                b.Property<int>("Id")\n                    .HasColumnType("integer");\n\n                b.HasKey("Id");\n\n                b.ToTable("buyers", "shop");\n            });\n\n        modelBuilder.Entity("Shop.Order", b =>\n            {\n                b.Property<int>("Id")\n                    .HasColumnType("integer");\n\n                b.Property<int?>("BuyerId")\n                    .HasColumnType("integer");\n\n                b.HasKey("Id");\n\n                b.ToTable("orders", "shop");\n            });\n\n        modelBuilder.Entity("Shop.Order", b =>\n            {\n                b.HasOne("Shop.Buyer", null)\n                    .WithMany()\n                    .HasForeignKey("BuyerId");\n            });\n}\n',
+    'net/OrderPaidIntegrationEventHandler.cs': 'public class OrderPaidIntegrationEventHandler(IEventBus bus) : IIntegrationEventHandler<OrderPaidIntegrationEvent>\n{\n  public Task Handle(OrderPaidIntegrationEvent e) => bus.PublishAsync(new OrderShippedIntegrationEvent(e.Id));\n}\n',
+  });
+  ctx(d, ['catalog']); const api = get(d, 'docs/catalog/api.md'), data = get(d, 'docs/catalog/data.md'), ev = get(d, 'docs/catalog/events.md');
+  for (const p of ['GET /api/v2/orders/{}', 'GET /api/v2/orders/by-id/{}', 'HEAD /api/v2/orders/multi']) assert.ok(api.includes(`| ${p} |`), p); assert.match(api, /In a contract, not found in the code[\s\S]*\| GET \/loans \| api\.raml \|\n\| DELETE \/loans\/\{\} \|/);
+  assert.match(api, /flowchart LR\n {2}r0\(\["\/api\/v2\/orders<br\/>GET 3, HEAD 1"\]\):::in\n {2}c0\["OrderController"\]:::own/);
+  assert.match(data, /### app_roles\n\nCassandra\.[\s\S]*\| identifier \| text \|[^\n]*primary key[\s\S]*\| rights \| list<app_right> \|[^\n]*to app_right/); assert.match(data, /### notes\n\nClass Note[^\n]*MongoDB[\s\S]*\| txt \| String \|/); assert.match(data, /buyers \|\|--o\{ orders : "buyerid"/);
+  assert.match(ev, /\| OrderShippedIntegrationEvent \|[\s\S]*Listens to[\s\S]*\| \(all\) \| OrderPaidIntegrationEvent \|/);
+});
+test('lookup: files of an earlier change with similar words come up, and screen parts are one line', () => {
+  const d = repo({ 'src/late/x-view.component.ts': 'export class XView {}\n', 'src/late/x-view.component.html': '<b>Overdue notice</b>\n', 'src/other/zeta.ts': 'export const q = 1;\n', 'src/other/omega.ts': 'export const w = 1;\n' });
+  put(d, { 'src/other/zeta.ts': 'export const q = 2;\n' }); commit(d, 'Send the reminder letter earlier'); const o = ctx(d, ['start', 'The reminder letter comes too late']).out; assert.match(o, /src\/other\/zeta\.ts {2}\(changed for "Send the reminder letter earlier"\)/); assert.doesNotMatch(o, /omega/);
 });

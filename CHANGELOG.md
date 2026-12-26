@@ -4,6 +4,8 @@
 
 - **Likely files learn from earlier work.** `start` compares the request with earlier commit messages and moves the files of similar changes up. A screen's code, template and style are one line.
 - **Questions are asked with choices.** The skills name the question tool of Claude Code and of Copilot in VS Code. Without such a tool the person gets a numbered list.
+- **A picture of the API** in `api.md`: what callers ask for, the class that answers, what it uses, and other applications. All pictures share one colour for each kind of box.
+- **More is read:** Cassandra and MongoDB tables, Entity Framework tables, the events of .NET message libraries, and endpoints from RAML and OpenAPI contracts. An endpoint that is only in the contract is listed as such.
 - API paths built from constants, several paths or methods in one annotation, and wildcard imports are read correctly. Large repositories are read much faster.
 
 ## 5.0.0-alpha.4
