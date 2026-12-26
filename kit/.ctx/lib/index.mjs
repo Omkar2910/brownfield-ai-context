@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listFiles, readJson, writeJson, stateDir, git, isTest } from './repo.mjs';
 
-const VERSION = 8;
+const VERSION = 9;
 const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
@@ -44,43 +44,44 @@ function stringExpr(src, i) {
   return lit ? out : null;
 }
 
-const constIn = (src, name) => { const m = src.match(new RegExp(`\\b${name}\\s*(?::\\s*\\w+)?\\s*=\\s*["'\`]([^"'\`]*)["'\`]`)); return m ? m[1] : null; };
-// A path in an annotation: "text", CONST, Other.CONST, "a" + CONST, or { "a", "b" }. Constants of other files stay as %Name% until all files are read.
-const annVal = (args, src) => {
-  if (!args) return [''];
-  const named = args.match(/\b(?:value|path)\s*=\s*([\s\S]*)$/), s = (named ? named[1] : /^\s*\w+\s*=/.test(args) ? '' : args).trim();
-  if (!s) return [''];
-  const one = (e) => { let out = ''; for (const t of e.match(/"(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*/g) || []) { if (t[0] === '"') out += t.slice(1, -1); else out += constIn(src, t.split('.').pop()) ?? `%${t}%`; } return out; };
-  if (s[0] === '{') return s.slice(1, s.indexOf('}', s.lastIndexOf('"')) >>> 0).split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(one);
-  let d = 0, q = false, i = 0; for (; i < s.length; i++) { if (s[i] === '"') q = !q; if (q) continue; if (s[i] === ',' && !d) break; if (s[i] === '(') d++; if (s[i] === ')') d--; }
-  return [one(s.slice(0, i))];
+// Annotation arguments may hold brackets inside strings or one level of nested brackets.
+const STR = '"(?:[^"\\\\\\n]|\\\\.)*"', ARGS = `\\(((?:${STR}|[^()"]|\\((?:${STR}|[^()"])*\\))*)\\)`;
+const anno = (names, flags = 'g') => new RegExp(`@(?:[a-z][\\w]*\\.)*(${names})\\b(?!\\s*\\.)\\s*(?:${ARGS})?`, flags);
+// Splits at commas that are not inside a string or a bracket.
+const split = (s) => { const out = []; let d = 0, q = false, from = 0; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === '"') q = false; } else if (c === '"') q = true; else if ('({['.includes(c)) d++; else if (')}]'.includes(c)) d--; else if (c === ',' && !d) { out.push(s.slice(from, i)); from = i + 1; } } out.push(s.slice(from)); return out.map((x) => x.trim()).filter(Boolean); };
+const strExpr = (e) => (e.match(/"(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*/g) || []).map((t) => (t[0] === '"' ? t.slice(1, -1) : `%${t}%`)).join('');
+// A path in an annotation: "text", CONST, Other.CONST, "a" + CONST, or { "a", "b" }. Constants stay as %Name% until all files are read.
+const annVal = (args) => {
+  const parts = split(args || ''), named = parts.map((x) => x.match(/^(\w+)\s*=\s*([\s\S]*)$/)), v = named.find((m) => m && /^(value|path)$/.test(m[1])), e = v ? v[2] : parts.length && !named[0] ? parts[0] : '';
+  return !e ? [''] : e[0] === '{' ? split(e.slice(1, e.lastIndexOf('}'))).map(strExpr) : [strExpr(e)];
 };
 
 function jvm(src, f, r) {
   r.pkg = (src.match(/^\s*package\s+([\w.]+)/m) || [])[1] || '';
-  r.imports = uniq([...src.matchAll(/^\s*import\s+(?:static\s+)?([\w.]+)/gm)].map((m) => m[1]));
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, (m) => ' '.repeat(m.length));
+  r.imports = uniq([...src.matchAll(/^\s*import\s+(?:static\s+)?([\w.]+)/gm)].map((m) => m[1].replace(/\.$/, '')));
+  const code = src.replace(/"""[\s\S]*?"""/g, (m) => `"${m.slice(2, -2).replace(/[^\n]/g, ' ')}"`).replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, (m) => ' '.repeat(m.length));
   r.decl = uniq([...code.matchAll(/\b(?:class|interface|enum|record|object)\s+([A-Z]\w*)/g)].map((m) => m[1]));
   r.refs = uniq([...code.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((m) => m[0])).filter((n) => !r.decl.includes(n));
-  for (const m of src.matchAll(/\bString\s+([A-Z_a-z]\w*)\s*=\s*"([^"\n]*)"\s*;/g)) if (m[2].length < 80 && (m[2].includes('/') || /path|url|id$|resource/i.test(m[1]))) r.consts.push([m[1], m[2]]);
+  // String constants with the class they are in, also when they are put together from other constants.
+  const types = [...code.matchAll(/\b(?:class|interface|enum|record)\s+([A-Z]\w*)/g)];
+  for (const m of code.matchAll(/\bString\s+([A-Z_a-z]\w*)\s*=\s*((?:"(?:[^"\\\n]|\\.)*"|[\w.\s+])+);/g)) { const e = strExpr(m[2]); if (e.length < 160 && (/[/%]/.test(e) || /path|url|id$|resource/i.test(m[1]) || /@\w*(?:Mapping|Path|Exchange)\b/.test(code))) r.consts.push([m[1], e, types.filter((t) => t.index < m.index).pop()?.[1] || '']); }
   r.supers = uniq([...code.matchAll(/\b(?:implements|extends)\s+([^{]+)\{/g)].flatMap((m) => m[1].match(/\b[A-Z]\w+/g) || []));
-  if (/@(Path|RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|FeignClient|HttpExchange|GetExchange|PostExchange)\b/.test(code)) {
+  if (/@(?:[a-z]\w*\.)*(Path|RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|FeignClient|HttpExchange|GetExchange|PostExchange)\b/.test(code)) {
     const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(code);
     const head = code.search(/\b(class|interface|record)\s+[A-Z]/);
     const top = head < 0 ? '' : code.slice(0, head);
-    const cls = top.match(/@(?:Path|RequestMapping|HttpExchange)\s*\(([^)]*)\)/);
-    const fc = top.match(/@FeignClient\s*\(([^)]*)\)/);
-    const roots = cls ? annVal(cls[1], code) : fc && /path\s*=\s*"([^"]*)"/.test(fc[1]) ? [fc[1].match(/path\s*=\s*"([^"]*)"/)[1]] : [''];
+    const cls = top.match(anno('Path|RequestMapping|HttpExchange', '')), fc = top.match(anno('FeignClient', ''));
+    const roots = cls ? annVal(cls[2]) : fc && /path\s*=\s*"([^"]*)"/.test(fc[2]) ? [fc[2].match(/path\s*=\s*"([^"]*)"/)[1]] : [''];
     const body = head < 0 ? code : code.slice(head), off = Math.max(head, 0);
     const add = (method, sub, at) => { for (const a of roots) for (const b of sub) (feign ? r.calls : r.serves).push([method, join(a, b), lineAt(src, at)]); };
-    for (const m of body.matchAll(/@(Get|Post|Put|Delete|Patch)(?:Mapping|Exchange)\b\s*(\([^)]*\))?/g)) add(m[1].toUpperCase(), annVal(m[2]?.slice(1, -1), code), off + m.index);
-    for (const m of body.matchAll(/@RequestMapping\s*\(([^)]*)\)/g)) add((m[1].match(/RequestMethod\.(\w+)/) || [, 'ANY'])[1], annVal(m[1], code), off + m.index);
-    if (cls && /@Path\b/.test(top)) for (const m of body.matchAll(/@(GET|POST|PUT|DELETE|PATCH)\b/g)) {
+    for (const m of body.matchAll(anno('(?:Get|Post|Put|Delete|Patch)(?:Mapping|Exchange)'))) add(m[1].replace(/Mapping|Exchange/, '').toUpperCase(), annVal(m[2]), off + m.index);
+    for (const m of body.matchAll(anno('RequestMapping'))) for (const v of ((split(m[2] || '').find((x) => /^method\s*=/.test(x)) || 'ANY').replace(/^method\s*=/, '').match(/\b[A-Z]{3,}\b/g) || ['ANY'])) add(v, annVal(m[2]), off + m.index);
+    if (cls && /@(?:[a-z]\w*\.)*Path\b/.test(top)) for (const m of body.matchAll(/@(GET|POST|PUT|DELETE|PATCH)\b/g)) {
       // JAX-RS: the @Path of this method sits in the same block of annotations.
       const a = Math.max(body.lastIndexOf(';', m.index), body.lastIndexOf('}\n', m.index), body.indexOf('{'));
       const rest = body.slice(m.index); const end = rest.search(/\b(public|private|protected)\b|\)\s*\{|;\s*\n/);
-      const p = `${body.slice(a, m.index)}${rest.slice(0, end < 0 ? 400 : end)}`.match(/@Path\s*\(([^)]*)\)/);
-      add(m[1], p ? annVal(p[1], code) : [''], off + m.index);
+      const p = `${body.slice(a, m.index)}${rest.slice(0, end < 0 ? 400 : end)}`.match(anno('Path', ''));
+      add(m[1], p ? annVal(p[2]) : [''], off + m.index);
     }
   }
   for (const m of code.matchAll(/\b(getForObject|getForEntity|postForObject|postForEntity|exchange|patchForObject)\s*\(/g)) {
@@ -190,12 +191,17 @@ export function buildIndex(root, cfg, { cache = true } = {}) {
   resolveConsts(files);
   return { root, all, files, ...link(root, files, all) };
 }
+// Puts the text of string constants into paths. A constant is looked up in its own class, then in static imports, then by class name, then by a name that has one value everywhere.
 function resolveConsts(files) {
-  let by; const get = (n) => {
-    if (!by) { by = new Map(); for (const e of Object.values(files)) for (const [k, v] of e.consts || []) { by.set(`${(e.decl || [])[0]}.${k}`, v); by.set(k, by.has(k) && by.get(k) !== v ? '{}' : v); } }
-    return by.get(n) ?? by.get(n.split('.').slice(-2).join('.')) ?? by.get(n.split('.').pop()) ?? '{}';
+  const need = Object.values(files).filter((e) => ['serves', 'calls'].some((k) => e[k]?.some((x) => x[1].includes('%')))); if (!need.length) return;
+  const by = new Map(), bare = new Map(); for (const e of Object.values(files)) for (const [k, v, c] of e.consts || []) { by.set(`${c}.${k}`, { v, c, e }); bare.set(k, bare.has(k) && bare.get(k)?.v !== v ? null : { v, c, e }); }
+  const find = (n, c, e) => {
+    const p = n.split('.'), k = p.at(-1); if (p.length > 1) return by.get(p.slice(-2).join('.'));
+    const own = [c, ...(e.decl || []), ...(e.supers || [])].map((x) => by.get(`${x}.${k}`)).find(Boolean); if (own) return own;
+    const st = (e.imports || []).map((i) => i.split('.')).map((i) => (i.at(-1) === k ? by.get(`${i.at(-2)}.${k}`) : by.get(`${i.at(-1)}.${k}`))).find(Boolean); return st || bare.get(k);
   };
-  for (const e of Object.values(files)) for (const k of ['serves', 'calls']) if (e[k]?.some((x) => x[1].includes('%'))) e[k] = e[k].map(([v, p, l]) => [v, cleanPath(p.replace(/%([\w.]+)%/g, (m, n) => get(n))), l]);
+  const fill = (s, c, e, d = 0) => s.replace(/%([\w.]+)%/g, (m, n) => { const h = d < 6 && find(n, c, e); return h ? fill(h.v, h.c, h.e, d + 1) : '{}'; });
+  for (const e of need) for (const k of ['serves', 'calls']) if (e[k]) e[k] = e[k].map(([v, p, l]) => [v, p.includes('%') ? cleanPath(fill(p, (e.decl || [])[0], e)) : p, l]);
 }
 
 // Edges: uses[f] = files f depends on; usedBy = the reverse.
@@ -250,5 +256,11 @@ export function history(root, cfg, head = 'HEAD') {
   if (old?.id === id && old.n === n) return old;
   const commits = git(root, ['log', '--no-merges', '--no-renames', '--name-only', '--format=%x01', '-n', String(n), head]).split('\x01').slice(1).map((c) => c.split('\n').filter(Boolean)).filter((c) => c.length);
   const h = { id, n, commits }; writeJson(cf, h); return h;
+}
+// Earlier changes with their message: what was asked then, and which files it took.
+export function past(root, cfg, head = 'HEAD') {
+  const id = git(root, ['rev-parse', head]).trim(), n = cfg.limits.historyCommits, cf = `${stateDir(root)}/past.json`, old = readJson(cf); if (old?.id === id && old.n === n) return old.commits;
+  const commits = git(root, ['log', '--no-merges', '--no-renames', '--name-only', '--format=%x01%h%x02%s%x02%b%x02', '-n', String(n), head]).split('\x01').slice(1).map((c) => { const [h, s, b, f] = c.split('\x02'); return { h, s, b: b.slice(0, 400), f: (f || '').split('\n').filter(Boolean) }; }).filter((c) => c.f.length && c.f.length <= 25);
+  writeJson(cf, { id, n, commits }); return commits;
 }
 export { isTest };

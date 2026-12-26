@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { git, read, isTest, isCode, matchAny } from './repo.mjs';
 import { functionAt } from './scan.mjs';
+import { past } from './index.mjs';
 import { rows, PAGE_FILES } from './pages.mjs';
 import { readApps } from './product.mjs';
 import { load, statusText } from './rules.mjs';
@@ -65,8 +66,9 @@ function throughContracts(root, ix, cat, hits) {
   return [...lines.values()].slice(0, 3).map((l) => `- **${l.app}** ${l.ends.slice(0, 5).join(', ')}${l.t ? `. ${l.t.cells.Type}: ${l.t.cells.Fields.length > 260 ? `${l.t.cells.Fields.slice(0, 260)}...` : l.t.cells.Fields}` : ''}${l.value ? `. ${l.value.cells.Name}: ${l.value.cells.Values.slice(0, 120)}` : ''}. Called here in ${place(l.at)}`);
 }
 
+const PAST = { n: 12, weight: 8 }; // set on the history of two products, then tried on others
 // Likely files: the words of the text in path and content, plus names, screen texts and quoted texts that point at one place.
-function likelyFiles(root, ix, text, limit) {
+function likelyFiles(root, ix, text, limit, cfg, before) {
   const low = text.toLowerCase(), boost = new Map(), why = new Map(), add = (f, n, w) => { boost.set(f, (boost.get(f) || 0) + n); why.set(f, w); };
   const names = new Set([...text.matchAll(/\b[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+\b|\b[\w-]+(?:\.[\w-]+)+\b|\b[a-z]+(?:[A-Z][a-z0-9]+)+\b/g)].map((m) => m[0]));
   for (const n of names) for (const [f, e] of Object.entries(ix.files)) if ((e.decl || []).includes(n) || path.posix.basename(f) === n) add(f, 14, `named in the text: ${n}`);
@@ -82,13 +84,22 @@ function likelyFiles(root, ix, text, limit) {
     .map((x) => ({ file: x.f, why: `screen: ${m[1]}`, r: (/^(details?|page|view|show)$/.test(x.n[1] || '') ? 0 : 2) + x.n.length + x.f.split('/').length / 10 })).sort((a, b) => a.r - b.r).slice(0, 2));
   const q = words(text), files = ix.all.filter((f) => ix.files[f] && isCode(f) && !isTest(f) && !/component-test/.test(f));
   const docs = files.map((f) => ({ f, boost: boost.get(f), t: [...words(f), ...words(path.posix.basename(f)), ...words(read(root, f).slice(0, 120_000).replace(/^\s*\/\*[\s\S]*?\*\//, ''))] }));
-  const inPath = new Map(rank(files.map((f) => ({ f, t: words(f) })), q, 0.3, 0.6).map((d) => [d.f, d.score])); for (const d of docs) d.boost = (d.boost || 0) + (inPath.get(d.f) || 0) * 0.8; const top = rank(docs, q), seen = new Set(screens.map((x) => x.file)); return [...screens, ...top.slice(0, limit).filter((d) => d.score > top[0].score * 0.3).map((d) => ({ file: d.f, why: why.get(d.f) || d.hit.slice(0, 5).join(', ') })).filter((x) => !seen.has(x.file))];
+  const inPath = new Map(rank(files.map((f) => ({ f, t: words(f) })), q, 0.3, 0.6).map((d) => [d.f, d.score])); for (const d of docs) d.boost = (d.boost || 0) + (inPath.get(d.f) || 0) * 0.8; 
+  // Earlier changes that were asked for in similar words, and the files they took.
+  const done = rank(past(root, cfg, before).map((c) => ({ c, t: [...words(c.s), ...words(c.s), ...words(c.b)] })), q).slice(0, PAST.n), vote = new Map(); for (const d of done) for (const f of d.c.f) if (ix.files[f]) { const v = vote.get(f) || vote.set(f, { n: 0, s: d.c.s }).get(f); v.n += d.score / done[0].score / Math.log2(d.c.f.length + 1); }
+  for (const d of docs) if (vote.has(d.f)) d.boost += PAST.weight * vote.get(d.f).n;
+  const top = rank(docs, q);
+  // A screen is one thing for a person: its code, template and style are one line.
+  const seen = new Set(screens.map((x) => x.file)), one = new Map(), key = (f) => f.replace(/\.[^./]+$/, ''), reason = (d) => { const v = vote.get(d.f); return why.get(d.f) || `${d.hit.slice(0, 5).join(', ')}${v && v.n > 0.25 ? `${d.hit.length ? '; ' : ''}changed for "${v.s.slice(0, 70)}"` : ''}`; };
+  for (const x of screens) one.set(key(x.file), x);
+  for (const d of top) { if (d.score <= top[0].score * 0.3) break; if (seen.has(d.f)) continue; const o = one.get(key(d.f)); if (o) { if (!(o.also ||= []).includes(path.posix.extname(d.f))) o.also.push(path.posix.extname(d.f)); continue; } if (one.size >= limit) continue; one.set(key(d.f), { file: d.f, why: reason(d) }); }
+  return [...one.values()];
 }
 
-export function start(root, cfg, ix, cat, facts, late, text) {
+export function start(root, cfg, ix, cat, facts, late, text, { before } = {}) {
   const q = words(text), out = [];
   const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Known debt', 'Values in the repository', 'Settings the code reads'].includes(r.section); }), q), best = all[0]?.score || 0;
-  const via = throughContracts(root, ix, cat, all), files = likelyFiles(root, ix, text, 8);
+  const via = throughContracts(root, ix, cat, all), files = likelyFiles(root, ix, text, 8, cfg, before);
   const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
   const own = all.filter((r) => r.app === cat.name && r.file !== 'rules.md' && r.score > best * 0.45).slice(0, 8), theirs = all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), other = [...theirs, ...all.filter((r) => r.app !== cat.name && r.file !== 'rules.md' && r.score > best * 0.6).slice(0, 5)];
   const tables = new Set(own.filter((r) => r.file === 'data.md' && r.sub).map((r) => r.sub)), mine = [...new Set(cat.rows.filter((r) => r.app === cat.name && r.section === 'Tables').map((r) => r.sub))];
@@ -100,7 +111,7 @@ export function start(root, cfg, ix, cat, facts, late, text) {
   const biz = [...match, ...beside].map(ruleLine), asks = page.questions.filter((x) => biz.some((l) => l.includes(`open question ${x.id})`) || l.includes(`open question ${x.id};`))).map((x) => `- ${x.id}: ${x.text}${x.options ? ` Options: ${x.options}` : ''}`);
   if (rules.length) out.push('## Rules that people confirmed', ...cap(rules, 8), '');
   if (biz.length) out.push('## Business rules in the code', ...biz, ...(asks.length ? ['Open questions for a person:', ...asks] : []), '');
-  out.push('## Likely files', ...(files.length ? files.map((x) => `- ${x.file}  (${x.why})`) : ['- no match: search the code yourself']), '');
+  out.push('## Likely files', ...(files.length ? files.map((x) => `- ${x.file}${x.also ? ` and ${x.also.join(', ')}` : ''}  (${x.why})`) : ['- no match: search the code yourself']), '');
   if (own.length) out.push('## Catalogue', ...own.map((r) => show(r, cat.name)), '');
   const n = neighbours(cat), direct = [...tables].flatMap((t) => readers(cat, t)).map(readerLine);
   out.push('## Other applications');

@@ -19,7 +19,7 @@ repository you change.
    read whole catalogue pages.
 3. **Agree.** List what the request and the code leave open: exact result, empty or wrong input, existing data, who is allowed, other applications.
    Settle each from the code if you can. Ask the person only what would change the result: at most four questions in one message, each with two to four
-   options, your suggestion first, and what the code does today. If your tool can show choices to click, use that. If nobody can answer, take the safest
+   options, your suggestion first, and what the code does today. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer. If nobody can answer, take the safest
    reading and record it as `ASSUMED`.
    **Write a one-page plan and wait for a yes** when `start` says a person must agree, when a business rule changes, or when another application has to change
    too. Follow `references/plan.md`. Otherwise go on.

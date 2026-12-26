@@ -48,7 +48,7 @@ export function scan(root, cfg) {
   Object.assign(o, schema(main, text, ix));
   o.enums = code.flatMap((f) => enums(text(f), f));
   o.reports = reports(main, text, cat, ix, o.routines); for (const r of o.routines) r.calledIn = code.filter((f) => new RegExp(`\\b${r.name}\\b`, 'i').test(text(f)));
-  o.systems = uniq(code.flatMap((f) => { const t = text(f); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
+  o.systems = uniq(code.flatMap((f) => { const t = text(f).split('\n').filter((l) => l.length < 500 && /import|using|require|from/.test(l)).join('\n'); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
   o.debt = main.filter((f) => isCode(f) || /\.(gradle|ya?ml|xml)$/.test(f)).flatMap((f) => debt(text(f), f));
   Object.assign(o, groups(o));
   o.patterns = patterns(o);
@@ -172,8 +172,14 @@ function typeRows(list, code, ix, text) {
 export function functionAt(s, line) { return s.split('\n').slice(0, line).reverse().map((l) => l.match(/^\s*(?:(?:public|private|protected|async|static|export|function|const)\s+)*(\w+)\s*(?:=\s*(?:async\s*)?)?\(.*[{>]\s*$/)?.[1]).find((n) => n && !/^(if|for|while|switch|catch|constructor)$/.test(n)) || ''; }
 // From a function up to the screens, endpoints, jobs and listeners that lead to it: what a person retests when the called application changes.
 const ENTRY = new Set(['screen', 'controller', 'listener', 'job']);
+// Files that call a method of this name. All files are read once, because many calls ask for this.
+const callers = new WeakMap();
+function callersOf(fn, code, text) {
+  let m = callers.get(code); if (!m) { callers.set(code, m = new Map()); for (const u of code) for (const n of new Set([...text(u).matchAll(/\.(\w+)\s*\(/g)].map((x) => x[1]))) (m.get(n) || m.set(n, []).get(n)).push(u); }
+  return m.get(fn) || [];
+}
 function usedIn(f, fn, code, ix, text) {
-  const by = fn ? code.filter((u) => u !== f && new RegExp(`\\.${fn}\\s*\\(`).test(text(u))) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
+  const by = fn ? callersOf(fn, code, text).filter((u) => u !== f) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
   while (edge.length && far++ < 5 && out.length < 6) { const next = []; for (const u of edge) { if (seen.has(u) || isTest(u)) continue; seen.add(u); const n = (ix.files[u]?.decl || [])[0]; if (n && ENTRY.has(kindOf(n, u))) out.push(n); else next.push(...(ix.usedBy.get(u) || [])); } edge = next; }
   if (!out.length) for (const u of by) if ((ix.files[u]?.decl || [])[0]) out.push(ix.files[u].decl[0]);
   return uniq(out).sort().slice(0, 6);

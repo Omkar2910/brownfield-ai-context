@@ -1,5 +1,5 @@
 {
   "name": "ctx",
-  "version": "5.0.0-alpha.4",
+  "version": "5.0.0-alpha.5",
   "description": "Context kit: work, discover, explain and architecture skills, three agents and three hooks. Does nothing in repositories that do not use the kit."
 }

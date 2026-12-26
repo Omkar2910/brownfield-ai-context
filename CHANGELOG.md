@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.0.0-alpha.5
+
+- **Likely files learn from earlier work.** `start` compares the request with earlier commit messages and moves the files of similar changes up. A screen's code, template and style are one line.
+- **Questions are asked with choices.** The skills name the question tool of Claude Code and of Copilot in VS Code. Without such a tool the person gets a numbered list.
+- API paths built from constants, several paths or methods in one annotation, and wildcard imports are read correctly. Large repositories are read much faster.
+
 ## 5.0.0-alpha.4
 - Business rules: `docs/catalog/rules.md` holds what the code decides, with file and line, test, and who confirmed it. The AI tool writes it, `ctx rules` finds the places and checks them.
 - Questions to people come with options and a suggestion. An open question stays in the page and shows up in `start` when the work touches it.

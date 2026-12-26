@@ -19,7 +19,7 @@ that there is none, and go on without it if nobody knows. No installer there? Th
 2. Compare five lines with the code: two endpoints, one table, one event, one setting. Tell the person when something is wrong or missing.
 3. Make the checks work. In `.ctx/config.json`, `checks` holds build, lint and type check, and `tests` says how to run chosen test files. Run each once.
 4. Look at AI files the team already has (`AGENTS.md`, `CLAUDE.md`, Copilot instructions, skills). Keep what is right. `verify` shows what is wrong in them.
-5. Ask the person. Fill in what you found, and put it first as the suggested option. If your tool can show choices to click, use that. "I don't know" is always an option.
+5. Ask the person. Fill in what you found, and put it first as the suggested option. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer. "I don't know" is always an option.
 
    | Question | Options | Saved in `.ctx/config.json` or as a rule |
    |---|---|---|
@@ -35,7 +35,7 @@ that there is none, and go on without it if nobody knows. No installer there? Th
 
 ## Write down the business rules
 `docs/catalog/rules.md` holds what the code decides, each rule with its place and test, and the questions only a person can answer. Follow `references/business-rules.md`.
-In a large application, let the `ctx-analyst` agent read, one per part of the code, so that this chat stays small. You ask the person yourself: an agent cannot.
+In a large application, let the `ctx-analyst` agent read, one per part of the code, so that this chat stays small. It returns rows and open questions. You save the rows and ask the person yourself: an agent cannot.
 
 ## Save a rule or correction
 A rule the code already shows belongs in `docs/catalog/rules.md`: give its row the status `confirmed <name> <date>`. For anything else choose the strongest form that fits: a test or lint rule when a machine can check it, then a file in `.ctx/facts/` copied from `_example.md`, and a line

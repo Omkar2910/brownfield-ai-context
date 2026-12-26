@@ -9,7 +9,9 @@ Not a rule: null checks, address and format checks of a request, technical error
 4. Look for what does not fit: a check in one place that is missing in another, a rule in the screen but not in the service, a value that is saved but never used, a request that is
    silently ignored. Do not call it a mistake. Make it a question.
 5. `node .ctx/ctx.mjs rules --save` checks every place and remembers the code there. Correct what it lists. Go on until each refusal is in a rule or under "Checked, not a rule".
-6. Show the person the open questions, at most four at a time, the ones with money, access or personal data first. Tell them how many rules nobody has confirmed.
+6. Ask the person the open questions now, at most four at a time, the ones with money, access or personal data first. The options of the table are the choices, your suggestion
+   first, and "I don't know" is one of them. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer.
+   Save each answer as described below. Tell them how many rules nobody has confirmed.
 
 ## The page `docs/catalog/rules.md`
 
