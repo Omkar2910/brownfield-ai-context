@@ -1,9 +1,11 @@
 ---
 name: ctx-work
-description: Do a piece of work in this repository from request to a change that is ready for review - a feature, bug, refactoring, upgrade or small daily task, with or without a ticket. Also use to gather the context for a task before planning it.
+description: Make any change to this codebase - fix a bug, add or change a field or feature, clean up, speed up, upgrade, add a test, do a ticket or spec. Use it first, before reading code, whenever the person wants the code to behave or look different, also when the request is short or vague ("this page is slow", "need a new field here", "X does not work", a ticket number). Finds the right files, confirmed rules and other applications affected. Not for questions where nothing changes.
 ---
 
 # Work
+
+No `.ctx` folder in the repository? Then it does not use the kit yet. Do the work as usual, without the `ctx.mjs` commands below, and say once, at the end, that "set this up" adds it.
 
 The request can be a ticket, a detailed spec or one sentence. The steps are always the same. How much you do in each depends on the risk:
 a text change needs a minute, a change to money, access or a table needs all of it. With several repositories open, run the commands in the folder of the

@@ -6,12 +6,12 @@ export function put(d, files) { for (const [f, s] of Object.entries(files)) { fs
 export const get = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
 export function commit(d, m = 'c') { g(d, 'add', '-A'); g(d, 'commit', '-qm', m); }
 export function repo(files, { install = [] } = {}) {
-  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-')); g(d, 'init', '-q', '-b', 'main'); put(d, files); commit(d);
+  const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-')), 'repo'); fs.mkdirSync(d); g(d, 'init', '-q', '-b', 'main'); put(d, files); commit(d);
   if (install) { const r = inst(d, ...install); if (r.code) throw new Error(r.out); commit(d, 'kit'); } return d;
 }
 const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
 const sp = (a, d, input) => { const r = spawnSync(process.execPath, a, { cwd: d, input: input ?? '', encoding: 'utf8', env }); return { code: r.status, out: r.stdout + r.stderr }; };
-export const inst = (d, ...a) => sp([path.join(KIT, 'install.mjs'), d, ...a], d);
+export const inst = (d, ...a) => sp([path.join(KIT, 'install.mjs'), d, ...(a.includes('--plugin') ? [] : ['--files']), '--no-catalog', ...a], d);
 export const ctx = (d, args, input) => sp(['.ctx/ctx.mjs', ...args], d, input);
 export const conf = (d, o) => put(d, { '.ctx/config.json': JSON.stringify({ ...JSON.parse(get(d, '.ctx/config.json')), ...o }) });
 export const SHOP = {

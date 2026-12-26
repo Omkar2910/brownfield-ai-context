@@ -105,6 +105,7 @@ test('hooks: one reminder before the first change, one at the end, silent on tro
 test('plugin hook finds the repository of the changed file, and is silent elsewhere', () => {
   const a = repo(SHOP), b = repo(SHOP, { install: null }), s = `t${process.pid}`, run = (w, cwd, file) => spawnSync(process.execPath, [path.join(KIT, 'kit/hooks/run.mjs'), w], { input: JSON.stringify({ session_id: s, cwd, tool_name: 'Edit', tool_input: file ? { file_path: file } : {} }), encoding: 'utf8' }).stdout;
   assert.equal(run('edit', b, path.join(b, 'src/late/late-fee.ts')), ''); assert.match(run('edit', b, path.join(a, 'src/late/late-fee.ts')), /deny/); put(a, { 'src/late/late-fee.ts': 'export const a = 1;\n' }); assert.match(run('finish', b), /Code changed in/); assert.equal(run('finish', b), '');
+  const up = path.dirname(a); assert.equal(run('open', a), ''); assert.equal(run('open', path.dirname(b)), ''); assert.match(JSON.parse(run('open', up)).hookSpecificOutput.additionalContext, /context kit: repo\. /);
 });
 test('a bug needs a test that fails on the old code', () => {
   const d = repo(SHOP); ctx(d, ['start', 'x']); const T = "const fs = require('fs'); require('node:test')('fee', () => { if (!/= 20/.test(fs.readFileSync('src/late/late-fee.ts', 'utf8'))) throw new Error('fee'); });\n", cmd = 'node --test src/late/fee.test.js';
@@ -129,4 +130,21 @@ test('start leads from words to the screen, and through the contract of another 
   ctx(p.web, ['catalog']); commit(p.web, 'uses notices'); ctx(p.web, ['publish']); ctx(p.web, ['sync']);
   const o = ctx(p.web, ['start', '-'], 'Show on the order page why it was blocked').out;
   assert.match(o, /## Likely files\n- src\/order\/order\.detail\.component\.html {2}\(screen: order\)/); assert.match(o, /GET \/v1\/orders\/\{\}\/notices\. Notice: .*comment.*BLOCK, RELEASE.*Called here in src\/order\/notice\.service\.ts \(listNotices\), used by src\/order\/history\.ts/);
+});
+test('install finds out the rest: pipeline, kit address without a user name, product context next door, several repositories, the catalogue', () => {
+  const a = repo(SHOP, { install: null }), up = path.dirname(a), b = path.join(up, 'second'), kit = path.join(up, 'kit-clone'), home = path.join(up, 'home'); fs.mkdirSync(home); g(up, 'clone', '-q', a, b); g(a, 'remote', 'add', 'origin', 'https://me@dev.azure.com/o/p/_git/shop'); g(b, 'remote', 'set-url', 'origin', 'https://github.com/o/second.git');
+  fs.cpSync(path.join(KIT, 'kit'), path.join(kit, 'kit'), { recursive: true }); fs.cpSync(path.join(KIT, '.claude-plugin'), path.join(kit, '.claude-plugin'), { recursive: true }); g(kit, 'init', '-q'); g(kit, 'remote', 'add', 'origin', 'https://me:secret@dev.azure.com/o/p/_git/kit');
+  const run = (...x) => { const r = spawnSync(process.execPath, [path.join(kit, 'kit/install.mjs'), ...x], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: home } }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const out = run(a, b, '--product', 'https://dev.azure.com/o/p/_git/product-context'); assert.doesNotMatch(out, /secret/);
+  for (const d of [a, b]) { assert.equal(JSON.parse(get(d, '.claude/settings.json')).extraKnownMarketplaces['ctx-kit'].source.url, 'https://dev.azure.com/o/p/_git/kit'); assert.ok(fs.existsSync(path.join(d, 'docs/catalog/application.md'))); assert.match(get(d, '.ctx/config.json'), /_git\/product-context/); }
+  assert.ok(fs.existsSync(path.join(a, 'azure-pipelines.context.yml'))); assert.ok(fs.existsSync(path.join(b, '.github/workflows/context.yml')));
+  const c = path.join(up, 'third'); g(up, 'clone', '-q', a, c); assert.match(run(c), /product context https:\/\/dev\.azure\.com\/o\/p\/_git\/product-context/); assert.match(run(c), /Already up to date/);
+  // As a plugin the kit has no Git address of its own: it is where Claude Code got it from. Unknown: the files are copied.
+  const cache = path.join(up, 'cache/ctx'); fs.cpSync(path.join(KIT, 'kit'), cache, { recursive: true }); const e = path.join(up, 'fourth'); g(up, 'clone', '-q', b, e);
+  const viaPlugin = () => spawnSync(process.execPath, [path.join(cache, 'install.mjs'), e], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: home } }).stdout;
+  viaPlugin(); assert.ok(fs.existsSync(path.join(e, '.claude/skills/ctx-work/SKILL.md'))); fs.rmSync(path.join(e, '.ctx/manifest.json')); put(home, { 'plugins/known_marketplaces.json': '{"ctx-kit":{"source":{"source":"github","repo":"o/kit"}}}' }); viaPlugin(); assert.deepEqual(JSON.parse(get(e, '.claude/settings.json')).extraKnownMarketplaces['ctx-kit'].source, { source: 'github', repo: 'o/kit' });
+});
+test('every skill says when to use it, in one plain line that all tools can read', () => {
+  for (const n of fs.readdirSync(path.join(KIT, 'kit/skills'))) if (fs.existsSync(path.join(KIT, 'kit/skills', n, 'SKILL.md'))) { const t = get(KIT, `kit/skills/${n}/SKILL.md`), d = t.match(/^description: (.*)$/m)[1]; assert.ok(d.length < 1000 && !/: /.test(d), n); assert.match(d, /Use it|Use for/, n); assert.match(t, /no `?\.ctx`? folder/i, n); }
+  assert.equal(JSON.parse(get(KIT, 'kit/.claude-plugin/plugin.json')).version, get(KIT, 'VERSION').trim());
 });

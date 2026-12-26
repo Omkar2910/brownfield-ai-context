@@ -7,8 +7,17 @@ import { spawnSync } from 'node:child_process';
 
 function kitRepo(d) { for (;;) { if (fs.existsSync(path.join(d, '.ctx/ctx.mjs'))) return d; const up = path.dirname(d); if (up === d || fs.existsSync(path.join(d, '.git'))) return null; d = up; } }
 
+// A folder above several repositories has no AGENTS.md of its own, so the tool does not know what the code below it is about. Inside a repository: silent.
+function opened(cwd) {
+  if (kitRepo(cwd)) return;
+  const repos = fs.readdirSync(cwd, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(cwd, e.name, '.ctx/ctx.mjs'))).map((e) => e.name); if (!repos.length) return;
+  const text = `This folder holds repositories that use the context kit: ${repos.join(', ')}. Take what the person says as being about this software, unless it clearly is not. Before you search the code yourself, start the skill that fits: ctx-work to change something or to look into a problem, ctx-explain for a question, ctx-architecture for the big picture, ctx-discover to set up or to remember a rule. Run its commands in the folder of the repository concerned.`;
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
+}
+
 try {
   const input = fs.readFileSync(0, 'utf8'), i = JSON.parse(input || '{}'), cwd = i.cwd || process.cwd(), what = process.argv[2];
+  if (what === 'open') { opened(cwd); process.exit(0); }
   let a = i.tool_input || i.toolArgs || {}; if (typeof a === 'string') a = JSON.parse(a); const file = a.file_path || a.filePath || a.path || '';
   // The repositories changed in this chat, so the finish check also covers one that is not the opened folder.
   const list = path.join(os.tmpdir(), `ctx-${String(i.session_id || i.sessionId || 'none').replace(/\W/g, '')}.json`), seen = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : [];

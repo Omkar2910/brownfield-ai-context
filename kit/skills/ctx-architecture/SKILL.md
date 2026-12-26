@@ -1,9 +1,11 @@
 ---
 name: ctx-architecture
-description: Show and judge the architecture as it is built today - system overview, building blocks, data model, dependencies, cycles and hidden couplings - for one application or the whole product. Use for design questions, before a large refactoring, or when a diagram is needed.
+description: Show and judge the architecture as it is built today - big picture, building blocks, data model, dependencies, cycles, hidden couplings - for one application or the whole product. Use it for "show me the big picture", any request for a diagram or drawing, questions like "what breaks if we split or replace X", and before a large refactoring.
 ---
 
 # Architecture
+
+No `.ctx` folder in the repository? Then it does not use the kit yet. Answer from the code without the `ctx.mjs` commands below, and say once, at the end, that "set this up" adds it.
 
 The pictures and tables are made from the code. Your part is to choose the right one, check it, and say what it means.
 

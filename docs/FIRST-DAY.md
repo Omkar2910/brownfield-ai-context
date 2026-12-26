@@ -2,46 +2,33 @@
 
 You join a team whose repositories already use the kit. You need Git, Node 20 or newer, and Claude Code or GitHub Copilot, signed in.
 
-## 1. Clone the repository you work in
+## 1. Once: get the commands
 
-As always. You do **not** clone the product context: the kit fetches it by itself, with the Git sign-in you already have.
+Many people skip this step: when your organisation installs the plugin for everyone, or when your repositories carry the commands as files, they are already there. Clone your
+repository as always, open it in your AI tool and type `/ctx`. You see four commands? Go to step 2.
 
-## 2. Install the plugin, once
-
-`<kit>` is the address of the kit repository. Your team tells you.
+Otherwise, once per person. `<kit>` is the address of the kit repository. Your team tells you.
 
 | Tool | Do this |
 | --- | --- |
-| Claude Code | In a terminal: `claude plugin marketplace add <kit>` and then `claude plugin install ctx@ctx-kit` |
+| Claude Code | In a terminal: `claude plugin install ctx --marketplace <kit>` |
 | Copilot in VS Code | Command palette, **Chat: Install Plugin from Source**, paste `<kit>`. Older versions need the setting `chat.plugins.enabled` |
 | Copilot command line | `copilot plugin marketplace add <kit>` and then `copilot plugin install ctx@ctx-kit` |
 
-If your organisation does not allow plugins, the commands are files in the repository and this step falls away.
+## 2. Say what you want
 
-## 3. Check that it works
+In your own words. You do not have to know the commands:
 
-Open the repository in your tool and type `/ctx`. You see four commands. Then, in a terminal in the repository:
+| You write | What starts |
+| --- | --- |
+| "the order page is slow, fix it", "need a new field here", a ticket number | `ctx-work`: finds the right files and rules, asks what the code cannot answer, changes, tests, ends with `READY FOR REVIEW` |
+| "what does this repo do", "why does this fail", a pasted error | `ctx-explain`: an answer with file and line |
+| "show me the big picture", "draw the data model" | `ctx-architecture`: a picture made from the code |
+| "remember: we never delete orders", "the catalogue is out of date" | `ctx-discover`: saves the rule after your yes, or refreshes the catalogue |
 
-```
-node .ctx/ctx.mjs sync
-```
+The tool chooses by itself, so it can also choose wrongly or not at all. Then type the command in front of your sentence: `/ctx-work the order page is slow`.
 
-It prints "Product context is up to date". If not, it says which address you cannot open. Everything else still works, without the links to other applications.
-
-## 4. Look around
-
-- `docs/catalog/application.md`: what this application is, with its architecture picture. In VS Code open the preview (Cmd or Ctrl, Shift, V).
-- Ask: `/ctx-explain What happens when a customer is locked?`
-- Ask: `/ctx-architecture Who depends on this application?`
-
-## 5. Your first piece of work
-
-```
-/ctx-work Support staff must see why a customer was locked
-```
-
-It looks up the context, asks you what the code cannot answer, makes the change, runs the tests and ends with `READY FOR REVIEW` and a text for the pull request. You read
-the change and push it, as always. The catalogue files in the change are updated by the kit: commit them too.
+You read the change and push it, as always. The catalogue files in the change are updated by the kit: commit them too.
 
 ## Good to know
 
@@ -52,4 +39,6 @@ the change and push it, as always. The catalogue files in the change are updated
 | The tool says "look up the context" before the first change | That is the edit hook. It speaks once per chat |
 | I corrected the AI | Say "save this as a rule". It shows you the text and asks before it writes |
 | How do I call the reviewer? | Claude Code: `@ctx:ctx-reviewer` (as files: `@agent-ctx-reviewer`). Copilot: choose `ctx-reviewer` in the agent list, or write "use the ctx-reviewer agent" |
+| Links to other applications are missing | `node .ctx/ctx.mjs sync` says which address you cannot open. You need read access to the product context repository. You do not have to clone it |
+| Where can I look around myself? | `docs/catalog/application.md`, with the architecture picture. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
 | What did it look up? | `node .ctx/ctx.mjs report` |

@@ -1,9 +1,11 @@
 ---
 name: ctx-explain
-description: Explain how something in this codebase works, with a file and line for every statement - a feature, flow, table, endpoint, event or error. Use for questions about the code when nothing has to be changed.
+description: Answer a question about this codebase, with a file and line for every statement - what it does, how something works, where something is, who uses it, why an error appears. Use it for any such question, also a short one or a pasted error ("what does this repo do", "why is this failing", "where do we check X"). Nothing is changed. When the person also wants it fixed, use ctx-work.
 ---
 
 # Explain
+
+No `.ctx` folder in the repository? Then it does not use the kit yet. Answer from the code without the `ctx.mjs` commands below, and say once, at the end, that "set this up" adds it.
 
 1. Run `node .ctx/ctx.mjs start "<the question>"`, and `find <words>` for names in it.
 2. Follow the code from where it enters (screen, endpoint, event, job) to where it ends (table, event, answer). Open each file. Do not stop at the first

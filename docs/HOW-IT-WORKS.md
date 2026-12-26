@@ -59,14 +59,15 @@ sequenceDiagram
 
 `start` ranks the lines and files with BM25, a plain text search that gives rare words more weight. Everything the program does is repeatable: the same question gives the same answer.
 
-## The two hooks
+## The three hooks
 
 | Hook | Does | Speaks |
 | --- | --- | --- |
+| Start of a chat | In a folder above several repositories, tells the AI that they use the kit and which command fits what | Only there. Inside a repository `AGENTS.md` does this |
 | Before the first change | Reminds the AI to look up the context | Once per chat |
 | At the end | Reminds it when code changed and `done` has not passed | Once per state of the files |
 
-They never block when something goes wrong in the hook. In repositories without the kit the plugin's hooks say nothing. If a policy switches hooks off, the pipeline is the check that counts.
+With files instead of the plugin, the first of these is missing: it is for a folder above the repositories, where files are not loaded. They never block when something goes wrong in a hook. In repositories without the kit the plugin's hooks say nothing. If a policy switches hooks off, the pipeline is the check that counts.
 
 ## `ctx done`
 
