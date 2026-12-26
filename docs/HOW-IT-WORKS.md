@@ -61,7 +61,7 @@ sequenceDiagram
 | `start`, `find`, `impact` | Matching lines only, at most 20 | A few hundred tokens |
 | Never by itself | Whole catalogue pages, `product.md` | People read these |
 
-`start` ranks the lines and files with BM25, a plain text search that gives rare words more weight. Everything the program does is repeatable: the same question gives the same answer.
+`start` ranks the lines and files with BM25, a plain text search that gives rare words more weight. Files of earlier commits with a similar message move up, so good commit messages help. Everything the program does is repeatable: the same question gives the same answer.
 
 ## The three hooks
 
@@ -115,7 +115,7 @@ What the code cannot show, such as a reason or a law. One rule per file. `verify
 
 ## What it cannot do
 
-- It reads Java, Kotlin, C#, TypeScript, JavaScript and Python, SQL and Liquibase migrations, and common settings files. What it could not read is listed in `docs/catalog/application.md`.
+- It reads Java, Kotlin, C#, TypeScript, JavaScript and Python, SQL, Liquibase and Entity Framework migrations, tables in Cassandra and MongoDB classes, RAML and OpenAPI contracts, and common settings files. What it could not read is listed in `docs/catalog/application.md`.
 - Events, reports and access rules marked with your own annotations must be named once in `.ctx/config.json`. The program points at annotations that look like them.
 - It does not see addresses built while the program runs, SQL that is put together in code, or calls that a proxy renames. "No user found" is not proof.
 - Business rules are searched where code refuses, checks, calculates, compares dates or changes a state. A rule that is only the absence of a check is found by reading, not by the program.
