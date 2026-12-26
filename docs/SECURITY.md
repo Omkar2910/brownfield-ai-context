@@ -1,7 +1,7 @@
 # Security
 
-**What runs.** The helper is plain JavaScript without dependencies. It reads the repo and Git history, and runs only the commands in `.ctx/config.json`. It makes no network calls.
-Its state is in `.git/ctx` and is never committed.
+**What runs.** The helper is plain JavaScript without dependencies. It reads the repo and Git history, and runs only the commands in `.ctx/config.json`. It makes no network calls, except Git calls to the
+product context repository that you name in `product.repo`. Its state is in `.git/ctx` and is never committed.
 
 **Instruction files are code.** Anyone who can change `AGENTS.md`, a skill or a fact can steer every AI tool that opens the repo. So:
 - Review them like code. Put `AGENTS.md`, `CLAUDE.md`, `.ctx/`, `.github/skills/`, `.claude/`, `.agents/` and `.codex/` in `CODEOWNERS`.
@@ -16,4 +16,7 @@ gate, so run the same checks there.
 
 **A person decides.** The kit never pushes, merges, deploys or closes a ticket. List money, access, personal data and released migrations under `ask`, so that a person agrees to the plan first.
 
-**The finish hook** (`--stop-hook`) is optional. It reminds the AI once when code changed and `done` has not passed. It never blocks when something goes wrong in the hook itself.
+**The hooks** remind once and never block when something goes wrong in the hook itself. As a plugin they run in every folder a person opens, and do nothing where `.ctx/ctx.mjs` is missing.
+
+**The product context** collects table names, endpoints and settings of all applications. Give read access only to people who may read those applications. Values of passwords and keys are replaced by
+`(hidden)` before anything is written. Sample rows from migrations are included, so keep real customer data out of migrations.

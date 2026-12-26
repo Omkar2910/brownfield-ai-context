@@ -1,0 +1,110 @@
+// The lookups. They read the Markdown catalogue, the confirmed rules and the code, and print a few lines instead of whole files.
+import fs from 'node:fs';
+import path from 'node:path';
+import { git, read, isTest, isCode, matchAny } from './repo.mjs';
+import { rows, PAGE_FILES } from './pages.mjs';
+import { readApps } from './product.mjs';
+
+const STOP = new Set(`a about above add added after all also an and any are as at be because been before being but by can cannot change changed could create currently did do does doing done each edit error expected feature field file fix for form from get has have how if in into is it its just let like list make may more must need new no not now of on one only open or other our out page please problem remove same save see select set should show so some still such than that the their them then there these they this those to try two type under up update use used user users using value values view want was way we were what when where which while who will with without work wrong would you your`.split(' '));
+const stem = (w) => w.replace(/ies$/, 'y').replace(/sses$/, 'ss').replace(/([^s])s$/, '$1').replace(/(ing|ed)$/, '');
+export const words = (s) => (s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z][a-z0-9]+/g) || []).filter((w) => !STOP.has(w)).map(stem).filter((w) => w.length > 1);
+
+// BM25: rare words count more than common ones, and long texts do not win by being long.
+export function rank(docs, query, b = 0.6, k = 1.4) {
+  const q = [...new Set(query)], df = new Map(), n = docs.length || 1; let total = 0;
+  for (const d of docs) { d.tf = new Map(); for (const w of d.t) if (q.includes(w)) d.tf.set(w, (d.tf.get(w) || 0) + 1); for (const w of d.tf.keys()) df.set(w, (df.get(w) || 0) + 1); total += d.t.length; }
+  const avg = total / n || 1;
+  for (const d of docs) { d.score = d.boost || 0; d.hit = []; for (const w of q) { const f = d.tf.get(w); if (!f) continue; d.hit.push(w); d.score += Math.log(1 + (n - df.get(w) + 0.5) / (df.get(w) + 0.5)) * f * (k + 1) / (f + k * (1 - b + b * d.t.length / avg)); } }
+  return docs.filter((d) => d.score > 0).sort((a, b2) => b2.score - a.score);
+}
+
+export function catalogue(root, cfg, product) {
+  const name = cfg.application.name, dir = path.join(root, cfg.catalog.folder), out = [];
+  for (const f of PAGE_FILES) if (fs.existsSync(path.join(dir, f))) out.push(...rows(name, f, fs.readFileSync(path.join(dir, f), 'utf8')));
+  const own = out.length; let links = [];
+  if (product?.dir) { for (const [a, r] of Object.entries(readApps(path.join(product.dir, 'catalog')))) if (a !== name) out.push(...r); const p = path.join(product.dir, 'product.md'); if (fs.existsSync(p)) links = rows('product', 'product.md', fs.readFileSync(p, 'utf8')); }
+  for (const r of out) r.t = [...words(r.sub), ...words(r.line)];
+  return { name, rows: out, own, links };
+}
+const show = (r, own) => { const c = Object.entries(r.cells).filter(([, v]) => v); return `- ${r.app === own || r.app === 'product' ? '' : `**${r.app}** `}[${r.file} > ${r.sub || r.section}] ${c[0]?.[1] || ''}${c.length > 1 ? ` (${c.slice(1).map(([k, v]) => `${k.toLowerCase()}: ${v.length > 260 ? `${v.slice(0, 260)}...` : v}`).join('; ')})` : ''}`; };
+const cap = (l, n) => (l.length > n ? [...l.slice(0, n), `  and ${l.length - n} more`] : l);
+export const factLine = (f, late) => `- ${f.rule} (confirmed by ${f.owner || 'nobody'}${late ? ', REVIEW OVERDUE: check it' : ''}; ${f.file})`;
+
+// Who depends on this application, and on what.
+export function neighbours(cat) {
+  const l = cat.links.filter((r) => r.section === 'Links'), me = cat.name;
+  return { uses: l.filter((r) => r.cells.From === me).map((r) => `${r.cells.To} (${r.cells.How})`), usedBy: l.filter((r) => r.cells.To === me).map((r) => `${r.cells.From} (${r.cells.How})`) };
+}
+export const readers = (cat, table) => cat.links.filter((r) => r.section === 'Tables read by another application' && r.cells['Owned by'] === cat.name && r.cells.Table === table);
+export const callers = (cat, endpoint) => cat.links.filter((r) => r.section === 'Calls between applications' && r.cells.Of === cat.name && r.cells.Endpoint === endpoint);
+const readerLine = (r) => `- table ${r.cells.Table} is read directly by **${r.cells['Read by']}**: ${r.cells.Files}`;
+
+// Likely files: the words of the text in path and content, plus names, screen texts and quoted texts that point at one place.
+function likelyFiles(root, ix, text, limit) {
+  const low = text.toLowerCase(), boost = new Map(), why = new Map(), add = (f, n, w) => { boost.set(f, (boost.get(f) || 0) + n); why.set(f, w); };
+  const names = new Set([...text.matchAll(/\b[A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+\b|\b[\w-]+(?:\.[\w-]+)+\b|\b[a-z]+(?:[A-Z][a-z0-9]+)+\b/g)].map((m) => m[0]));
+  for (const n of names) for (const [f, e] of Object.entries(ix.files)) if ((e.decl || []).includes(n) || path.posix.basename(f) === n) add(f, 14, `named in the text: ${n}`);
+  const grep = (q, n, w, only = []) => { const l = git(root, ['grep', '-lF', '--untracked', '-e', q, '--', ...only]).split('\n').filter((f) => f && ix.files[f]); if (l.length < 25) for (const f of l) add(f, n / Math.log2(l.length + 1), w); };
+  for (const tf of ix.all.filter((f) => /(i18n|translations?|locales?|lang)\/.*\ben\b[^/]*\.json$/i.test(f)).slice(0, 3)) {
+    let j; try { j = JSON.parse(read(root, tf)); } catch { continue; } const hits = [];
+    const walk = (o, k) => { for (const [a, v] of Object.entries(o)) if (typeof v === 'string') { if (v.length > 7 && v.length < 90 && low.includes(v.toLowerCase())) hits.push([[...k, a].join('.'), v]); } else if (v && typeof v === 'object') walk(v, [...k, a]); }; walk(j, []);
+    for (const [k, v] of hits.sort((a, b) => b[1].length - a[1].length).slice(0, 8)) grep(k, 10, `shows "${v}"`, ['*.html', '*.ts', '*.tsx', '*.jsx', '*.vue', '*.js']);
+  }
+  for (const q of [...text.matchAll(/["'`]([^"'`\n]{5,80})["'`]|\b([a-z]+(?:[._-][a-z0-9]+){2,})\b/g)].map((m) => m[1] || m[2]).slice(0, 8)) grep(q, 11, `contains "${q.slice(0, 40)}"`);
+  const q = words(text), files = ix.all.filter((f) => ix.files[f] && isCode(f) && !isTest(f) && !/component-test/.test(f));
+  const docs = files.map((f) => ({ f, boost: boost.get(f), t: [...words(f), ...words(path.posix.basename(f)), ...words(read(root, f).slice(0, 120_000).replace(/^\s*\/\*[\s\S]*?\*\//, ''))] }));
+  const top = rank(docs, q); return top.slice(0, limit).filter((d) => d.score > top[0].score * 0.3).map((d) => ({ file: d.f, why: why.get(d.f) || d.hit.slice(0, 5).join(', ') }));
+}
+
+export function start(root, cfg, ix, cat, facts, late, text) {
+  const files = likelyFiles(root, ix, text, 8), q = words(text), out = [];
+  const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
+  const all = rank(cat.rows.filter((r) => r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Known debt', 'Values in the repository', 'Settings the code reads'].includes(r.section)), q), best = all[0]?.score || 0;
+  const own = all.filter((r) => r.app === cat.name && r.score > best * 0.45).slice(0, 8), other = all.filter((r) => r.app !== cat.name && r.score > best * 0.6).slice(0, 5);
+  const tables = new Set(own.filter((r) => r.file === 'data.md' && r.sub).map((r) => r.sub)), mine = [...new Set(cat.rows.filter((r) => r.app === cat.name && r.section === 'Tables').map((r) => r.sub))];
+  for (const x of files) { const s = read(root, x.file); for (const t of mine) if (s.includes(t)) tables.add(t); }
+  if (rules.length) out.push('## Rules that people confirmed', ...cap(rules, 8), '');
+  out.push('## Likely files', ...(files.length ? files.map((x) => `- ${x.file}  (${x.why})`) : ['- no match: search the code yourself']), '');
+  if (own.length) out.push('## Catalogue', ...own.map((r) => show(r, cat.name)), '');
+  const n = neighbours(cat), direct = [...tables].flatMap((t) => readers(cat, t)).map(readerLine);
+  out.push('## Other applications');
+  if (cat.links.length) out.push(`Uses: ${n.uses.join(', ') || 'none found'}.`, `Used by: ${n.usedBy.join(', ') || 'none found'}.`, ...direct, ...other.map((r) => show(r, cat.name)));
+  const ask = files.map((x) => x.file).filter((f) => matchAny(f, cfg.ask)), old = files.map((x) => x.file).filter((f) => matchAny(f, cfg.legacy));
+  if (ask.length) out.push('', `A person must agree to the plan before you change: ${ask.join(', ')}`); if (old.length) out.push('', `Old code, do not copy its style: ${old.join(', ')}`);
+  return { out, files: files.length, own: own.length };
+}
+
+export function find(root, cat, facts, late, text) {
+  const q = words(text), out = ['## Catalogue', ...cap(rank([...cat.rows, ...cat.links.filter((r) => /Events between|Tables read|Calls between/.test(r.section)).map((r) => ({ ...r, t: words(r.line) }))], q).map((r) => show(r, cat.name)), 20)]; if (out.length === 1) out.push('- nothing');
+  const rules = rank(facts.map((f) => ({ f, t: words(`${f.rule} ${f.words.join(' ')} ${f.applies.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f))); if (rules.length) out.push('', '## Rules that people confirmed', ...cap(rules, 8));
+  // Exact text in this repo and in the repos next to it.
+  const up = path.dirname(root), repos = [root, ...fs.readdirSync(up).map((d) => path.join(up, d)).filter((d) => d !== root && fs.existsSync(path.join(d, '.git')))], hits = [];
+  for (const r of repos.slice(0, 60)) { const l = git(r, ['grep', '-c', '-i', '-w', '-F', '-e', text, '--', ':!*.lock', ':!*package-lock.json', ':!docs/catalog']).trim().split('\n').filter(Boolean).map((x) => [x.slice(0, x.lastIndexOf(':')), Number(x.slice(x.lastIndexOf(':') + 1))]).sort((a, b) => b[1] - a[1]); if (l.length) hits.push(`- ${path.basename(r)}: ${l.reduce((a, x) => a + x[1], 0)} lines in ${l.length} files: ${l.slice(0, 3).map((x) => x[0]).join(', ')}${l.length > 3 ? ', ...' : ''}`); }
+  out.push('', '## Exact text in the repositories on this computer', ...(hits.length ? hits : ['- nothing'])); return out;
+}
+
+// What is known about these files, and who outside this repo depends on them.
+export function about(root, ix, cat, files) {
+  const lines = new Set(), out = new Set(), own = cat.rows.filter((r) => r.app === cat.name), tables = [...new Set(own.filter((r) => r.section === 'Tables').map((r) => r.sub))];
+  for (const f of files) {
+    const n = path.posix.basename(f), s = read(root, f), e = ix.files[f] || {};
+    for (const r of own) if (Object.values(r.cells).some((c) => c.split(', ').some((x) => x === n || x === f))) lines.add(show(r, cat.name));
+    for (const t of tables) if (new RegExp(`\\b${t}\\b`).test(s)) { lines.add(`- [data.md > ${t}] this file uses the table`); for (const r of readers(cat, t)) out.add(readerLine(r)); }
+    for (const [v, p] of e.serves || []) { const c = callers(cat, `${v} ${p}`); if (c.length) out.add(`- ${v} ${p} is called by ${[...new Set(c.map((r) => `**${r.cells['Called by']}** (${r.cells.Files})`))].join(', ')}`); }
+    for (const r of cat.links) if (r.section === 'Events between applications' && ((r.cells['Sent by'] === cat.name && own.some((x) => x.section === 'Sends' && x.cells.File === n && x.cells.Event === r.cells.Event)) || (r.cells['Heard by'] === cat.name && r.cells.Files === n))) out.add(`- event ${r.cells.Event}: ${r.cells['Sent by']} sends it, ${r.cells['Heard by']} listens (${r.cells.Files})`);
+  }
+  return { lines: cap([...lines], 12), out: cap([...out], 12) };
+}
+
+// Compares the catalogue of the starting commit with the new one: what other applications use and this change takes away.
+export function broken(root, cfg, base, pages, cat) {
+  const old = PAGE_FILES.flatMap((f) => rows(cat.name, f, git(root, ['show', `${base}:${cfg.catalog.folder}/${f}`]))), now = PAGE_FILES.flatMap((f) => rows(cat.name, f, pages[f] || '')), out = []; if (!old.length) return { must: [], notes: [] };
+  const notes = [], pick = (l, s, k) => new Map(l.filter((r) => r.section === s).map((r) => [k(r), r])), gone = (s, k) => { const n = pick(now, s, k); return [...pick(old, s, k)].filter(([x]) => !n.has(x)); }, who = (l, k) => [...new Set(l.map((r) => `${r.cells[k]} (${r.cells.Files})`))].join(', ');
+  const say = (key, msg, users) => (users ? out.push({ key, msg: `${msg}. Other applications depend on it: ${users}` }) : notes.push(cat.links.length ? `${msg}. No other application of this product was found that uses it.` : `${msg}. The product context is not available, so other users are not known.`));
+  for (const [k] of gone('Endpoints', (r) => r.cells.Endpoint)) say(k, `${k} is gone`, who(callers(cat, k), 'Called by'));
+  for (const [k, r] of gone('Sends', (r) => r.cells.Event)) say(k, `Event ${k} is no longer sent`, who(cat.links.filter((x) => x.section === 'Events between applications' && x.cells['Sent by'] === cat.name && x.cells.Event === r.cells.Event), 'Heard by'));
+  for (const [k, r] of gone('Tables', (r) => `${r.sub}.${r.cells.Column}`)) say(k, `Column ${k} is gone`, who(readers(cat, r.sub), 'Read by'));
+  const n = pick(now, 'Types in the endpoints', (r) => r.cells.Type);
+  for (const [t, r] of pick(old, 'Types in the endpoints', (x) => x.cells.Type)) { const left = new Set((n.get(t)?.cells.Fields || '').split(', ')), lost = n.has(t) ? r.cells.Fields.split(', ').filter((x) => /: /.test(x) && !left.has(x)) : []; if (!lost.length) continue; const ends = old.filter((x) => x.section === 'Endpoints' && new RegExp(`\\b${t}\\b`).test(`${x.cells.Takes} ${x.cells.Returns}`)); say(t, `${t} no longer has "${lost.join('", "')}"`, who(ends.flatMap((x) => callers(cat, x.cells.Endpoint)), 'Called by')); }
+  return { must: out, notes };
+}

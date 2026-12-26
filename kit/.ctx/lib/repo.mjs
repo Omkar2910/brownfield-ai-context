@@ -42,14 +42,17 @@ export const exists = (root, f) => fs.existsSync(path.join(root, f));
 export const DEFAULT_CONFIG = {
   baseBranch: '', checks: [], tests: [], ask: [], legacy: [], ignore: [],
   slowTests: ['**/{e2e,playwright,cypress}/**', '**/integration-{test,tests}/**', '**/integrationTest/**', '**/*IT.{java,kt}'],
-  map: { name: '', prefixes: [], org: '' }, limits: { agentsLines: 100, factLines: 25, historyCommits: 3000 },
+  application: { name: '', purpose: '', owner: '', criticality: '', lifecycle: '' },
+  product: { repo: '', branch: '', folder: '' },
+  catalog: { folder: 'docs/catalog', events: [], reports: [], access: [] },
+  limits: { agentsLines: 100, factLines: 25, historyCommits: 3000 },
 };
 export function loadConfig(root) {
   const f = path.join(root, '.ctx/config.json');
   if (!fs.existsSync(f)) return structuredClone(DEFAULT_CONFIG);
   let c;
   try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`.ctx/config.json is not valid JSON: ${e.message}`); }
-  return { ...DEFAULT_CONFIG, ...c, map: { ...DEFAULT_CONFIG.map, ...c.map }, limits: { ...DEFAULT_CONFIG.limits, ...c.limits } };
+  return { ...DEFAULT_CONFIG, ...c, application: { ...DEFAULT_CONFIG.application, ...c.application }, product: { ...DEFAULT_CONFIG.product, ...c.product }, catalog: { ...DEFAULT_CONFIG.catalog, ...c.catalog }, limits: { ...DEFAULT_CONFIG.limits, ...c.limits } };
 }
 
 const SKIP = /(^|\/)(node_modules|dist|build|target|out|vendor|\.git|\.gradle|coverage|__pycache__|\.ctx)\/|\.(png|jpe?g|gif|ico|svg|woff2?|ttf|eot|pdf|zip|jar|class|map|lock|xlsx?|docx?|pptx?|min\.js|min\.css|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.0-alpha.2
+- Catalogue of each application in `docs/catalog`, made from the code, with Mermaid pictures: architecture, data model, events.
+- Product context: one Git repository with the links between applications. Pipelines fill it, the kit fetches it.
+- Four skills replace the earlier three: `ctx-work`, `ctx-discover`, `ctx-explain`, `ctx-architecture`.
+- Plugin for Claude Code and GitHub Copilot, or files in the repository as before. A second hook reminds before the first change.
+- `done` refuses when an endpoint, field, event or column is gone that another application uses, and wants a failing test on the old code for a bug.
+- `install.mjs --remove`.
+- Gone: `map`, `join`, `who-uses`, `components`, `adopt`, the word list (words are part of a rule now) and `CLAUDE.md` (Claude Code reads `AGENTS.md`).
+
 ## 5.0.0-alpha.1
 A new design, separate from the 3.x and 4.0 lines.
 - Three skills and one reviewer in place of the earlier set of agents and page types.

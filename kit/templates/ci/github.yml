@@ -1,9 +1,13 @@
+# Pull requests: the context must be true and fit the code. After a merge: other applications get the new catalogue.
 name: context
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [main, master, develop]
 permissions:
   contents: read
 jobs:
-  context:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -11,4 +15,11 @@ jobs:
         with:
           node-version: 22
       - run: node .ctx/ctx.mjs verify
-      - run: node .ctx/ctx.mjs map
+      # PRODUCT_TOKEN is a secret that may write to the product context repository. Without it this step is skipped.
+      - if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.PRODUCT_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "PRODUCT_TOKEN is not set, nothing published"; exit 0; }
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+          node .ctx/ctx.mjs publish

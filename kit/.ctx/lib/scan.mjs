@@ -1,0 +1,295 @@
+// Reads one repository into plain facts for the catalogue. No AI, no network, only what the code and its settings show.
+import path from 'node:path';
+import { read, listFiles, isTest, isCode } from './repo.mjs';
+import { buildIndex, cleanPath } from './index.mjs';
+import { schema } from './schema.mjs';
+import { pathMatch } from './map.mjs';
+
+const uniq = (a, key = JSON.stringify) => [...new Map(a.map((x) => [key(x), x])).values()];
+const SECRET = /passw|pwd|secret|token|api[-_.]?key|credential|private|connection-?string|sid$/i;
+const HARMLESS = /days$|expir|length|path$|ttl|timeout|issuer|algorithm/i;
+export const mask = (key, value) => ((SECRET.test(key) && !HARMLESS.test(key) && value !== '') || /:\/\/[^/@\s]+:[^/@\s]+@/.test(value) || /-----BEGIN|^(AKIA|gh[pousr]_|xox|sk-)/.test(value) ? '(hidden)' : value);
+
+// What a class is for, from the names most teams use. Order matters.
+const KINDS = [
+  ['test', /(Test|Spec|IT)$/], ['controller', /(Controller|Resource|Endpoint|Router)$/], ['repository', /(Repository|Dao|DAO|Store)$/], ['entity', /(Entity|Entity_)$/],
+  ['command handler', /(CommandHandler|Aggregate|Handler|UseCase)$/], ['listener', /(Listener|Consumer|Subscriber)$/], ['service', /(Service|ServiceImpl|Facade|Manager)$/],
+  ['screen', /(Component|Page|View|Screen)$/], ['mapper', /(Mapper|Converter|Assembler)$/], ['command', /Command$/], ['event', /Event$/], ['job', /(Job|Task|Scheduler|Tasklet)$/],
+  ['guard', /(Guard|Filter|Interceptor|Middleware)$/], ['settings', /(Config|Configuration|Properties|Module)$/], ['state', /(Reducer|Effects|Actions|Selectors)$/],
+];
+const kindOf = (n, f) => (KINDS.find(([k, re]) => re.test(n) && (k !== 'screen' || /\.(tsx?|jsx?|vue|svelte)$/.test(f))) || ['other'])[0];
+
+const SYSTEMS = [
+  ['Twilio (SMS)', /com\.twilio|['"]twilio['"]/], ['Email server', /javax\.mail|jakarta\.mail|springframework\.mail|['"]nodemailer['"]|System\.Net\.Mail|\bsmtplib\b/], ['SendGrid', /sendgrid/i], ['Stripe', /com\.stripe|['"]stripe['"]/],
+  ['Amazon S3', /amazonaws\.services\.s3|awssdk\.services\.s3|client-s3/], ['Amazon SQS or SNS', /services\.(sqs|sns)|client-(sqs|sns)/], ['Azure Storage', /com\.azure\.storage|Azure\.Storage|@azure\/storage/], ['Azure Service Bus', /azure\.messaging\.servicebus|Azure\.Messaging|@azure\/service-bus/],
+  ['Google Cloud', /com\.google\.cloud|@google-cloud\//], ['LDAP directory', /springframework\.ldap|javax\.naming\.ldap|ldapjs/], ['Elasticsearch', /org\.elasticsearch|co\.elastic|@elastic\/elasticsearch/], ['Redis', /redis\.clients|data\.redis|lettuce|['"]ioredis['"]|['"]redis['"]/],
+  ['MongoDB', /com\.mongodb|data\.mongodb|['"]mongo(ose|db)['"]/], ['Cassandra', /com\.datastax|data\.cassandra/], ['SFTP', /com\.jcraft\.jsch|ssh2-sftp/],
+];
+// File types that hold interfaces or logic the scripts do not read. They are counted and reported, never passed over in silence.
+const UNREAD = { '.raml': 'RAML', '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.pls': 'PL/SQL', '.pkb': 'PL/SQL', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.jsp': 'JSP', '.swift': 'Swift', '.dart': 'Dart' };
+
+export function scan(root, cfg) {
+  const ix = buildIndex(root, cfg), cat = cfg.catalog, folder = `${cat.folder}/`;
+  const all = listFiles(root, cfg).filter((f) => !f.startsWith(folder) && !f.startsWith('.ctx/')), main = all.filter((f) => !isTest(f) && !/(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?)\//i.test(f));
+  const base = new Map(); for (const f of main) { const b = path.posix.basename(f); base.set(b, (base.get(b) || 0) + 1); }
+  const short = (f) => (base.get(path.posix.basename(f)) === 1 ? path.posix.basename(f) : f); // a full path only where two files share a name
+  const src = new Map(), text = (f) => { if (!src.has(f)) src.set(f, read(root, f)); return src.get(f); };
+  const code = main.filter((f) => ix.files[f] && isCode(f) && !/\.(html|sql)$/.test(f));
+  const o = { root, ix, all, main, code, short, name: cfg.application.name || path.basename(root), about: cfg.application, unread: [] };
+
+  const consts = constants(code.filter((f) => /\.(java|kt|scala)$/.test(f)), text, ix);
+  Object.assign(o, inventory(root, main, text), { stack: stack(main, text), libs: libraries(main, text) });
+  o.modules = modules(main, text);
+  o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => ({ name, file: f, kind: kindOf(name, f) })));
+  Object.assign(o, api(code, ix, text, cat));
+  o.uses = inHouse(code, ix, text);
+  Object.assign(o, events(code, ix, text, cat, consts, o));
+  Object.assign(o, settings(main, text, consts));
+  Object.assign(o, schema(main, text, ix));
+  o.enums = code.flatMap((f) => enums(text(f), f));
+  o.reports = reports(main, text, cat, ix);
+  o.systems = uniq(code.flatMap((f) => { const t = text(f); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
+  o.debt = main.filter((f) => isCode(f) || /\.(gradle|ya?ml|xml)$/.test(f)).flatMap((f) => debt(text(f), f));
+  Object.assign(o, groups(o));
+  o.patterns = patterns(o);
+  o.unread.push(...counts(o, text, cat));
+  return o;
+}
+
+function inventory(root, main, text) {
+  const readme = main.find((f) => /^readme(\.\w+)?$/i.test(f)), bs = main.find((f) => /^catalog-info\.ya?ml$/.test(f)), y = bs ? text(bs) : '';
+  const g = (k) => (y.match(new RegExp(`^\\s+${k}:\\s*(.+)$`, 'm')) || [])[1]?.trim().replace(/^["']|["']$/g, '') || '';
+  const owners = main.find((f) => /^(\.github\/|docs\/)?CODEOWNERS$/.test(f)), star = owners && (text(owners).match(/^\*\s+(.+)$/m) || [])[1];
+  let purpose = g('description'), from = purpose ? bs : '';
+  if (!purpose && main.includes('package.json')) try { purpose = JSON.parse(text('package.json')).description || ''; from = 'package.json'; } catch { /* not valid JSON */ }
+  if (!purpose && readme) { const p = text(readme).split('\n').map((l) => l.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()).find((l) => /^[A-Z][^#|!<`]{25,}/.test(l) && !/licen[cs]e|badge|contribut|copyright|\.\.\.$/i.test(l)); if (p) { purpose = p.split(/(?<=\.)\s/)[0].slice(0, 220); from = readme; } }
+  return { purpose, purposeFrom: from, owner: g('owner') || star || '', ownerFrom: g('owner') ? bs : star ? owners : '', lifecycle: g('lifecycle') };
+}
+
+function stack(main, text) {
+  const out = []; const add = (what, version, f) => { if (version && !out.some((x) => x[0] === what)) out.push([what, String(version).trim(), f]); };
+  for (const f of main) {
+    if (/\.gradle(\.kts)?$/.test(f)) {
+      const s = text(f); add('Spring Boot', (s.match(/org\.springframework\.boot["')]*\s*version\s*["']([^"']+)/) || s.match(/spring-boot-gradle-plugin:([\w.-]+)/) || [])[1], f); add('Spring Cloud', (s.match(/spring-cloud-dependencies:([\w.]+)/) || [])[1], f);
+      add('Java', (s.match(/sourceCompatibility\s*=?\s*(?:JavaVersion\.VERSION_)?["']?([\d._]+)/) || s.match(/JavaLanguageVersion\.of\((\d+)/) || [])[1]?.replace('_', '.'), f);
+    } else if (/(^|\/)pom\.xml$/.test(f)) {
+      const s = text(f); add('Spring Boot', (s.match(/spring-boot-starter-parent<\/artifactId>\s*<version>([^<]+)/) || [])[1], f); add('Java', (s.match(/<(?:java\.version|maven\.compiler\.(?:source|release))>([^<]+)/) || [])[1], f);
+    } else if (/(^|\/)package\.json$/.test(f)) {
+      let j; try { j = JSON.parse(text(f)); } catch { continue; } const d = { ...j.devDependencies, ...j.dependencies };
+      for (const [k, n] of [['@angular/core', 'Angular'], ['react', 'React'], ['vue', 'Vue'], ['svelte', 'Svelte'], ['next', 'Next.js'], ['express', 'Express'], ['@nestjs/core', 'NestJS'], ['typescript', 'TypeScript'], ['@ngrx/store', 'NgRx'], ['redux', 'Redux'], ['rxjs', 'RxJS']]) add(n, d[k], f);
+      add('Node', j.engines?.node, f);
+    } else if (/gradle-wrapper\.properties$/.test(f)) add('Gradle', (text(f).match(/gradle-([\d.]+)-/) || [])[1], f);
+    else if (/(^|\/)Dockerfile$/.test(f)) add('Container base image', [...text(f).matchAll(/^FROM\s+(\S+)/gm)].pop()?.[1], f);
+    else if (/\.csproj$/.test(f)) add('.NET', (text(f).match(/<TargetFrameworks?>([^<]+)/) || [])[1], f);
+    else if (/(^|\/)pyproject\.toml$/.test(f)) add('Python', (text(f).match(/requires-python\s*=\s*"([^"]+)/) || text(f).match(/^python\s*=\s*"([^"]+)/m) || [])[1], f);
+    else if (/(^|\/)\.nvmrc$/.test(f)) add('Node', text(f), f);
+  }
+  return out;
+}
+
+function libraries(main, text) {
+  const out = [], gradle = main.filter((f) => /\.gradle(\.kts)?$/.test(f)), vars = new Map();
+  for (const f of gradle) for (const m of text(f).matchAll(/\b([\w-]+)\s*[:=]\s*['"]([\w.+-]*\d[\w.+-]*)['"]/g)) if (!/^(version|name|group|module)$/.test(m[1])) vars.set(m[1], m[2]);
+  const val = (v = '') => vars.get(v.replace(/^\$\{?|\}$/g, '').split('.').pop()) || (/^[\w.]*[a-z]\w*$/i.test(v) && !/\d/.test(v) ? '' : v);
+  for (const f of gradle) {
+    const s = text(f).replace(/^\s*\/\/.*$/gm, '');
+    for (const m of s.matchAll(/group:\s*['"]([^'"]+)['"],\s*name:\s*['"]([^'"]+)['"](?:,\s*version:\s*['"]?([\w.${}-]+)['"]?)?/g)) out.push([`${m[1]}:${m[2]}`, val(m[3]), f]);
+    for (const m of s.matchAll(/^\s*(?:api|implementation|compile|runtimeOnly|compileOnly|annotationProcessor|runtime)\b[\s(]*(?:platform\()?['"]([\w.-]+):([\w.-]+)(?::([^'"]+))?['"]/gm)) out.push([`${m[1]}:${m[2]}`, val(m[3]), f]);
+  }
+  for (const f of main) {
+    if (/(^|\/)pom\.xml$/.test(f)) { const s = text(f), prop = (v = '') => v.replace(/\$\{([^}]+)\}/g, (m, k) => (s.match(new RegExp(`<${k.replace(/\./g, '\\.')}>([^<]+)`)) || [, m])[1]); for (const m of s.matchAll(/<dependency>\s*<groupId>([^<]+)<\/groupId>\s*<artifactId>([^<]+)<\/artifactId>(?:\s*<version>([^<]+)<\/version>)?/g)) out.push([`${m[1]}:${m[2]}`, prop(m[3]), f]); }
+    if (/(^|\/)package\.json$/.test(f)) try { for (const [k, v] of Object.entries(JSON.parse(text(f)).dependencies || {})) out.push([k, v, f]); } catch { /* not valid JSON */ }
+    if (/\.csproj$/.test(f)) for (const m of text(f).matchAll(/<PackageReference\s+Include="([^"]+)"(?:\s+Version="([^"]+)")?/g)) out.push([m[1], m[2] || '', f]);
+    if (/(^|\/)requirements[\w-]*\.txt$/.test(f)) for (const m of text(f).matchAll(/^([\w.[\]-]+)\s*(?:[=~><]=\s*([\w.]+))?/gm)) out.push([m[1], m[2] || '', f]);
+  }
+  return uniq(out, (x) => x[0]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
+function modules(main, text) {
+  const out = [], set = main.find((f) => /^settings\.gradle(\.kts)?$/.test(f)), rootName = (set && text(set).match(/rootProject\.name\s*=\s*['"]([^'"]+)/) || [, ''])[1];
+  // Gradle: the group is in the build file, in a file it applies, or in the root build file.
+  const groupIn = (f) => { for (const x of [f, ...[...text(f).matchAll(/apply from:\s*['"]([^'"$]+)/g)].map((m) => path.posix.join(path.posix.dirname(f), m[1])), 'build.gradle', 'build.gradle.kts']) { const m = main.includes(x) && text(x).match(/^\s*group\s*=?\s*['"]([^'"]*\.[^'"]*)/m); if (m) return m[1]; } return ''; };
+  const builds = main.filter((f) => /(^|\/)(build\.gradle(\.kts)?|pom\.xml|package\.json|[^/]+\.csproj)$/.test(f));
+  for (const f of builds) {
+    const dir = path.posix.dirname(f), files = main.filter((x) => isCode(x) && (dir === '.' || x.startsWith(`${dir}/`)));
+    let id = '';
+    if (/pom\.xml$/.test(f)) { const s = text(f).replace(/<parent>[\s\S]*?<\/parent>/, ''), g = (s.match(/<groupId>([^<]+)/) || text(f).match(/<groupId>([^<]+)/) || [])[1]; id = `${g}:${(s.match(/<artifactId>([^<]+)/) || [])[1]}`; } else if (/gradle/.test(f)) { const g = groupIn(f); id = g ? `${g}:${dir === '.' ? rootName : path.posix.basename(dir)}` : ''; } else if (/package\.json$/.test(f)) try { id = JSON.parse(text(f)).name || ''; } catch { /* not valid JSON */ }
+    if (files.length) out.push([dir === '.' ? '(root)' : dir, id.replace(/:$/, ''), files.length, f]);
+  }
+  return out.length > 1 ? out.filter((m) => m[0] !== '(root)' || !/gradle|pom/.test(m[3])) : out;
+}
+
+// String constants, also the ones that are put together from other constants.
+function constants(files, text, ix) {
+  const raw = new Map(); // Class.NAME -> expression
+  for (const f of files) { const cls = (ix.files[f].decl || [])[0]; for (const m of text(f).matchAll(/\bString\s+(\w+)\s*=\s*([^;]+);/g)) raw.set(`${cls}.${m[1]}`, { cls, expr: m[2] }); }
+  const memo = new Map();
+  const get = (key, depth = 0) => {
+    if (memo.has(key)) return memo.get(key); const r = raw.get(key); if (!r || depth > 5) return null; let out = '';
+    for (const t of r.expr.match(/"(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*/g) || []) { if (t[0] === '"') out += t.slice(1, -1); else { const v = get(t.includes('.') ? t.split('.').slice(-2).join('.') : `${r.cls}.${t}`, depth + 1); if (v === null) return null; out += v; } }
+    memo.set(key, out); return out;
+  };
+  return { get, keys: () => [...raw.keys()], resolve: (ref, cls) => (ref[0] === '"' ? ref.slice(1, -1) : get(ref.includes('.') ? ref.split('.').slice(-2).join('.') : `${cls}.${ref}`)) };
+}
+
+// The method that follows an annotation: its access rule, what it takes and what it returns.
+const ACCESS = ['PreAuthorize', 'Secured', 'RolesAllowed', 'PermitAll', 'DenyAll', 'Authorize', 'AllowAnonymous', 'UseGuards'];
+function method(s, line, access) {
+  const l = s.split('\n'); let a = line - 1; while (a > 0 && !/[;{}]\s*$/.test(l[a - 1])) a--;
+  const block = l.slice(a, line + 45).join('\n'), end = block.search(/\b[\w<>[\],.? ]+\s+\w+\s*\((?=[^)]*(?:\)|@|\n))[^;{]*[;{]/m);
+  const sig = block.slice(Math.max(0, end)).replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?/g, (m) => (/^@RequestBody|^@Body|FromBody/.test(m) ? ' BODY ' : ' ')).match(/(?:public|protected|private)?\s*(?:static\s+|final\s+|async\s+)*([\w.]+(?:<[^;{(]*>)?(?:\[\])?)\s+(\w+)\s*\(([\s\S]*?)\)\s*(?:throws[^{;]*)?[{;]/);
+  const rules = [...block.slice(0, sig ? block.indexOf(`${sig[2]}(`) >>> 0 : 600).matchAll(new RegExp(`[@[](${[...ACCESS, ...access].join('|')})\\b\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?`, 'g'))].map((m) => (m[2] ? m[2].replace(/\w+\s*=\s*/g, '').replace(/\b(?:\w+\.)+(\w+)/g, '$1').replace(/["{}\n]/g, '').replace(/\s+/g, ' ').trim() : m[1]));
+  const body = sig && (sig[3].match(/BODY\s+(?:final\s+)?([\w<>.,\s]+?)\s+\w+\s*(?:,|$)/) || [])[1], ret = sig && sig[1].replace(/^(?:ResponseEntity|ActionResult|Mono|CompletableFuture)<(.*)>$/, '$1');
+  return { name: sig?.[2] || '', takes: (body || '').replace(/\s+/g, ' ').trim(), returns: !ret || /^(void|Void|\?|Object|return|new)$/.test(ret) ? '' : ret, access: uniq(rules).join('; ') };
+}
+
+function api(code, ix, text, cat) {
+  const endpoints = [], clients = [], calls = []; let notRead = 0;
+  for (const f of code) {
+    const e = ix.files[f], s = text(f), who = targetName(s); notRead += e.unknown || 0;
+    for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access) });
+    const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(s);
+    for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else calls.push({ verb: v, path: p, target: who, file: f }); }
+  }
+  // A client class for our own endpoints is a library that other applications use. Any other client class is a call we make.
+  const prefixes = uniq(code.flatMap((f) => [...text(f).matchAll(/@FeignClient\s*\([^)]*?path\s*=\s*"([^"]+)"/g)].map((m) => m[1])));
+  for (const c of clients) c.own = endpoints.filter((e) => e.verb === c.verb || e.verb === 'ANY').map((e) => [pathMatch(c.path, e.path, prefixes), e.path]).filter(([n]) => n).sort((a, b) => b[0] - a[0])[0]?.[1];
+  const offered = new Set(clients.filter((c) => c.own).map((c) => c.cls)); for (const c of clients) if (c.own) c.path = c.own;
+  for (const c of clients) if (!offered.has(c.cls)) calls.push({ verb: c.verb, path: c.path, target: c.target, file: c.file });
+  const specs = [...ix.all].filter((f) => /\.(ya?ml|json)$/.test(f) && /openapi|swagger|asyncapi/i.test(f));
+  const names = new Set(endpoints.flatMap((e) => `${e.takes} ${e.returns}`.match(/\b[A-Z]\w+/g) || [])), types = [];
+  for (const f of code) for (const n of (ix.files[f].decl || []).slice(0, 1)) if (names.has(n)) { const fields = [...text(f).matchAll(/^\s*(?:private|protected|public)\s+(?:final\s+)?([\w<>,.[\] ]+?)\s+(\w+)\s*(?:=[^;(]*)?;/gm)].filter((m) => !/static/.test(m[1])).map((m) => `${m[2]}: ${m[1]}`); if (fields.length) types.push([n, fields.join(', '), f]); }
+  return { endpoints, clients: clients.filter((c) => offered.has(c.cls)), calls: uniq(calls), callsNotRead: notRead, specs, types };
+}
+// The name of the base address in a file, for example ordersBaseUrl or @FeignClient(name = "orders").
+function targetName(s) {
+  const m = s.match(/@FeignClient\s*\([^)]*?(?:name|value|url)\s*=\s*"\$?\{?([\w.-]+)/) || s.match(/@FeignClient\s*\(\s*"([\w.-]+)"/) || s.match(/@Inject\(\s*['"](\w+)['"]\s*\)[^,)]*(?:url|uri|host|base)/i) || s.match(/\b(?:environment|config|process\.env|settings)\.([\w.]*(?:url|uri|host|endpoint)\w*)/i) || s.match(/\b(\w+?(?:Base)?(?:Url|URL|Uri|_URL|_HOST))\b/);
+  return (m ? m[1] : '').replace(/[._-]?(service)?[._-]?(base)?[._-]?(url|uri|host|endpoint)$/i, '').replace(/^(this|base|api)$/i, '');
+}
+
+// Classes from our own organisation that are not in this repo, with the methods used on them.
+function inHouse(code, ix, text) {
+  const roots = new Map(); for (const f of code) { const p = (ix.files[f].pkg || '').split('.'); if (p.length > 2) { const k = p.slice(0, 3).join('.'); roots.set(k, (roots.get(k) || 0) + 1); } }
+  const root = [...roots].sort((a, b) => b[1] - a[1])[0]?.[0]; if (!root) return [];
+  const own = new Set(code.flatMap((f) => (ix.files[f].decl || []).map((d) => `${ix.files[f].pkg}.${d}`))), out = new Map();
+  for (const f of code) for (const i of ix.files[f].imports || []) {
+    if (!i.startsWith(`${root}.`) || own.has(i) || !/\.[A-Z]\w+$/.test(i)) continue; const cls = i.split('.').pop(), s = text(f);
+    const vars = uniq([...s.matchAll(new RegExp(`\\b${cls}\\s+(\\w+)`, 'g'))].map((m) => m[1])).filter((v) => !/^(implements|extends)$/.test(v)); if (!vars.length) continue;
+    const ops = uniq([...s.matchAll(new RegExp(`\\b(?:${vars.join('|')})\\s*\\.\\s*(\\w+)\\s*\\(`, 'g'))].map((m) => m[1])).filter((m) => !/^(get|set|is)[A-Z]|^(equals|hashCode|toString|name|stream|build)$/.test(m) || /(Manager|Client|Api)$/.test(cls)); if (!ops.length) continue;
+    const o = out.get(i) || out.set(i, { cls, full: i, ops: new Set(), files: new Set() }).get(i); ops.forEach((x) => o.ops.add(x)); o.files.add(f);
+  }
+  return [...out.values()].map((x) => ({ ...x, ops: [...x.ops].sort(), files: [...x.files].sort() })).sort((a, b) => (a.full < b.full ? -1 : 1));
+}
+
+function events(code, ix, text, cat, consts, o) {
+  const sends = [], listens = [], strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/^\s*\/\/.*$/gm, ''), inQuotes = (v) => (v?.match(/=\s*'([^']+)'/) || [, v])[1];
+  const appName = code.length && (o.main.filter((f) => /application[\w-]*\.ya?ml$|application\.properties$/.test(f)).map((f) => text(f).match(/spring\.application\.name\s*=\s*(\S+)|application:\s*\n\s+name:\s*(\S+)/)).find(Boolean) || []).slice(1).find(Boolean);
+  // Every constant that stands for this event, so another repo that listens through the constant can be linked.
+  const aliases = (v, ref) => { if (!v) return ref; const cls = ref.includes('.') ? ref.split('.').slice(-2)[0] : ''; return consts.keys().filter((k) => (!cls || k.startsWith(`${cls}.`)) && inQuotes(consts.get(k)) === v).map((k) => k).join(', ') || ref; };
+  for (const f of code) {
+    const s = strip(text(f)), cls = (ix.files[f].decl || [])[0], arg = (args, names) => { const m = args.match(new RegExp(`\\b(?:${names})\\s*=\\s*\\{?\\s*("[^"]*"|[\\w.]+)`)); return m && m[1]; };
+    for (const own of cat.events) for (const m of s.matchAll(new RegExp(`@${own.annotation}\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)`, 'g'))) {
+      const ref = arg(m[1], own.event) || '', v = ref && consts.resolve(ref, cls), k = ref.split('.').slice(-2)[0];
+      const topic = own.topic && consts.get(`${k}.${own.topic}`) || (appName || o.name).replace(/\/(v\d+)$/, '-$1');
+      sends.push([topic, v || ref, aliases(v, ref), f]);
+    }
+    for (const m of s.matchAll(/\b\w*(?:kafka|rabbit|jms|sns|sqs|bus|producer|publisher|streamBridge|eventBus)\w*\s*\.\s*(?:send|convertAndSend|publish|publishEvent|sendMessage|SendAsync|Publish)\s*\(\s*("[^"]*"|'[^']*'|[A-Z][\w.]+)/gi)) { const ref = m[1].replace(/^'|'$/g, '"'), v = consts.resolve(ref, cls); sends.push([v || ref, '', ref[0] === '"' ? '' : ref, f]); }
+    for (const m of s.matchAll(/@(Jms|Kafka|Rabbit|Sqs|Pulsar)Listener\s*\(((?:[^()]|\([^()]*\))*)\)/g)) {
+      const d = arg(m[2], 'destination|topics|queues|value|queueNames') || (m[2].match(/^\s*("[^"]*")/) || [])[1] || '', e = arg(m[2], 'selector');
+      const dv = d && consts.resolve(d, cls), ev = e && consts.resolve(e, cls);
+      listens.push([dv || d, e ? inQuotes(ev) || e : '(all)', [dv ? '' : d, e && !ev ? e : ''].filter(Boolean).join(', '), f]);
+    }
+  }
+  // Topic names and the constants for them.
+  const topics = uniq(sends.map((x) => x[0]).filter(Boolean)).map((t) => [t, consts.keys().filter((k) => consts.get(k) === t).join(', ')]);
+  return { sends: uniq(sends), listens: uniq(listens), topics, seen: { sends: sends.length, listens: listens.length } };
+}
+
+function settings(main, text, consts) {
+  const out = [], reads = [];
+  for (const f of main) {
+    if (/(^|\/)(application|bootstrap|appsettings|config|values)[\w.-]*\.ya?ml$/.test(f)) { const st = []; for (const l of text(f).split('\n')) { const m = l.match(/^(\s*)([\w./-]+):(?:\s+(.*))?$/); if (!m || /^\s*#/.test(l)) continue; while (st.length && st.at(-1)[0] >= m[1].length) st.pop(); st.push([m[1].length, m[2]]); const v = (m[3] || '').replace(/\s+#.*/, '').trim(); if (v) { const k = st.map((x) => x[1]).join('.'); out.push([k, mask(k, v), f]); } } }
+    else if (/(^|\/)(application|bootstrap|messages?)[\w-]*\.properties$|(^|\/)\.env[\w.-]*$/.test(f) && !/messages/.test(f)) for (const m of text(f).matchAll(/^\s*([\w.-]+)\s*=\s*(.*)$/gm)) out.push([m[1], mask(m[1], m[2].trim()), f]);
+    else if (/(^|\/)appsettings[\w.]*\.json$/.test(f)) try { const walk = (o, k) => { for (const [a, v] of Object.entries(o)) v && typeof v === 'object' ? walk(v, [...k, a]) : out.push([[...k, a].join('.'), mask(a, String(v)), f]); }; walk(JSON.parse(text(f)), []); } catch { /* has comments: not read */ }
+    else if (/(^|\/)environments?\/[\w.-]+\.ts$/.test(f)) for (const m of text(f).matchAll(/^\s*(\w+)\s*:\s*(['"`]?)([^'"`\n,{]+)\2\s*,?\s*$/gm)) out.push([m[1], mask(m[1], m[3].trim()), f]);
+    if (/\.(java|kt|scala|cs|ts|js|py)$/.test(f)) { const s = text(f); for (const m of s.matchAll(/@Value\(\s*"\$\{([^:}]+)(?::([^}]*))?\}"/g)) reads.push([m[1], m[2] === undefined ? '' : mask(m[1], m[2]), f]); for (const m of s.matchAll(/process\.env\.(\w+)|os\.(?:environ(?:\.get)?|getenv)[[(]\s*["'](\w+)|GetEnvironmentVariable\("(\w+)|System\.getenv\("(\w+)/g)) reads.push([m.slice(1).find(Boolean), '', f]); }
+  }
+  const flags = uniq([...out, ...reads].filter(([k]) => /feature|toggle|(^|[._-])flags?([._-]|$)|\.enabled$/i.test(k)));
+  const hosts = uniq(out.flatMap(([k, v, f]) => [...String(v).matchAll(/https?:\/\/([\w.-]+)/g)].filter((m) => !/^(localhost|127\.|0\.0|\$)/.test(m[1]) && m[1].includes('.')).map((m) => [m[1], k, f])));
+  return { config: uniq(out), reads: uniq(reads), flags, hosts };
+}
+
+function enums(s, f) {
+  const out = []; if (!/\.(java|kt|cs|ts)$/.test(f)) return out;
+  for (const m of s.matchAll(/\benum\s+(\w+)\s*(?:implements [\w<>, ]+\s*)?\{([^}]*)/g)) { const v = uniq(m[2].split(';')[0].replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\([^)]*\)/g, '').split(',').map((x) => x.trim().match(/^([A-Za-z_]\w*)/)?.[1]).filter(Boolean)); if (v.length) out.push([m[1], v.join(', '), f]); }
+  return out;
+}
+
+function reports(main, text, cat, ix) {
+  const out = [];
+  for (const f of main) {
+    if (/\.(jrxml|rdlc?|pbix|twbx?|rpt|prpt)$/i.test(f)) out.push([path.posix.basename(f).replace(/\.\w+$/, ''), 'report file', '', '', f]);
+    if (/\.sql$/.test(f)) for (const m of text(f).matchAll(/create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+["`[]?([\w.]+)/gi)) out.push([m[1], 'database view', '', '', f]);
+    for (const r of cat.reports) if (isCode(f)) { const s = text(f), m = s.match(new RegExp(`@${r.annotation}\\s*\\(([^)]*)\\)`)); if (m) out.push([[...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(' / '), (s.match(/etDescription\("([^"]*)"/) || [])[1] || '', uniq([...s.matchAll(/String [A-Z_]+ = "([^"]+)"/g)].map((x) => x[1])).join(', '), uniq((ix.files[f]?.tables || []).map((t) => t[0]).concat([...s.matchAll(/(?:FROM|JOIN)\s+(\w+_\w+)/gi)].map((x) => x[1].toLowerCase()))).join(', '), f]); }
+  }
+  return out;
+}
+
+function debt(s, f) {
+  const l = s.split('\n'), out = [];
+  l.forEach((x, i) => { const t = x.match(/(?:\/\/|\*|#|<!--|--)\s*(TODO|FIXME|HACK|XXX)\b[:\s]*(.*)/); if (t) out.push([t[1], t[2].replace(/\*\/|-->/, '').trim().slice(0, 140), f]); else if (/^\s*(@Deprecated\b|\[Obsolete)/.test(x)) out.push(['Deprecated', (l.slice(i + 1, i + 4).find((y) => y.trim() && !/^\s*@/.test(y)) || '').trim().slice(0, 110), f]); });
+  return out;
+}
+
+// Folders or packages as building blocks. The largest one is split until the picture has a useful amount of detail.
+function groups(o, max = 12) {
+  const keyOf = (f) => { const p = o.ix.files[f]?.pkg; return p ? p.split('.') : path.posix.dirname(f).split('/').filter((x) => x !== '.'); };
+  let files = o.code.map((f) => [f, keyOf(f)]).filter(([, k]) => k.length); if (!files.length) return { groups: [], links: [] };
+  if (files.some(([f]) => /\.(tsx?|jsx?|vue)$/.test(f))) files = files.filter(([f]) => !/(^|\/)(scripts?|config|\w+\.config\.\w+)$|\.conf(ig)?\.\w+$/.test(f));
+  let pre = files[0][1]; for (const [, k] of files) { let i = 0; while (i < pre.length && pre[i] === k[i]) i++; pre = pre.slice(0, i); }
+  const depth = new Map([['', 0]]); const at = (k) => { let n = 0, key = ''; const rest = k.slice(pre.length); while (depth.has(key) && depth.get(key) === n && n < rest.length) { n++; key = rest.slice(0, n).join('.'); } return key; };
+  let g; for (let step = 0; step < 60; step++) {
+    g = new Map(); for (const [f, k] of files) { const a = at(k); (g.get(a) || g.set(a, []).get(a)).push(f); }
+    const split = [...g].filter(([a, fs]) => !depth.has(a) && fs.length > 3 && files.some(([f, k]) => fs.includes(f) && k.slice(pre.length).length > a.split('.').length)).sort((a, b) => b[1].length - a[1].length)[0];
+    if (!split || (g.size >= max && step)) break; depth.set(split[0], split[0].split('.').length);
+  }
+  const where = new Map(); for (const [a, fs] of g) for (const f of fs) where.set(f, a || pre.at(-1) || '(root)');
+  const list = [...new Set(where.values())].map((name) => { const fs = [...where].filter(([, v]) => v === name).map(([f]) => f), k = {}; for (const f of fs) for (const c of o.classes.filter((c) => c.file === f)) (k[c.kind] ||= []).push(c.name); return { name, files: fs, kinds: k }; }).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const link = new Map(); for (const [f, a] of where) for (const t of o.ix.uses.get(f) || []) { const b = where.get(t); if (b && b !== a) link.set(`${a}\0${b}`, (link.get(`${a}\0${b}`) || 0) + 1); }
+  return { groups: list, links: [...link].map(([k, n]) => [...k.split('\0'), n]).sort((a, b) => b[2] - a[2] || (a.join() < b.join() ? -1 : 1)) };
+}
+
+// Only patterns with evidence in the code, and the evidence next to them.
+function patterns(o) {
+  const n = (k) => o.classes.filter((c) => c.kind === k).length, out = [], add = (ok, name, why) => ok && out.push([name, why]);
+  add(n('controller') && n('service') && n('repository'), 'Layers: controller, service, repository', `${n('controller')} controllers, ${n('service')} services, ${n('repository')} repositories`);
+  add(n('command') > 2 && n('command handler'), 'Commands and handlers: writes go through a command', `${n('command')} commands, ${n('command handler')} handlers`);
+  add(o.sends.length || o.listens.length, 'Events between applications', `sends ${o.sends.length}, listens to ${o.listens.length}`);
+  add(o.clients.length, 'Client library: other applications call this one through a published class', uniq(o.clients.map((c) => c.cls)).join(', '));
+  add(o.migrations, 'Versioned database changes', `${o.migrations} migration files`);
+  add(n('state') > 2, 'Shared state in a store', `${n('state')} reducers, effects or actions`);
+  add(n('mapper') > 2, 'Separate API and database types, joined by mappers', `${n('mapper')} mappers`);
+  return out;
+}
+
+// Second, simpler count of the same things. When it finds more than the reader did, the page says so.
+function counts(o, text, cat) {
+  const out = [], c = { ep: 0, ls: 0, tb: 0, ev: 0 };
+  for (const f of o.main) {
+    if (!isCode(f)) continue; const s = text(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--|#).*$/gm, '');
+    if (/\.(java|kt|scala)$/.test(f)) { if (!/@(FeignClient|HttpExchange)\b/.test(s)) c.ep += (s.match(/@(Get|Post|Put|Delete|Patch)Mapping\b|@RequestMapping\s*\([^)]*method\s*=/g) || []).length; c.ls += (s.match(/@(Jms|Kafka|Rabbit|Sqs|Pulsar)Listener\b/g) || []).length; for (const e of cat.events) c.ev += (s.match(new RegExp(`@${e.annotation}\\s*\\(`, 'g')) || []).length; }
+    if (/\.cs$/.test(f)) c.ep += (s.match(/\[Http(Get|Post|Put|Delete|Patch)\b/g) || []).length;
+    if (/\.sql$/.test(f)) c.tb += new Set([...s.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?([\w."`]+)/gi)].map((m) => m[1])).size - new Set([...s.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?([\w."`]+)/gi)].map((m) => m[1])).size;
+  }
+  const say = (what, seen, got) => seen > got && out.push([what, `${seen} in the code, ${got} in this catalogue`]);
+  say('Endpoints', c.ep, o.endpoints.length); say('Listeners', c.ls, o.seen.listens); say('Events sent', c.ev, o.seen.sends); say('Tables', c.tb, Object.keys(o.tables).length);
+  if (o.callsNotRead) out.push(['Calls whose address is built while the program runs', String(o.callsNotRead)]);
+  // An annotation of the team's own that looks like an event, a report or an access rule. Someone has to say what it means.
+  const known = new Set([...cat.events, ...cat.reports].map((x) => x.annotation).concat(cat.access, 'EventListener', 'EntityListeners')), odd = new Map();
+  for (const f of o.code) for (const m of text(f).matchAll(/^\s*@(\w*(?:Event|Emit|Publish|Topic|Message|Report|Permi|Allow|Authoriz)\w*)\s*\(/gm)) if (!known.has(m[1]) && !ACCESS.includes(m[1]) && !/^(PostAuthorize|MessageMapping|JsonPermi)/.test(m[1])) odd.set(m[1], (odd.get(m[1]) || 0) + 1);
+  for (const [a, n] of odd) if (n > 1) out.push([`Annotation @${a} is not known. If it marks events, reports or access, add it to "catalog" in .ctx/config.json`, String(n)]);
+  const by = {}; for (const f of o.main) { const k = UNREAD[path.posix.extname(f).toLowerCase()]; if (k) by[k] = (by[k] || 0) + 1; }
+  for (const [k, n] of Object.entries(by)) out.push([`${k} files are not read`, String(n)]);
+  if (o.sqlNotRead) out.push(['Database statements not understood', String(o.sqlNotRead)]);
+  return out;
+}

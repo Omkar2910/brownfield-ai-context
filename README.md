@@ -1,58 +1,45 @@
 # ctx: a context kit for existing codebases
 
-AI coding tools write good code. In a codebase that has been running for years they still go wrong in four ways: they guess a rule that only people
-know, they miss a place that needed the same change, they trust a note that is no longer true, and they say "done" without proof. This kit works on
-those four, and leaves the rest to the AI tool you already use.
+AI coding tools write good code. In a codebase that has been running for years they go wrong in the same ways: they do not see who else depends on a table or
+an endpoint, they guess a rule that only people know, they trust a note that is no longer true, and they say "done" without proof.
 
-It is plain files in Git plus one small helper program. No server, no account, no package to install. It needs Git and Node 20 or newer.
-It works with GitHub Copilot, Claude Code and Codex.
+This kit gives them, and the people who use them, four things:
+
+| | What | Where it lives |
+| --- | --- | --- |
+| 1 | A **catalogue** of each application, made from its code: architecture picture, building blocks, endpoints, events, tables, settings | `docs/catalog/` in each repository |
+| 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | One shared Git repository per product, filled by the pipelines |
+| 3 | **Rules people confirmed**, each with an owner and a review date | `.ctx/facts/` in each repository |
+| 4 | **Four commands**, a reviewer and two hooks that bring the right lines of 1 to 3 into the work, and check that it is finished | A plugin, or files in the repository |
+
+It is plain files in Git and one small program without dependencies. No server, no account, no AI inside the scripts. It needs Git and Node 20 or newer, and works with
+Claude Code and GitHub Copilot (command line and VS Code). Codex can use the files.
+
+## The four commands
+
+| Command | Use it to |
+| --- | --- |
+| `/ctx-work` | Do any piece of work: feature, bug, refactoring, small task, with or without a ticket |
+| `/ctx-discover` | Set up a repository, refresh its catalogue, save a rule |
+| `/ctx-explain` | Understand how something works, with file and line for every statement |
+| `/ctx-architecture` | See and judge the architecture as it is built today |
+
+As a plugin in Claude Code they are listed as `/ctx:ctx-work` and so on. Typing `/ctx-work` finds them.
 
 ## Start
 
+- **You join a team that uses the kit:** [First day](docs/FIRST-DAY.md). Ten minutes.
+- **You set it up for a product:** [Set up a product](docs/SET-UP.md).
+
+Install the plugin from this repository, once per person:
+
 ```
-node install.mjs <path-to-your-repo>                 # all three tools
-node install.mjs <path-to-your-repo> --tools copilot # or one
+/plugin install ctx --marketplace <address of this repository>
 ```
-
-Then open the repo in your AI tool and say **"set up the context kit in this repo"**. It gets the checks running, asks you five questions and
-saves the answers. Commit the result on a branch like any other change.
-
-After that, a ticket is one sentence: **"do this ticket: ..."**.
-
-## What you get
-
-| Part | What it does |
-| --- | --- |
-| `ctx-ticket` skill | Five steps from ticket to a change that is ready for review |
-| `ctx-knowledge` skill | Sets up a repo, saves a rule when you correct the AI, repairs old notes |
-| `ctx-modernize` skill | Refactoring and upgrades: lock today's behaviour with tests first, then change in small steps |
-| `ctx-reviewer` agent | A fresh review, only for sensitive areas and changes across repos |
-| `.ctx/facts/` | Rules that people confirmed. One per file, with an owner and a review date |
-| `.ctx/ctx.mjs` | The helper program. No AI in it, so the same question always gets the same answer |
-
-The commands behind it, which you can also run yourself with `node .ctx/ctx.mjs <command>`:
-
-| Command | Answers |
-| --- | --- |
-| `start <ticket>` | Which confirmed rules apply, where to begin, and which other repo decides |
-| `impact` | What else this change touches, and old values left behind in other files |
-| `who-uses "GET /orders/{id}"` | Which repos and screens use an endpoint, table or class |
-| `components <words>` | Which shared UI component to reuse |
-| `check` | Runs your own build, lint and related tests, and separates new failures from old ones |
-| `done` | Is it finished? Refuses without proof |
-| `verify` | Are the notes still true? Wrong commands, moved paths, expired rules, secrets, hidden text |
-| `adopt` | What AI files does this repo already have, and what is wrong in them |
 
 ## Read next
 
-- [Architecture](docs/ARCHITECTURE.md): the parts, how a ticket flows through them, what was left out and why
-- [Rollout](docs/ROLLOUT.md): 30, 60 and 90 days, the central team, when to stop
-- [Teams that already have a setup](docs/EXISTING-SETUPS.md): own skills, plugins, many UI documents
-- [Many repos, databases and data lineage](docs/MANY-REPOS-AND-DATA.md)
+- [How it works](docs/HOW-IT-WORKS.md): the parts, the path of a change, what loads when, limits
+- [What is covered](docs/COVERAGE.md): each knowledge element and skill, the file it ends up in, and which outside tools were considered
 - [Security](docs/SECURITY.md)
-- [Sources](docs/SOURCES.md): the published research behind each choice
-
-## Update
-
-Run `install.mjs` again from a newer version. Files your team owns (facts, words, settings, your text in `AGENTS.md`) are never replaced. If someone
-edited a kit file, the update keeps that edit and says so. `--force` replaces it.
+- [Sources](docs/SOURCES.md)

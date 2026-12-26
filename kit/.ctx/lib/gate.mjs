@@ -1,10 +1,10 @@
 // Checks with proof, and the finish gate. A check result only counts for the exact files it ran on.
+import fs from 'node:fs';
 import path from 'node:path';
 import { git, stateDir, readJson, writeJson, changedFiles, treeId, run, baseCommit, isTest, isCode, exists, matchAny, read } from './repo.mjs';
 import { impact, relatedTests, fold } from './impact.mjs';
 import { factsFor, facts, isExpired, today, CONTEXT_FILES } from './knowledge.mjs';
-import { callersOf } from './map.mjs';
-import { newProblems, clean } from './baseline.mjs';
+import { newProblems, clean, copyOf } from './baseline.mjs';
 
 const stateFile = (root) => path.join(stateDir(root), 'story.json');
 export const loadState = (root) => readJson(stateFile(root), {}) || {};
@@ -87,6 +87,17 @@ export function check(root, cfg, ix, { full = false, custom = '', log = () => {}
   return { results, missed: p.missed, tree };
 }
 
+// A bug is proven when the new test fails on the starting commit. Only test files of the change are copied there.
+export function before(root, cfg, cmd) {
+  const base = baseCommit(root, cfg, loadState(root)), tests = [...changedFiles(root, base)].filter(([f, s]) => s !== 'D' && isTest(f)).map(([f]) => f);
+  if (!tests.length) return { fails: false, empty: true, out: 'No test file was added or changed.' };
+  const r = copyOf(root, base, (d) => { for (const f of tests) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(d, f)); } return run(d, cmd); });
+  // A command that cannot start is not a failing test.
+  const n = testCount(r.out), broken = n === 0 || r.code === 127 || /command not found|Cannot find module|is not recognized as/.test(r.out) && !n, fails = r.code !== 0 && !broken;
+  if (fails) saveState(root, { ...loadState(root), before: { cmd, tests, at: new Date().toISOString() } });
+  return { fails, empty: broken, out: shorten(r.out, 16) };
+}
+
 const SKIPPED = /^\+.*(@Disabled|@Ignore\b|\b(?:it|test|describe)\.(?:skip|only)\(|\b(?:xit|xdescribe|fit|fdescribe)\(|@pytest\.mark\.skip|\[Fact\(Skip|\[Ignore)/;
 export function diffSignals(root, base) {
   const d = git(root, ['diff', '--no-renames', '-U0', base]); const skipped = [], minus = new Map(), plus = new Set(), lines = new Map(), was = new Map(), now = new Set(); let f = '';
@@ -105,10 +116,10 @@ export function diffSignals(root, base) {
 }
 
 // What the change touches and what it may have missed.
-export function review(root, cfg, ix, hist, maps) {
+export function review(root, cfg, ix, hist, cross = { must: [], notes: [] }) {
   const st = loadState(root), base = baseCommit(root, cfg, st), changed = changedFiles(root, base);
-  const files = [...changed.keys()].filter((f) => !CONTEXT_FILES.test(f) && !f.startsWith('.ctx/'));
-  const sig = diffSignals(root, base), out = { base, changed, files, must: [], look: [], facts: [], ask: [], legacy: [] };
+  const files = [...changed.keys()].filter((f) => !CONTEXT_FILES.test(f) && !f.startsWith('.ctx/') && !f.startsWith(`${cfg.catalog.folder}/`));
+  const sig = diffSignals(root, base), out = { base, changed, files, must: [], look: [], notes: [], facts: [], ask: [], legacy: [] };
   if (!files.length) return out;
   for (const [n, f] of sig.gone) {
     const left = git(root, ['grep', '-lwF', '--untracked', '-e', n]).split('\n').filter((x) => x && x !== f && isCode(x) && ((ix.usedBy.get(f) || new Set()).has(x) || x.endsWith('.html') && path.posix.dirname(x) === path.posix.dirname(f)));
@@ -119,11 +130,7 @@ export function review(root, cfg, ix, hist, maps) {
     // Still used in a changed file, or used all over: not a leftover.
     if (left.length && left.length <= 8 && !left.some((x) => changed.has(x) && !isTest(x))) out.must.push({ key: left.find((x) => !isTest(x)) || left[0], msg: `"${v}" was replaced in ${f} but is still in ${left.slice(0, 4).join(', ')}` });
   }
-  for (const m of maps.slice(0, 1)) for (const [v, p, at] of m.serves) {
-    const i = at.lastIndexOf(':'), f = at.slice(0, i), ln = Number(at.slice(i + 1)); if (!changed.has(f)) continue;
-    const near = (sig.lines.get(f) || []).some(([a, b]) => a <= ln + 25 && b >= ln - 6); if (!near) continue;
-    const c = callersOf(maps.slice(1), v, p); if (c.length) out.must.push({ key: `${c[0].repo}`, msg: `${v} ${p} changed near ${at}. Other repos call it: ${c.slice(0, 4).map((x) => `${x.repo} ${x.at}`).join(', ')}${c.length > 4 ? ` and ${c.length - 4} more` : ''}` });
-  }
+  out.must.push(...cross.must); out.notes = cross.notes;
   const code = files.filter((f) => changed.get(f) !== 'A' || ix.files[f]);
   const items = fold(impact(ix, hist, code)).filter((i) => i.score >= 0.12);
   for (const i of items) {
@@ -138,12 +145,13 @@ export function review(root, cfg, ix, hist, maps) {
 }
 
 export function parseReport(text) {
-  const r = { ac: [], left: [], assumed: [], approved: '', reviewed: '' };
+  const r = { kind: '', ac: [], left: [], assumed: [], approved: '', reviewed: '' };
   for (const raw of text.split('\n')) {
     const l = raw.replace(/^\s*[-*]?\s*/, '').trim(); let m;
     if ((m = l.match(/^AC\s*\d*\s*[:.)-]?\s*(.+?)\s*(?:=>|->|→)\s*(.+)$/i))) r.ac.push({ text: m[1], proof: m[2] });
     else if (/^AC\b/i.test(l)) r.ac.push({ text: l, proof: '' });
     else if ((m = l.match(/^LEFT\s*:?\s*(.+?)\s+(?:-|–|:|because)\s+(.+)$/i))) r.left.push({ what: m[1].replace(/`/g, ''), why: m[2] });
+    else if ((m = l.match(/^KIND\s*:?\s*(\w+)/i))) r.kind = m[1].toLowerCase();
     else if ((m = l.match(/^ASSUMED\s*:?\s*(.+)$/i))) r.assumed.push(m[1]);
     else if ((m = l.match(/^APPROVED\s*:?\s*(.+)$/i))) r.approved = m[1];
     else if ((m = l.match(/^REVIEWED\s*:?\s*(.+)$/i))) r.reviewed = m[1];
@@ -151,8 +159,8 @@ export function parseReport(text) {
   return r;
 }
 
-export function done(root, cfg, ix, hist, maps, text) {
-  const rep = parseReport(text), rv = review(root, cfg, ix, hist, maps), no = [], notes = [];
+export function done(root, cfg, ix, hist, cross, text) {
+  const rep = parseReport(text), rv = review(root, cfg, ix, hist, cross), no = [], notes = [...(cross?.notes || [])];
   const left = (k) => rep.left.find((l) => l.what === k || k.startsWith(l.what) || l.what.startsWith(k) || l.what.includes(path.posix.basename(k)));
   if (!rv.files.length) return { ready: false, no: ['No files were changed.'], notes, rep, rv, checks: [] };
   if (!rep.ac.length) no.push('No acceptance checks. Add one line for each: AC <what must be true> => <test file, or how you saw it>');
@@ -170,6 +178,9 @@ export function done(root, cfg, ix, hist, maps, text) {
   const onlyText = rv.files.every((f) => !isCode(f));
   if (!checks.length) no.push(ev.length ? 'Files changed after the last check. Run: node .ctx/ctx.mjs check' : 'Nothing was checked. Run: node .ctx/ctx.mjs check');
   else if (!okTests && !onlyText) { const l = left('check:tests'); if (l) notes.push(`No test passed on these files. Reason given: ${l.why}`); else no.push('No test passed on these files. Run the tests with: node .ctx/ctx.mjs check -- <test command>. If that is not possible: LEFT check:tests - <reason>'); }
+  const seen = loadState(root).before;
+  if (/^(bug|fix)/.test(rep.kind) && !onlyText && !seen?.tests) { const l = left('check:before'); if (l) notes.push(`Not shown that the test fails on the old code. Reason given: ${l.why}`); else no.push('For a bug, show that the new test fails on the old code: node .ctx/ctx.mjs check --before -- <test command>. If that is not possible: LEFT check:before - <reason>'); }
+  else if (seen?.tests) notes.push(`The new test fails on the old code: ${seen.tests.join(', ')}`);
   for (const m of rv.must) { const l = left(m.key); if (l) notes.push(`Left as is: ${m.key}. ${l.why}`); else no.push(`${m.msg}. Change it, or add: LEFT ${m.key} - <reason>`); }
   for (const f of rv.skipped || []) if (!left(f)) no.push(`A test was switched off in ${f}. Switch it on, or add: LEFT ${f} - <reason>`);
   for (const f of rv.deletedTests || []) if (!left(f)) no.push(`A test file was deleted: ${f}. Restore it, or add: LEFT ${f} - <reason>`);

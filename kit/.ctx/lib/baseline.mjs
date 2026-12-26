@@ -10,7 +10,7 @@ const key = (l, root) => l.split(root).join('').replace(/\d+/g, '#').trim();
 export const problems = (out) => clean(out).split('\n').filter((l) => PROBLEM.test(l));
 
 // The copy shares installed packages with the real folder and is removed afterwards.
-function copyOf(root, base, fn) {
+export function copyOf(root, base, fn) {
   const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-base-')), path.basename(root));
   try {
     git(root, ['worktree', 'add', '--detach', '-f', d, base], { must: true });

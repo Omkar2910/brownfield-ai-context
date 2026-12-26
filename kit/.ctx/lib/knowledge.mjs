@@ -2,13 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { read, exists, listFiles, matchAny, git } from './repo.mjs';
-import { words } from './search.mjs';
+import { words } from './lookup.mjs';
 
-export function facts(root) {
-  const d = path.join(root, '.ctx/facts'); if (!fs.existsSync(d)) return [];
+export function facts(root, folder = '.ctx/facts') {
+  const d = path.join(root, folder); if (!fs.existsSync(d)) return [];
   return fs.readdirSync(d).filter((f) => f.endsWith('.md') && !f.startsWith('_')).sort().map((f) => {
     const src = fs.readFileSync(path.join(d, f), 'utf8'); const m = src.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-    const o = { file: `.ctx/facts/${f}`, id: f.replace(/\.md$/, ''), body: (m ? m[2] : src).trim(), bad: !m };
+    const o = { file: `${folder}/${f}`, id: f.replace(/\.md$/, ''), body: (m ? m[2] : src).trim(), bad: !m };
     for (const l of (m ? m[1] : '').split(/\r?\n/)) { const k = l.match(/^(\w+)\s*:\s*(.*)$/); if (k) o[k[1]] = k[2].trim().replace(/^["']|["']$/g, ''); }
     for (const k of ['applies', 'code', 'words']) o[k] = (o[k] || '').replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["'`]|["'`]$/g, '')).filter(Boolean);
     return o;
@@ -27,7 +27,7 @@ export function factsFor(all, { files = [], text = '' }) {
   return out;
 }
 
-export const CONTEXT_FILES = /(^|\/)(AGENTS(\.override)?\.md|CLAUDE(\.local)?\.md|GEMINI\.md|REVIEW\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md|[^/]+\.instructions\.md|[^/]+\.agent\.md|[^/]+\.prompt\.md|SKILL\.md)$|(^|\/)\.(claude|cursor|github\/(skills|agents|instructions|prompts)|agents|codex)\/.+\.(md|mdc|json|toml)$|^\.ctx\/(facts\/.+|terms)\.md$/i;
+export const CONTEXT_FILES = /(^|\/)(AGENTS(\.override)?\.md|CLAUDE(\.local)?\.md|GEMINI\.md|REVIEW\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md|[^/]+\.instructions\.md|[^/]+\.agent\.md|[^/]+\.prompt\.md|SKILL\.md)$|(^|\/)\.(claude|cursor|github\/(skills|agents|instructions|prompts)|agents|codex)\/.+\.(md|mdc|json|toml)$|^\.ctx\/facts\/.+\.md$/i;
 const SECRET = [[/\bAKIA[0-9A-Z]{16}\b/, 'an AWS key'], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, 'a GitHub token'], [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'], [/\bxox[abprs]-[A-Za-z0-9-]{20,}/, 'a Slack token'], [/\bsk-[A-Za-z0-9_-]{24,}/, 'an API key'], [/\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?(?![<${*x])(?=[^\s"']*\d)[^\s"'<>]{8,}/i, 'a password or key'], [/\b[a-z]+:\/\/[^\s:/@]+:(?![<${*])[^\s:/@]{4,}@/i, 'a password in a URL']];
 const HIDDEN = /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u{E0000}-\u{E007F}]|(?<!^)\uFEFF/u;
 const OVERRIDE = /ignore (all |any )?(previous|prior|above) (instructions|rules)|do not (tell|inform|show) the (user|developer|person)|(disable|bypass|skip) (the )?(sandbox|approval|permission)|ANTHROPIC_BASE_URL|curl [^\n|]*\|\s*(ba|z)?sh/i;

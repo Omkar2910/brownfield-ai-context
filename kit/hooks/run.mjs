@@ -1,0 +1,21 @@
+// A plugin is active in every folder a person opens. This finds the repository of the file that is changed and hands over
+// to the kit there. Where a repository does not use the kit, it says nothing.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+function kitRepo(d) { for (;;) { if (fs.existsSync(path.join(d, '.ctx/ctx.mjs'))) return d; const up = path.dirname(d); if (up === d || fs.existsSync(path.join(d, '.git'))) return null; d = up; } }
+
+try {
+  const input = fs.readFileSync(0, 'utf8'), i = JSON.parse(input || '{}'), cwd = i.cwd || process.cwd(), what = process.argv[2];
+  let a = i.tool_input || i.toolArgs || {}; if (typeof a === 'string') a = JSON.parse(a); const file = a.file_path || a.filePath || a.path || '';
+  // The repositories changed in this chat, so the finish check also covers one that is not the opened folder.
+  const list = path.join(os.tmpdir(), `ctx-${String(i.session_id || i.sessionId || 'none').replace(/\W/g, '')}.json`), seen = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : [];
+  const here = kitRepo(file ? path.dirname(path.resolve(cwd, file)) : cwd), repos = what === 'finish' ? [...new Set([here, ...seen])] : [here];
+  if (what === 'edit' && here && !seen.includes(here)) fs.writeFileSync(list, JSON.stringify([...seen, here]));
+  for (const d of repos) if (d && fs.existsSync(path.join(d, '.ctx/ctx.mjs'))) {
+    const r = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'hook', what], { cwd: d, input, encoding: 'utf8' });
+    if (r.stdout) { process.stdout.write(r.stdout); break; } // one message at a time
+  }
+} catch { /* a hook must never stop the work */ }

@@ -1,0 +1,7 @@
+{
+  "name": "ctx-kit",
+  "owner": { "name": "Context kit" },
+  "plugins": [
+    { "name": "ctx", "source": "./kit", "description": "Context kit: work, discover, explain and architecture skills, a reviewer and two hooks", "version": "5.0.0-alpha.2" }
+  ]
+}
