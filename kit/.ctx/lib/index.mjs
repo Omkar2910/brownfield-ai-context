@@ -1,0 +1,254 @@
+// The code index: what each file declares, uses, serves and calls. Cached in .git/ctx, rebuilt per changed file.
+import fs from 'node:fs';
+import path from 'node:path';
+import { listFiles, readJson, writeJson, stateDir, git, isTest } from './repo.mjs';
+
+const VERSION = 8;
+const MAX = 600_000;
+const uniq = (a) => [...new Set(a)];
+const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
+
+export function cleanPath(p) {
+  let s = p.trim().replace(/^https?:\/\/[^/]+/, '').replace(/\$?\{[^{}]*\}/g, '{}').replace(/\{+\}+/g, '{}').replace(/(\w)\{\}$/, '$1').replace(/:[A-Za-z_]\w*/g, '{}').replace(/<[^>]+>/g, '{}');
+  s = s.split(/[?#]/)[0].replace(/\/+/g, '/').replace(/\/$/, '').replace(/%[\w.]+%|[^%]+/g, (x) => (x[0] === '%' ? x : x.toLowerCase()));
+  return s.startsWith('/') ? s : `/${s}`;
+}
+const join = (a, b) => cleanPath(`/${a || ''}/${b || ''}`);
+
+// Reads a JS/TS/Java string expression ('a' + x + `b${y}`) as one path with {} for the parts that vary.
+function stringExpr(src, i) {
+  let out = '', part = false, lit = false;
+  for (; i < src.length;) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '+') { part = false; i++; continue; }
+    if (part) break;
+    if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1, t = '';
+      while (j < src.length && src[j] !== c) {
+        if (src[j] === '\\') { t += src[j + 1]; j += 2; continue; }
+        if (c === '`' && src[j] === '$' && src[j + 1] === '{') {
+          let d = 1, k = j + 2; while (k < src.length && d) { if (src[k] === '{') d++; if (src[k] === '}') d--; k++; }
+          t += '{}'; j = k; continue;
+        }
+        t += src[j++];
+      }
+      out += t; i = j + 1; part = true; lit = true;
+    } else if (/[\w$(.]/.test(c)) {
+      let d = 0, j = i;
+      while (j < src.length) { const x = src[j]; if (x === '(' || x === '[') d++; if (x === ')' || x === ']') { if (!d) break; d--; } if (!d && (x === ',' || x === '+' || x === ';' || x === '\n')) break; j++; }
+      if (j === i) break;
+      out += '{}'; i = j; part = true;
+    } else break;
+  }
+  return lit ? out : null;
+}
+
+const constIn = (src, name) => { const m = src.match(new RegExp(`\\b${name}\\s*(?::\\s*\\w+)?\\s*=\\s*["'\`]([^"'\`]*)["'\`]`)); return m ? m[1] : null; };
+// A path in an annotation: "text", CONST, Other.CONST, "a" + CONST, or { "a", "b" }. Constants of other files stay as %Name% until all files are read.
+const annVal = (args, src) => {
+  if (!args) return [''];
+  const named = args.match(/\b(?:value|path)\s*=\s*([\s\S]*)$/), s = (named ? named[1] : /^\s*\w+\s*=/.test(args) ? '' : args).trim();
+  if (!s) return [''];
+  const one = (e) => { let out = ''; for (const t of e.match(/"(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*/g) || []) { if (t[0] === '"') out += t.slice(1, -1); else out += constIn(src, t.split('.').pop()) ?? `%${t}%`; } return out; };
+  if (s[0] === '{') return s.slice(1, s.indexOf('}', s.lastIndexOf('"')) >>> 0).split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(one);
+  let d = 0, q = false, i = 0; for (; i < s.length; i++) { if (s[i] === '"') q = !q; if (q) continue; if (s[i] === ',' && !d) break; if (s[i] === '(') d++; if (s[i] === ')') d--; }
+  return [one(s.slice(0, i))];
+};
+
+function jvm(src, f, r) {
+  r.pkg = (src.match(/^\s*package\s+([\w.]+)/m) || [])[1] || '';
+  r.imports = uniq([...src.matchAll(/^\s*import\s+(?:static\s+)?([\w.]+)/gm)].map((m) => m[1]));
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, (m) => ' '.repeat(m.length));
+  r.decl = uniq([...code.matchAll(/\b(?:class|interface|enum|record|object)\s+([A-Z]\w*)/g)].map((m) => m[1]));
+  r.refs = uniq([...code.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((m) => m[0])).filter((n) => !r.decl.includes(n));
+  for (const m of src.matchAll(/\bString\s+([A-Z_a-z]\w*)\s*=\s*"([^"\n]*)"\s*;/g)) if (m[2].length < 80 && (m[2].includes('/') || /path|url|id$|resource/i.test(m[1]))) r.consts.push([m[1], m[2]]);
+  r.supers = uniq([...code.matchAll(/\b(?:implements|extends)\s+([^{]+)\{/g)].flatMap((m) => m[1].match(/\b[A-Z]\w+/g) || []));
+  if (/@(Path|RequestMapping|GetMapping|PostMapping|PutMapping|DeleteMapping|PatchMapping|FeignClient|HttpExchange|GetExchange|PostExchange)\b/.test(code)) {
+    const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(code);
+    const head = code.search(/\b(class|interface|record)\s+[A-Z]/);
+    const top = head < 0 ? '' : code.slice(0, head);
+    const cls = top.match(/@(?:Path|RequestMapping|HttpExchange)\s*\(([^)]*)\)/);
+    const fc = top.match(/@FeignClient\s*\(([^)]*)\)/);
+    const roots = cls ? annVal(cls[1], code) : fc && /path\s*=\s*"([^"]*)"/.test(fc[1]) ? [fc[1].match(/path\s*=\s*"([^"]*)"/)[1]] : [''];
+    const body = head < 0 ? code : code.slice(head), off = Math.max(head, 0);
+    const add = (method, sub, at) => { for (const a of roots) for (const b of sub) (feign ? r.calls : r.serves).push([method, join(a, b), lineAt(src, at)]); };
+    for (const m of body.matchAll(/@(Get|Post|Put|Delete|Patch)(?:Mapping|Exchange)\b\s*(\([^)]*\))?/g)) add(m[1].toUpperCase(), annVal(m[2]?.slice(1, -1), code), off + m.index);
+    for (const m of body.matchAll(/@RequestMapping\s*\(([^)]*)\)/g)) add((m[1].match(/RequestMethod\.(\w+)/) || [, 'ANY'])[1], annVal(m[1], code), off + m.index);
+    if (cls && /@Path\b/.test(top)) for (const m of body.matchAll(/@(GET|POST|PUT|DELETE|PATCH)\b/g)) {
+      // JAX-RS: the @Path of this method sits in the same block of annotations.
+      const a = Math.max(body.lastIndexOf(';', m.index), body.lastIndexOf('}\n', m.index), body.indexOf('{'));
+      const rest = body.slice(m.index); const end = rest.search(/\b(public|private|protected)\b|\)\s*\{|;\s*\n/);
+      const p = `${body.slice(a, m.index)}${rest.slice(0, end < 0 ? 400 : end)}`.match(/@Path\s*\(([^)]*)\)/);
+      add(m[1], p ? annVal(p[1], code) : [''], off + m.index);
+    }
+  }
+  for (const m of code.matchAll(/\b(getForObject|getForEntity|postForObject|postForEntity|exchange|patchForObject)\s*\(/g)) {
+    const p = stringExpr(code, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].startsWith('get') ? 'GET' : m[1].startsWith('post') ? 'POST' : 'ANY', cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]);
+  }
+  for (const m of code.matchAll(/\.(get|post|put|delete|patch)\(\)\s*\.uri\s*\(/g)) { const p = stringExpr(code, m.index + m[0].length); if (p) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]); }
+  if (/@Entity\b/.test(code)) { const t = code.match(/@Table\s*\([^)]*?name\s*=\s*"([^"]+)"/); r.tables.push([(t ? t[1] : snake(r.decl[0] || '')).toLowerCase(), 'entity']); }
+  for (const m of code.matchAll(/@(?:JoinTable|CollectionTable|SecondaryTable)\s*\([^)]*?name\s*=\s*"([^"]+)"/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
+  sqlTables([...src.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]).join(' '), r, 'query', true);
+  for (const m of code.matchAll(/@KafkaListener\s*\([^)]*?topics\s*=\s*\{?\s*"([^"]+)"/g)) r.topics.push(['reads', m[1]]);
+  for (const m of code.matchAll(/@(?:RabbitListener|JmsListener)\s*\([^)]*?(?:queues|destination)\s*=\s*\{?\s*"([^"]+)"/g)) r.topics.push(['reads', m[1]]);
+  for (const m of code.matchAll(/\b(?:kafkaTemplate|rabbitTemplate|jmsTemplate|streamBridge)\s*\.\s*(?:send|convertAndSend)\s*\(\s*"([^"]+)"/gi)) r.topics.push(['writes', m[1]]);
+}
+const snake = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+
+function csharp(src, f, r) {
+  r.pkg = (src.match(/^\s*namespace\s+([\w.]+)/m) || [])[1] || '';
+  r.imports = uniq([...src.matchAll(/^\s*using\s+([\w.]+)\s*;/gm)].map((m) => m[1]));
+  r.decl = uniq([...src.matchAll(/\b(?:class|interface|enum|record|struct)\s+([A-Z]\w*)/g)].map((m) => m[1]));
+  r.refs = uniq([...src.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((m) => m[0])).filter((n) => !r.decl.includes(n));
+  const head = src.search(/\bclass\s+[A-Z]/); const name = (r.decl[0] || '').replace(/Controller$/, '');
+  const rt = head < 0 ? null : src.slice(0, head).match(/\[Route\("([^"]*)"\)\]/);
+  const base = rt ? rt[1].replace(/\[controller\]/i, name) : '';
+  for (const m of src.matchAll(/\[Http(Get|Post|Put|Delete|Patch)(?:\("([^"]*)"[^)]*\))?\]/g)) r.serves.push([m[1].toUpperCase(), join(base, m[2]), lineAt(src, m.index)]);
+  for (const m of src.matchAll(/\.Map(Get|Post|Put|Delete|Patch)\(\s*"([^"]*)"/g)) r.serves.push([m[1].toUpperCase(), cleanPath(m[2]), lineAt(src, m.index)]);
+  for (const m of src.matchAll(/\b(Get|Post|Put|Delete|Patch)(?:AsJson|FromJson|String)?Async(?:<[^>]*>)?\(\s*\$?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p), lineAt(src, m.index)]); }
+  for (const m of src.matchAll(/\[Table\("([^"]+)"/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
+  for (const m of src.matchAll(/DbSet<\w+>\s+(\w+)/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
+}
+
+function web(src, f, r) {
+  r.imports = uniq([...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)].map((m) => m[1]));
+  for (const m of src.matchAll(/\b(?:templateUrl|styleUrls?)\s*:\s*\[?\s*['"]([^'"]+)['"]/g)) r.imports.push(m[1]);
+  r.decl = uniq([...src.matchAll(/\bexport\s+(?:default\s+)?(?:abstract\s+)?(?:async\s+)?(?:class|function|const|let|interface|enum|type)\s+(\w+)/g)].map((m) => m[1]));
+  for (const m of src.matchAll(/@(?:Component|Directive)\s*\(\s*\{[\s\S]*?selector\s*:\s*['"]([^'"]+)['"]/g)) r.comps.push(m[1].replace(/[[\]]/g, ''));
+  for (const m of src.matchAll(/@Pipe\s*\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g)) r.comps.push(m[1]);
+  if (/\.[jt]sx$/.test(f)) for (const d of r.decl) if (/^[A-Z][a-z]/.test(d)) r.comps.push(d);
+  // Path constants of this file, so `${this.ordersPath}/open` is read as /orders/open.
+  const known = new Map([...src.matchAll(/\b(\w+)\s*(?::\s*string)?\s*=\s*(['"`])((?:(?!\2)[^\n])*)\2/g)].filter((m) => /[/]/.test(m[3])).map((m) => [m[1], m[3]]));
+  const fill = (p, at) => {
+    if (!p) return p; let x = src.slice(at, at + 400).match(/^\s*(?:`\$\{\s*(?:this\.|[A-Z]\w*\.)?(\w+)\s*(?:\([^)}]*\)\s*)?\}|(?:this\.|[A-Z]\w*\.)?(\w+)\s*\+)/);
+    if (!x || !p.startsWith('{}')) return p; const n = x[1] || x[2], v = known.get(n);
+    if (v) return v.replace(/\$\{[^}]*\}/g, '{}').replace(/^\{\}(?=\/)/, '') + p.slice(2);
+    return /url|base|host|server|api|origin|environment/i.test(n) ? p.slice(2) : `/…${p.slice(2)}`;
+  };
+  for (const m of src.matchAll(/\b(\w*http\w*|axios|api|client|request)\s*(?:\.\s*disableApiPrefix\(\))?\s*\.\s*(get|post|put|delete|patch)\s*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?\s*\(/gi)) {
+    let i = m.index + m[0].length;
+    let p = fill(stringExpr(src, i), i);
+    if (!p) { const v = src.slice(i).match(/^\s*(\w+)\s*[,)]/); if (v) { const before = src.slice(0, m.index); const k = Math.max(before.lastIndexOf(`${v[1]} = `), before.lastIndexOf(`${v[1]}: string = `)); if (k >= 0) p = stringExpr(src, src.indexOf('=', k) + 1); } }
+    if (p && /[a-z]/i.test(p.replace(/\{\}/g, ''))) r.calls.push([m[2].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]);
+    else r.unknown++;
+  }
+  for (const m of src.matchAll(/\bfetch\s*\(/g)) { const at = m.index + m[0].length, p = fill(stringExpr(src, at), at); if (p && p.includes('/')) r.calls.push([(src.slice(m.index, m.index + 300).match(/method\s*:\s*['"](\w+)/) || [, 'GET'])[1].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]); }
+  for (const m of src.matchAll(/\b(?:app|router|server)\s*\.\s*(get|post|put|delete|patch)\s*\(\s*['"`](\/[^'"`]*)['"`]\s*,/g)) r.serves.push([m[1].toUpperCase(), cleanPath(m[2]), lineAt(src, m.index)]);
+  if (/\b(Routes|RouterModule|createBrowserRouter|Route)\b/.test(src)) for (const m of src.matchAll(/\bpath\s*[:=]\s*['"]([^'"]+)['"]/g)) r.screens.push(m[1]);
+}
+function python(src, f, r) {
+  r.imports = uniq([...src.matchAll(/^\s*from\s+([\w.]+)\s+import\s+([^\n(]+|\([^)]*\))/gm)].flatMap((m) => [m[1], ...m[2].replace(/[()\n]/g, ' ').split(',').map((x) => `${m[1]}.${x.trim().split(/\s/)[0]}`)]).concat([...src.matchAll(/^\s*import\s+([\w.]+)/gm)].map((m) => m[1])));
+  r.decl = uniq([...src.matchAll(/^(?:class|def|async def)\s+(\w+)/gm)].map((m) => m[1]));
+  const pre = (src.match(/APIRouter\s*\([^)]*prefix\s*=\s*["']([^"']+)/) || [, ''])[1];
+  for (const m of src.matchAll(/@\w+\.(get|post|put|delete|patch)\(\s*["']([^"']*)["']/g)) r.serves.push([m[1].toUpperCase(), join(pre, m[2]), lineAt(src, m.index)]);
+  for (const m of src.matchAll(/@\w+\.route\(\s*["']([^"']*)["'](?:[^)]*methods\s*=\s*\[([^\]]*)\])?/g)) for (const v of (m[2] || 'GET').replace(/["'\s]/g, '').split(',')) r.serves.push([v, cleanPath(m[1]), lineAt(src, m.index)]);
+  for (const m of src.matchAll(/\b(?:requests|httpx|client|session)\.(get|post|put|delete|patch)\(\s*f?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{[^}]*\}/, '')), lineAt(src, m.index)]); }
+  for (const m of src.matchAll(/__tablename__\s*=\s*["']([^"']+)/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
+}
+const SQLWORD = new Set('select set where on and or the a an if as not null values into only table dual lateral unnest information_schema'.split(' '));
+function sqlTables(src, r, kind, strict) {
+  if (strict && !/\b(select|insert\s+into|update|delete\s+from)\b/i.test(src)) return;
+  const re = strict ? /\b(?:from|join|insert\s+into|update|delete\s+from)\s+[`"[]?([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b/gi : /\b(?:create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table|from|join|into|update)\s+[`"[]?(?:\w+\.)?([a-z_][\w]*)/gi;
+  const seen = new Set();
+  for (const m of src.matchAll(re)) { const t = m[1].toLowerCase(); if (!SQLWORD.has(t) && !seen.has(t)) { seen.add(t); r.tables.push([t, kind]); } }
+}
+
+export function extract(f, src) {
+  const r = { decl: [], refs: [], imports: [], supers: [], pkg: '', serves: [], calls: [], tables: [], topics: [], comps: [], screens: [], consts: [], unknown: 0 };
+  if (src.length > MAX) return r;
+  if (/\.(java|kt|kts|scala)$/.test(f)) jvm(src, f, r);
+  else if (/\.cs$/.test(f)) csharp(src, f, r);
+  else if (/\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte)$/.test(f)) web(src, f, r);
+  else if (/\.py$/.test(f)) python(src, f, r);
+  else if (/\.sql$/.test(f)) sqlTables(src, r, 'migration');
+  else if (/\.html$/.test(f)) { r.refs = uniq([...src.matchAll(/<([a-z][\w]*-[\w-]+)/g)].map((m) => m[1]).concat([...src.matchAll(/\s\*?([a-z]\w*[A-Z]\w*)(?=[\s=>])/g)].map((m) => m[1]), [...src.matchAll(/\|\s*([a-zA-Z]\w+)/g)].map((m) => m[1]))); }
+  else if (/\.xml$/.test(f) && /<databaseChangeLog|<changeSet/.test(src)) for (const t of uniq([...src.matchAll(/(?:tableName|baseTableName|referencedTableName)="([^"$]+)"/g)].map((m) => m[1].toLowerCase()))) r.tables.push([t, 'migration']);
+  for (const k of ['serves', 'calls', 'tables', 'topics']) r[k] = [...new Map(r[k].map((x) => [JSON.stringify(x), x])).values()];
+  return r;
+}
+
+const INDEXED = /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|sql|html|scss|css)$|\.xml$/i;
+export function buildIndex(root, cfg, { cache = true } = {}) {
+  const cf = `${stateDir(root)}/index.json`;
+  const old = (cache && readJson(cf)) || {};
+  const prev = old.v === VERSION ? old.files : {};
+  const files = {}; let dirty = Object.keys(prev).length === 0;
+  const all = listFiles(root, cfg);
+  for (const f of all) {
+    if (!INDEXED.test(f)) continue;
+    let st; try { st = fs.statSync(path.join(root, f)); } catch { continue; }
+    if (!st.isFile()) continue;
+    const sig = `${Math.round(st.mtimeMs)}:${st.size}`;
+    if (prev[f]?.s === sig) { files[f] = prev[f]; continue; }
+    dirty = true;
+    const e = extract(f, st.size > MAX ? '' : fs.readFileSync(path.join(root, f), 'utf8'));
+    const o = { s: sig }; for (const [k, v] of Object.entries(e)) if (Array.isArray(v) ? v.length : v) o[k] = v;
+    files[f] = o;
+  }
+  if (cache && (dirty || Object.keys(prev).length !== Object.keys(files).length)) writeJson(cf, { v: VERSION, files });
+  resolveConsts(files);
+  return { root, all, files, ...link(root, files, all) };
+}
+function resolveConsts(files) {
+  let by; const get = (n) => {
+    if (!by) { by = new Map(); for (const e of Object.values(files)) for (const [k, v] of e.consts || []) { by.set(`${(e.decl || [])[0]}.${k}`, v); by.set(k, by.has(k) && by.get(k) !== v ? '{}' : v); } }
+    return by.get(n) ?? by.get(n.split('.').slice(-2).join('.')) ?? by.get(n.split('.').pop()) ?? '{}';
+  };
+  for (const e of Object.values(files)) for (const k of ['serves', 'calls']) if (e[k]?.some((x) => x[1].includes('%'))) e[k] = e[k].map(([v, p, l]) => [v, cleanPath(p.replace(/%([\w.]+)%/g, (m, n) => get(n))), l]);
+}
+
+// Edges: uses[f] = files f depends on; usedBy = the reverse.
+function link(root, files, all) {
+  const byDecl = new Map(), comp = new Map(), set = new Set(all);
+  for (const [f, e] of Object.entries(files)) {
+    if (/\.(java|kt|kts|scala|cs)$/.test(f)) for (const d of e.decl || []) (byDecl.get(d) || byDecl.set(d, []).get(d)).push(f);
+    for (const c of e.comps || []) comp.set(c, f);
+  }
+  const bases = tsBases(root, all);
+  const pyIndex = new Map(all.filter((f) => f.endsWith('.py')).map((f) => [f.replace(/(\/__init__)?\.py$/, '').replace(/\//g, '.'), f]));
+  const uses = new Map(), usedBy = new Map();
+  const add = (a, b) => { if (!b || a === b) return; (uses.get(a) || uses.set(a, new Set()).get(a)).add(b); (usedBy.get(b) || usedBy.set(b, new Set()).get(b)).add(a); };
+  for (const [f, e] of Object.entries(files)) {
+    if (/\.(java|kt|kts|scala|cs)$/.test(f)) {
+      const imp = e.imports || [], cs = f.endsWith('.cs');
+      for (const n of e.refs || []) {
+        const c = byDecl.get(n); if (!c) continue;
+        for (const t of c) { const p = files[t].pkg || ''; if (p === (e.pkg || '') || (cs ? imp.includes(p) || (e.pkg || '').startsWith(p) : imp.some((i) => i === `${p}.${n}` || i === p || i.startsWith(`${p}.${n}.`)))) add(f, t); }
+      }
+    } else if (/\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte)$/.test(f)) for (const i of e.imports || []) add(f, resolveWeb(f, i, set, bases));
+    else if (f.endsWith('.py')) for (const i of e.imports || []) { let m = i.replace(/^\.+/, (d) => `${path.posix.dirname(f).split('/').slice(0, d.length > 1 ? 1 - d.length : undefined).join('.')}.`); for (const pre of ['', 'src.']) if (pyIndex.has(pre + m)) { add(f, pyIndex.get(pre + m)); break; } }
+    else if (f.endsWith('.html')) for (const n of e.refs || []) if (comp.has(n)) add(f, comp.get(n));
+  }
+  return { uses, usedBy, comp };
+}
+function tsBases(root, all) {
+  const out = [{ base: '', paths: {} }];
+  for (const f of all.filter((x) => /(^|\/)(tsconfig[\w.-]*|jsconfig)\.json$/.test(x)).slice(0, 40)) {
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(root, f), 'utf8').replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, q) => q || '').replace(/,(\s*[}\]])/g, '$1'));
+      const o = j.compilerOptions || {}; if (!o.baseUrl && !o.paths) continue;
+      out.push({ base: path.posix.join(path.posix.dirname(f), o.baseUrl || '.'), paths: o.paths || {} });
+    } catch { /* not readable: relative imports still work */ }
+  }
+  return out;
+}
+function resolveWeb(from, spec, set, bases) {
+  const tryP = (p) => { p = path.posix.normalize(p); for (const s of ['', '.ts', '.tsx', '.js', '.jsx', '.vue', '/index.ts', '/index.tsx', '/index.js', '.d.ts']) if (set.has(p + s)) return p + s; return null; };
+  if (spec.startsWith('.') || /\.(html|s?css|less)$/.test(spec)) return tryP(path.posix.join(path.posix.dirname(from), spec));
+  for (const { base, paths } of bases) {
+    for (const [k, v] of Object.entries(paths)) { const pre = k.replace(/\*$/, ''); if (spec === k || (k.endsWith('*') && spec.startsWith(pre))) for (const t of v) { const h = tryP(path.posix.join(base, t.replace(/\*$/, '') + spec.slice(pre.length))); if (h) return h; } }
+    const h = tryP(path.posix.join(base || '.', spec)); if (h) return h;
+  }
+  return null;
+}
+
+// Which files change together, from Git history.
+export function history(root, cfg, head = 'HEAD') {
+  const id = git(root, ['rev-parse', head]).trim(), n = cfg.limits.historyCommits;
+  const cf = `${stateDir(root)}/history.json`; const old = readJson(cf);
+  if (old?.id === id && old.n === n) return old;
+  const commits = git(root, ['log', '--no-merges', '--no-renames', '--name-only', '--format=%x01', '-n', String(n), head]).split('\x01').slice(1).map((c) => c.split('\n').filter(Boolean)).filter((c) => c.length);
+  const h = { id, n, commits }; writeJson(cf, h); return h;
+}
+export { isTest };

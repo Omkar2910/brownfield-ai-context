@@ -1,0 +1,12 @@
+# Add as a build validation policy on the main branch.
+trigger: none
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - task: UseNode@1
+    inputs:
+      version: 22.x
+  - script: node .ctx/ctx.mjs verify
+    displayName: Check the context files
+  - script: node .ctx/ctx.mjs map
+    displayName: Read the code map

@@ -1,0 +1,121 @@
+// Git and file helpers. No dependencies.
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+export function git(cwd, args, opts = {}) {
+  try {
+    return execFileSync('git', args, {
+      cwd, encoding: 'utf8', maxBuffer: 1 << 29, stdio: ['ignore', 'pipe', 'ignore'], ...opts,
+    });
+  } catch (e) {
+    if (opts.must) throw new Error(`git ${args[0]} failed in ${cwd}`);
+    return '';
+  }
+}
+
+export function findRoot(cwd = process.cwd()) {
+  const r = git(cwd, ['rev-parse', '--show-toplevel']).trim();
+  if (!r) throw new Error('Not inside a Git repository.');
+  return r;
+}
+
+// Private, uncommitted state lives inside .git, so nothing has to be ignored.
+export function stateDir(root) {
+  const d = path.join(git(root, ['rev-parse', '--absolute-git-dir'], { must: true }).trim(), 'ctx');
+  fs.mkdirSync(d, { recursive: true });
+  return d;
+}
+export const readJson = (f, dflt = null) => {
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return dflt; }
+};
+export function writeJson(f, v) {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const t = `${f}.${process.pid}.tmp`;
+  fs.writeFileSync(t, JSON.stringify(v));
+  fs.renameSync(t, f);
+}
+export const read = (root, f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
+export const exists = (root, f) => fs.existsSync(path.join(root, f));
+
+export const DEFAULT_CONFIG = {
+  baseBranch: '', checks: [], tests: [], ask: [], legacy: [], ignore: [],
+  slowTests: ['**/{e2e,playwright,cypress}/**', '**/integration-{test,tests}/**', '**/integrationTest/**', '**/*IT.{java,kt}'],
+  map: { name: '', prefixes: [], org: '' }, limits: { agentsLines: 100, factLines: 25, historyCommits: 3000 },
+};
+export function loadConfig(root) {
+  const f = path.join(root, '.ctx/config.json');
+  if (!fs.existsSync(f)) return structuredClone(DEFAULT_CONFIG);
+  let c;
+  try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`.ctx/config.json is not valid JSON: ${e.message}`); }
+  return { ...DEFAULT_CONFIG, ...c, map: { ...DEFAULT_CONFIG.map, ...c.map }, limits: { ...DEFAULT_CONFIG.limits, ...c.limits } };
+}
+
+const SKIP = /(^|\/)(node_modules|dist|build|target|out|vendor|\.git|\.gradle|coverage|__pycache__|\.ctx)\/|\.(png|jpe?g|gif|ico|svg|woff2?|ttf|eot|pdf|zip|jar|class|map|lock|xlsx?|docx?|pptx?|min\.js|min\.css|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+export function listFiles(root, cfg) {
+  const out = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean);
+  const ig = (cfg?.ignore || []).map(globRe);
+  return [...new Set(out)].filter((f) => !SKIP.test(f) && !ig.some((r) => r.test(f)));
+}
+
+export const globRe = (g) => new RegExp(`^${globSrc(g)}$`);
+function globSrc(g) {
+  let s = '';
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === '*') {
+      if (g[i + 1] === '*') { i++; if (g[i + 1] === '/') { i++; s += '(?:.*/)?'; } else s += '.*'; } else s += '[^/]*';
+    } else if (c === '?') s += '[^/]';
+    else if (c === '{') { const e = g.indexOf('}', i); if (e < 0) { s += '\\{'; } else { s += `(?:${g.slice(i + 1, e).split(',').map(globSrc).join('|')})`; i = e; } }
+    else s += esc(c);
+  }
+  return s;
+}
+export const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const matchAny = (f, globs) => (globs || []).some((g) => globRe(g).test(f));
+
+export const isTest = (f) => /(^|\/)(test|tests|__tests__|spec|e2e|integration-tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$|(Test|Tests|IT|Spec)\.(java|kt|cs|scala)$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$/i.test(f);
+export const isCode = (f) => /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|go|rb|php|html|cshtml|sql)$/i.test(f);
+
+// The branch the work started from. Falls back to HEAD when nothing better is known.
+export function baseCommit(root, cfg, state) {
+  if (state?.base && git(root, ['cat-file', '-t', state.base]).trim() === 'commit') return state.base;
+  const names = [cfg.baseBranch, 'origin/HEAD', 'origin/main', 'origin/master', 'origin/develop', 'main', 'master', 'develop'].filter(Boolean);
+  for (const n of names) for (const ref of cfg.baseBranch === n ? [`origin/${n}`, n] : [n]) {
+    const m = git(root, ['merge-base', 'HEAD', ref]).trim();
+    if (m) return m;
+  }
+  return git(root, ['rev-parse', 'HEAD']).trim();
+}
+
+// Files changed since base, committed or not.
+export function changedFiles(root, base) {
+  const m = new Map();
+  for (const l of git(root, ['diff', '--no-renames', '--name-status', '-z', base]).split('\0').reduce((a, x, i, all) => (i % 2 ? a : [...a, [x, all[i + 1]]]), [])) if (l[1]) m.set(l[1], l[0][0]);
+  for (const f of git(root, ['ls-files', '-o', '--exclude-standard', '-z']).split('\0').filter(Boolean)) m.set(f, 'A');
+  return m;
+}
+
+// Identity of the working files: the same content gives the same id, committed or not.
+export function treeId(root) {
+  const idx = git(root, ['rev-parse', '--git-path', 'index']).trim();
+  const src = path.isAbsolute(idx) ? idx : path.join(root, idx);
+  const tmp = path.join(os.tmpdir(), `ctx-index-${process.pid}`);
+  try {
+    if (fs.existsSync(src)) {
+      fs.copyFileSync(src, tmp);
+      // Keep the old time on the copy. Git compares it with file times to notice edits made in the same moment.
+      const t = Math.floor(fs.statSync(src).mtimeMs / 1000); fs.utimesSync(tmp, t, t);
+    }
+    const env = { ...process.env, GIT_INDEX_FILE: tmp };
+    execFileSync('git', ['add', '-A'], { cwd: root, env, stdio: 'ignore' });
+    return execFileSync('git', ['write-tree'], { cwd: root, env, encoding: 'utf8' }).trim();
+  } finally { fs.rmSync(tmp, { force: true }); fs.rmSync(`${tmp}.lock`, { force: true }); }
+}
+
+export function run(root, cmd, timeoutSec = 3600) {
+  const t = Date.now();
+  const r = spawnSync(cmd, { cwd: root, shell: true, encoding: 'utf8', maxBuffer: 1 << 29, timeout: timeoutSec * 1000, env: { ...process.env, CI: process.env.CI || 'true' } });
+  return { code: r.status ?? 1, out: `${r.stdout || ''}${r.stderr || ''}${r.error ? `\n${r.error.message}` : ''}`, ms: Date.now() - t };
+}
