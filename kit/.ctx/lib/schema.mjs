@@ -24,8 +24,22 @@ function part(t, q) {
   return true;
 }
 
-function sql(s, f, tables, seeds) {
-  let bad = 0; s = s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--.*$/gm, '');
+// Procedures, functions, triggers and views hold logic that the application code does not show: which tables they read and write.
+const NOTABLE = /^(select|dual|set|values|only|lateral|unnest|new|old|inserted|deleted|the|table|a|an)$/;
+function routines(s, f, out) {
+  const start = /^[ \t]*CREATE\s+(?:OR\s+(?:REPLACE|ALTER)\s+)?(?:DEFINER\s*=\s*\S+\s+|(?:NON)?EDITIONABLE\s+)?(?:(MATERIALIZED\s+VIEW|VIEW|PROCEDURE|PROC|FUNCTION|TRIGGER|PACKAGE\s+BODY|PACKAGE))\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."`[\]]+)/gim, cuts = []; let m;
+  while ((m = start.exec(s))) {
+    const kind = m[1].toLowerCase().replace(/\s+/g, ' ').replace(/^proc$/, 'procedure'), rest = s.slice(m.index + m[0].length), tag = rest.match(/\bAS\s+(\$\w*\$)/i), nextAt = rest.search(/^[ \t]*(?:CREATE\s|DELIMITER\b|GO\s*$|\/\s*$)/im), room = nextAt < 0 ? rest : rest.slice(0, nextAt); let len;
+    if (tag) { const a = rest.indexOf(tag[1]), b = rest.indexOf(tag[1], a + tag[1].length); const e = rest.indexOf(';', b); len = b < 0 ? room.length : e < 0 ? rest.length : e + 1; } else if (/view/.test(kind) || !/\bBEGIN\b/i.test(room)) { const e = room.indexOf(';'); len = e < 0 ? room.length : e + 1; } else { let e = 0; for (const x of room.matchAll(/^[ \t]*END\b.*$/gim)) e = x.index + x[0].length; len = e || room.length; }
+    const body = rest.slice(0, len).replace(/'(?:[^']|'')*'/g, "''"), ctes = new Set([...body.matchAll(/(?:\bWITH(?:\s+RECURSIVE)?|,)\s+(\w+)\s*(?:\([^)]*\)\s*)?AS\s*\(/gi)].map((x) => name(x[1]))), pick = (re) => [...new Set([...body.matchAll(re)].map((x) => name(x[1])).filter((x) => x && !ctes.has(x) && !NOTABLE.test(x) && !/^[#@:]/.test(x)))].sort();
+    const n = name(m[2]), writes = pick(/\b(?:INSERT\s+INTO|MERGE\s+INTO|DELETE\s+FROM|(?<!FOR\s)(?<!OR\s)(?<!BEFORE\s)(?<!AFTER\s)(?<!ON\s)UPDATE)\s+(?:ONLY\s+)?([\w."`[\]]+)/gi), o = { name: n, kind, on: kind === 'trigger' ? name(body.match(/\bON\s+([\w."`[\]]+)/i)?.[1] || '') : '', reads: pick(/\b(?:(?<!DELETE\s)FROM|JOIN)\s+([\w."`[\]]+)(?!\s*\()/gi), writes, calls: pick(/\b(?:CALL|EXEC(?:UTE)?(?:\s+(?:PROCEDURE|FUNCTION))?|PERFORM)\s+([\w."`[\]]+)/gi), file: f };
+    const at = out.findIndex((x) => x.name === n && x.kind === kind); if (at >= 0) out[at] = o; else out.push(o); cuts.push([m.index, m.index + m[0].length + len]); start.lastIndex = m.index + m[0].length + len;
+  }
+  return cuts.reverse().reduce((t, [a, b]) => `${t.slice(0, a)};${t.slice(b)}`, s).replace(/^[ \t]*(DELIMITER\b.*|GO\s*|\/\s*)$/gim, ';').replace(/^\s*(\$\$|\/\/)\s*$/gm, '');
+}
+
+function sql(s, f, tables, seeds, procs) {
+  let bad = 0; s = routines(s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--.*$/gm, ''), f, procs);
   for (const st of cut(s, ';')) {
     let m; const q = st.trim(); if (!q) continue;
     if ((m = q.match(/^CREATE (?:TEMP\w* )?TABLE\s+(?:IF NOT EXISTS\s+)?([\w."`[\]]+)\s*\(([\s\S]*)\)[^)]*$/i))) { const t = table(f); for (const p of cut(m[2], ',')) if (p.trim() && !part(t, p)) bad++; tables[name(m[1])] = t; }
@@ -33,7 +47,7 @@ function sql(s, f, tables, seeds) {
       const t = tables[name(m[1])]; if (!t) { bad++; continue; }
       for (let p of cut(m[2], ',')) {
         p = p.trim().replace(/\s+/g, ' '); let a;
-        if ((a = p.match(/^ADD (?:COLUMN )?(?:IF NOT EXISTS )?\(?(.*?)\)?$/i)) && part(t, a[1].replace(/ (?:AFTER|FIRST)\b.*$/i, '')));
+        if ((a = p.match(/^ADD (?:COLUMN )?(?:IF NOT EXISTS )?(.*)$/i)) && part(t, a[1].replace(/^\((.*)\)$/, '$1').replace(/ (?:AFTER|FIRST)\b.*$/i, '')));
         else if ((a = p.match(/^DROP (?:CONSTRAINT|FOREIGN KEY|INDEX|KEY) (?:IF EXISTS )?(\S+)/i))) { const id = name(a[1]); t.fk = t.fk.filter((x) => x.id !== id); t.uq = t.uq.filter((x) => x.id !== id); }
         else if ((a = p.match(/^DROP PRIMARY KEY/i))) t.pk = [];
         else if ((a = p.match(/^DROP (?:COLUMN )?(?:IF EXISTS )?(\S+)/i))) delete t.cols[name(a[1])];
@@ -70,9 +84,9 @@ function liquibase(s, f, tables) {
 
 const snake = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 export function schema(main, text, ix) {
-  const tables = {}, seeds = []; let sqlNotRead = 0;
-  const files = main.filter((f) => /\.sql$/.test(f) && /create\s+table|alter\s+table|insert\s+into|drop\s+table|comment\s+on/i.test(text(f)) || /\.xml$/.test(f) && /<databaseChangeLog/.test(text(f))).sort(natural);
-  for (const f of files) if (/\.sql$/.test(f)) sqlNotRead += sql(text(f), f, tables, seeds); else liquibase(text(f), f, tables);
+  const tables = {}, seeds = [], procs = []; let sqlNotRead = 0; const plain = /\.(sql|pls|plsql|pkb|pks|prc|fnc|trg)$/i;
+  const files = main.filter((f) => plain.test(f) && /create\s+table|alter\s+table|insert\s+into|drop\s+table|comment\s+on|create\s+(?:or\s+\w+\s+)?(?:\w+\s+)?(?:view|proc|function|trigger|package)/i.test(text(f)) || /\.xml$/.test(f) && /<databaseChangeLog/.test(text(f))).sort(natural);
+  for (const f of files) if (plain.test(f)) sqlNotRead += sql(text(f), f, tables, seeds, procs); else liquibase(text(f), f, tables);
   // Entities: the class and field names for each table, and the table itself when no migration creates it.
   for (const f of main.filter((x) => /\.(java|kt)$/.test(x) && /@Entity\b/.test(text(x)))) {
     const s = text(f), cls = (ix.files[f]?.decl || [])[0]; if (!cls) continue; const n = ((s.match(/@Table\s*\([^)]*?name\s*=\s*"([^"]+)"/) || [])[1] || snake(cls)).toLowerCase();
@@ -87,5 +101,5 @@ export function schema(main, text, ix) {
   for (const t of Object.values(tables)) t.fk = t.fk.map((k) => (k.toClass ? { ...k, to: byClass.get(k.toClass) } : k)).filter((k) => k.to);
   // Tables that queries here read but that this repo does not create: probably owned by another application.
   const foreign = new Map(); for (const f of main) for (const [n, k] of ix.files[f]?.tables || []) if (k === 'query' && !tables[n]) (foreign.get(n) || foreign.set(n, new Set()).get(n)).add(f);
-  return { tables, seeds, sqlNotRead, migrations: files.length, foreignTables: [...foreign].map(([n, s]) => [n, [...s].sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) };
+  return { tables, seeds, sqlNotRead, routines: procs.sort((a, b) => (a.name < b.name ? -1 : 1)), migrations: files.length, foreignTables: [...foreign].map(([n, s]) => [n, [...s].sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) };
 }

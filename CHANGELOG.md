@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.0-alpha.4
+- Business rules: `docs/catalog/rules.md` holds what the code decides, with file and line, test, and who confirmed it. The AI tool writes it, `ctx rules` finds the places and checks them.
+- Questions to people come with options and a suggestion. An open question stays in the page and shows up in `start` when the work touches it.
+- A one-page plan before risky work. Where a repository uses OpenSpec, in its format.
+- When the code behind a rule changes, `impact`, `done` and `verify` say so. Line numbers follow the code by themselves. A confirmed rule needs a person's yes to change.
+- `impact` says what to retest in other applications. `impact <table.column>` shows where a column ends up.
+- `data.md`: procedures, functions, triggers and views with the tables they read and write. `events.md`: what a message carries. `product.md`: versions of our own libraries that differ.
+- Two more agents: `ctx-dev` for a person to choose, `ctx-analyst` to read a large application. Both follow the skills.
+
 ## 5.0.0-alpha.3
 - The skills start by themselves on short, vague requests: new descriptions, in the words people use.
 - "Set this up" works in a repository without the kit: `ctx-discover` runs the installer, which is part of the plugin now.

@@ -24,11 +24,23 @@ In your own words. You do not have to know the commands:
 | "the order page is slow, fix it", "need a new field here", a ticket number | `ctx-work`: finds the right files and rules, asks what the code cannot answer, changes, tests, ends with `READY FOR REVIEW` |
 | "what does this repo do", "why does this fail", a pasted error | `ctx-explain`: an answer with file and line |
 | "show me the big picture", "draw the data model" | `ctx-architecture`: a picture made from the code |
+| "extract the business rules", "which rules does this app have" | `ctx-discover` writes them down with file and line, and asks you what the code cannot say. Later questions are answered from that page |
 | "remember: we never delete orders", "the catalogue is out of date" | `ctx-discover`: saves the rule after your yes, or refreshes the catalogue |
 
 The tool chooses by itself, so it can also choose wrongly or not at all. Then type the command in front of your sentence: `/ctx-work the order page is slow`.
 
 You read the change and push it, as always. The catalogue files in the change are updated by the kit: commit them too.
+
+## Skills and agents
+A skill holds the steps. An agent is who carries them out. You can work with the skills alone.
+
+| Agent | For | Claude Code | Copilot in VS Code |
+| --- | --- | --- | --- |
+| `ctx-dev` | A story from start to finish, following `ctx-work` | Start with `claude --agent ctx-dev` | Choose it in the agent list of the chat |
+| `ctx-analyst` | Reads a large application and returns rules and questions | The skill starts it. By hand: `@agent-ctx:ctx-analyst` | The skill starts it, or write "use the ctx-analyst agent" |
+| `ctx-reviewer` | Fresh review of a finished change | The skill asks for it on risky work. By hand: `@agent-ctx:ctx-reviewer` | The same, or choose it in the list |
+
+Installed as files instead of the plugin, the names are without `ctx:`. Do not call `ctx-dev` with `@`: it then works in the background of your chat and cannot ask you anything.
 
 ## Good to know
 
@@ -38,7 +50,6 @@ You read the change and push it, as always. The catalogue files in the change ar
 | I do not see the commands | Without the plugin they only load when the repository itself is opened, not its parent folder. Open the repository, or install the plugin |
 | The tool says "look up the context" before the first change | That is the edit hook. It speaks once per chat |
 | I corrected the AI | Say "save this as a rule". It shows you the text and asks before it writes |
-| How do I call the reviewer? | Claude Code: `@ctx:ctx-reviewer` (as files: `@agent-ctx-reviewer`). Copilot: choose `ctx-reviewer` in the agent list, or write "use the ctx-reviewer agent" |
 | Links to other applications are missing | `node .ctx/ctx.mjs sync` says which address you cannot open. You need read access to the product context repository. You do not have to clone it |
 | Where can I look around myself? | `docs/catalog/application.md`, with the architecture picture. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
 | What did it look up? | `node .ctx/ctx.mjs report` |

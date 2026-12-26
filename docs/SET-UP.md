@@ -7,7 +7,8 @@ One person does this once per product, then once per repository. Start with two 
 1. Create an empty Git repository, for example `product-context`. Everyone who can read the applications should be able to read it. Only pipelines write to it.
 2. Install the plugin for yourself ([First day](FIRST-DAY.md), step 1).
 3. Open a repository in your AI tool and say **"set this up"**. It shows what it adds, asks for the address from step 1, builds the catalogue, gets the test commands running and asks one
-   message of questions: owner, criticality, rules that reviewers repeat, areas where a person must agree.
+   message of questions: owner, criticality, rules that reviewers repeat, areas where a person must agree. Each comes with options.
+   Then say "extract the business rules". It writes `docs/catalog/rules.md` and asks what the code cannot answer.
 4. Open a pull request with the result, and give the pipeline its permission (below).
 
 For the next repository, repeat 3 and 4. Clone it next to the first one, then it finds the address of the product context by itself.

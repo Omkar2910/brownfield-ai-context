@@ -29,8 +29,8 @@ export function pages(o) {
     section('Patterns found', tbl(['Pattern', 'Seen in the code'], o.patterns)),
     section('Building blocks', tbl(['Package or folder', 'Files', 'Main classes'], o.groups.map((g) => [g.name, g.files.length, ['controller', 'listener', 'command handler', 'service', 'job', 'repository', 'state', 'screen'].flatMap((k) => g.kinds[k] || []).slice(0, 10).join(', ')]))),
     section('Blocks that use each other in both directions', tbl(['Block', 'Block', 'Files each way'], o.links.filter(([a, b]) => a < b && o.links.some(([x, y]) => x === b && y === a)).map(([a, b, c]) => [a, b, `${c} and ${o.links.find(([x, y]) => x === b && y === a)[2]}`]))),
-    section('Modules', tbl(['Module', 'Published as', 'Code files'], o.modules.map((m) => m.slice(0, 3)))),
-    section('Uses from our other repositories', tbl(['Class', 'Operations used', 'Files', 'Package'], o.uses.map((u) => [u.cls, u.ops.join(', '), files(u.files), u.full.slice(0, u.full.lastIndexOf('.'))]))),
+    section('Modules', tbl(['Module', 'Published as', 'Code files', 'Version'], o.modules.map((m) => [...m.slice(0, 3), m[4]]))),
+    section('Uses from our other repositories', tbl(['Class', 'Operations used', 'Files', 'Used in', 'Package'], o.uses.map((u) => [u.cls, u.ops.join(', '), files(u.files), u.usedIn.join(', '), u.full.slice(0, u.full.lastIndexOf('.'))]))),
     section('Systems outside', tbl(['System', 'Files'], uniq(o.systems.map((x) => x[0])).map((k) => [k, files(o.systems.filter((x) => x[0] === k).map((x) => x[1]))]).concat(uniq(o.hosts.map((h) => h[0])).map((h) => [h, uniq(o.hosts.filter((x) => x[0] === h).map((x) => `setting ${x[1]}`)).join(', ')])))),
     section('Libraries', tbl(['Library', 'Version', 'File'], o.libs.map(([a, b, f]) => [a, b, s(f)]))),
     section('Known debt', tbl(['Kind', 'Note', 'File'], o.debt.map(([a, b, f]) => [a, b, s(f)]))),
@@ -40,20 +40,22 @@ export function pages(o) {
     section('Endpoints', tbl(['Endpoint', 'Takes', 'Returns', 'Access', 'File'], o.endpoints.map((e) => [`${e.verb} ${e.path}`, e.takes, e.returns, e.access, s(e.file)]))),
     section('Types in the endpoints', tbl(['Type', 'Fields', 'File'], o.types.map(([a, b, f]) => [a, b, s(f)]))),
     section('Client classes for other applications', tbl(['Operation', 'Endpoint', 'File'], o.clients.map((c) => [`${c.cls}.${c.method}`, `${c.verb} ${c.path}`, s(c.file)]))),
-    section('Calls it makes', tbl(['Call', 'Base address', 'File'], o.calls.map((c) => [`${c.verb} ${c.path}`, c.target, s(c.file)]))),
+    section('Calls it makes', tbl(['Call', 'Base address', 'File', 'Used in'], o.calls.map((c) => [`${c.verb} ${c.path}`, c.target, s(c.file), c.usedIn.join(', ')]))),
     section('Specification files', tbl(['File'], o.specs.map((f) => [f]))));
 
   out['events.md'] = page(`${n}: events`, 'Messages it sends and listens to.',
     section('Overview', fence(D.events(o))),
     section('Topics', tbl(['Topic', 'Name in code'], o.topics)),
-    section('Sends', tbl(['Event', 'Topic', 'Name in code', 'File'], o.sends.map(([t, e, k, f]) => [e || t, t, k, s(f)]))),
-    section('Listens to', tbl(['Event', 'Topic', 'Name in code', 'File'], o.listens.map(([t, e, k, f]) => [e, t, k, s(f)]))));
+    section('Sends', tbl(['Event', 'Topic', 'Message', 'Name in code', 'File'], o.sends.map(([t, e, k, f, m]) => [e || t, t, m, k, s(f)]))),
+    section('Listens to', tbl(['Event', 'Topic', 'Message', 'Name in code', 'File'], o.listens.map(([t, e, k, f, m]) => [e, t, m, k, s(f)]))),
+    section('Types in the messages', tbl(['Type', 'Fields', 'File'], o.messages.map(([a, b, f]) => [a, b, s(f)]))));
 
   const key = (t, c) => uniq([t.pk.includes(c) && 'primary key', ...t.fk.filter((k) => k.cols.includes(c)).map((k) => `to ${k.to}`), ...t.uq.filter((k) => k.cols.includes(c)).map((k) => (k.cols.length > 1 ? `unique with ${k.cols.filter((x) => x !== c).join(', ')}` : 'unique'))].filter(Boolean)).join('; ');
   const names = Object.keys(o.tables).sort();
   out['data.md'] = page(`${n}: data`, `Tables, what the columns mean, reference values and reports.${names.length ? ' "Personal data?" is a guess from the column name.' : ''}`,
     section('Data model', D.dataModel(o.tables).map(fence).join('\n\n')),
     section('Tables', names.map((x) => { const t = o.tables[x]; return `### ${x}\n\n${t.entity ? `Class ${t.entity}, ${s(t.entityFile)}. ` : ''}${t.fromCode ? 'No migration creates it: read from the class.' : `Created in ${s(t.file)}.`}\n\n${tbl(['Column', 'Type', 'Required', 'Key', 'Field in code', 'Meaning', 'Personal data?'], cols(t).map(([c, v]) => [c, v.type, v.required ? 'yes' : '', key(t, c), v.field, v.note, PERSONAL.test(c) ? 'maybe' : '']))}`; }).join('\n\n')),
+    section('Logic in the database', tbl(['Name', 'Kind', 'On', 'Reads', 'Writes', 'Calls', 'Called in', 'File'], o.routines.map((r) => [r.name, r.kind, r.on, r.reads.join(', '), r.writes.join(', '), r.calls.join(', '), files(r.calledIn), s(r.file)]))),
     section('Tables of other applications that are read here', tbl(['Table', 'Files'], o.foreignTables.map(([t, f]) => [t, files(f)]))),
     section('Reference values in the database', tbl(['Table', 'Columns', 'Values', 'File'], o.seeds.map(([a, b, c, f]) => [a, b, /passw|secret|token/i.test(b) ? '(hidden)' : c, s(f)]))),
     section('Reference values in code', tbl(['Name', 'Values', 'File'], o.enums.map(([a, b, f]) => [a, b, s(f)]))),
@@ -77,4 +79,5 @@ export function rows(app, file, src) {
   }
   return out;
 }
-export const PAGE_FILES = ['application.md', 'api.md', 'events.md', 'data.md', 'config.md'];
+// Made by the program. rules.md is different: people and their AI tool write it, and rules.mjs checks it.
+export const MADE = ['application.md', 'api.md', 'events.md', 'data.md', 'config.md'], RULES = 'rules.md', PAGE_FILES = [...MADE, RULES];

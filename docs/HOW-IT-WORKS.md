@@ -5,11 +5,13 @@ flowchart LR
   subgraph app["Each application repository"]
     code["Code"] -->|ctx catalog| cat["docs/catalog<br/>pages and pictures"]
     facts[".ctx/facts<br/>rules people confirmed"]
+    code -->|"ctx rules: places,<br/>AI writes, people confirm"| rules["docs/catalog/rules.md<br/>business rules"]
   end
   cat -->|pipeline after a merge| pc[("product context<br/>one Git repository<br/>links between applications")]
   pc -->|fetched by the kit| ctx
   cat --> ctx["ctx start, find, impact<br/>a few matching lines"]
   facts --> ctx
+  rules --> ctx
   ctx --> ai["Claude Code or Copilot<br/>/ctx-work and three more"]
   ai -->|change| code
   ai --> gate["ctx check, ctx done"]
@@ -19,8 +21,9 @@ flowchart LR
 
 | Place | Holds | Who changes it |
 | --- | --- | --- |
-| Kit repository | Program, installer, plugin with four skills, reviewer and hooks | Central team |
+| Kit repository | Program, installer, plugin with four skills, three agents and hooks | Central team |
 | Application repository | `docs/catalog/` | The program, in the same pull request as the code |
+| | `docs/catalog/rules.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each rule |
 | | `.ctx/facts/`, `.ctx/config.json`, `AGENTS.md` | The team |
 | | `.ctx/ctx.mjs`, `.ctx/lib/` | The installer. It is a copy, so pipelines and people without the plugin have it too |
 | Product context repository | `product.md` with links and pictures, `catalog/<application>/` copies. Optional `facts/` for rules of the whole product | Pipelines |
@@ -38,7 +41,8 @@ sequenceDiagram
   Dev->>AI: /ctx-work and the request
   AI->>K: start
   K-->>AI: rules, likely files, catalogue lines, other applications
-  AI->>Dev: open questions, with suggested answers
+  AI->>Dev: open questions with options, for risky work a one-page plan
+  Dev-->>AI: answers and a yes
   AI->>AI: change and test
   AI->>K: check (tests, catalogue updated)
   AI->>K: done (proof for each point)
@@ -75,7 +79,24 @@ It refuses when a point has no proof, no test passed on exactly these files, a t
 that another application uses: an endpoint, a field in an answer, an event, a column. For a bug it wants to see that the new test fails on the old code. Each refusal can be answered with a reason,
 which then appears in the pull request.
 
-## A rule
+## Business rules
+
+```mermaid
+flowchart LR
+  a["ctx rules<br/>places that refuse, check,<br/>calculate, change a state"] --> b["AI reads only these places<br/>and writes rules.md"]
+  b --> c{"Clear why?"}
+  c -->|yes| d["status: code"]
+  c -->|no| e["open question<br/>with options"]
+  e -->|a person answers| f["confirmed, name and date"]
+  d -->|a person says yes| f
+  f -->|the code there changes| g["flagged in impact, done<br/>and the pipeline"]
+  g --> b
+```
+
+The program finds the places and checks them, without AI. It never writes a rule. `ctx rules --save` remembers the cited line and the two code lines above it, because the condition usually stands there.
+When the code only moved, `check` corrects the line numbers. When it changed, someone has to read it and name the rule: `ctx rules --save O-02`. A rule nobody confirmed is always shown as such.
+
+## A rule only people know
 
 ```
 ---
@@ -90,13 +111,15 @@ expect: src/order/cancel.ts :: KEEP_INVOICE\s*=\s*true
 Tax law needs the invoice for ten years.
 ```
 
-One rule per file. `verify` checks its date, names and paths. When a machine can check the rule itself, write a test instead.
+What the code cannot show, such as a reason or a law. One rule per file. `verify` checks its date, names and paths. When a machine can check the rule itself, write a test instead.
 
 ## What it cannot do
 
 - It reads Java, Kotlin, C#, TypeScript, JavaScript and Python, SQL and Liquibase migrations, and common settings files. What it could not read is listed in `docs/catalog/application.md`.
 - Events, reports and access rules marked with your own annotations must be named once in `.ctx/config.json`. The program points at annotations that look like them.
-- It does not see addresses built while the program runs, stored procedures, or calls that a proxy renames. "No user found" is not proof.
+- It does not see addresses built while the program runs, SQL that is put together in code, or calls that a proxy renames. "No user found" is not proof.
+- Business rules are searched where code refuses, checks, calculates, compares dates or changes a state. A rule that is only the absence of a check is found by reading, not by the program.
+- `impact <table.column>` and "Retest there" follow names and code links. They say where to look, not that something breaks.
 - A picture shows the strongest links and says how many it left out.
 - `done` proves that checks ran. It cannot prove that a test is a good one.
 - On a clear task in one well-tested repository a strong AI model alone is often as good. The kit pays off where changes cross applications and rules are unwritten.

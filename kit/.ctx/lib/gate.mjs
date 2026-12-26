@@ -120,7 +120,7 @@ export function diffSignals(root, base) {
 // What the change touches and what it may have missed.
 export function review(root, cfg, ix, hist, cross = { must: [], notes: [] }) {
   const st = loadState(root), base = baseCommit(root, cfg, st), changed = changedFiles(root, base);
-  const files = [...changed.keys()].filter((f) => !CONTEXT_FILES.test(f) && !f.startsWith('.ctx/') && !f.startsWith(`${cfg.catalog.folder}/`));
+  const files = [...changed.keys()].filter((f) => !CONTEXT_FILES.test(f) && !f.startsWith('.ctx/') && (!f.startsWith(`${cfg.catalog.folder}/`) || f.endsWith('/rules.md')));
   const sig = diffSignals(root, base), out = { base, changed, files, must: [], look: [], notes: [], facts: [], ask: [], legacy: [] };
   if (!files.length) return out;
   for (const [n, f] of sig.gone) {
@@ -172,6 +172,7 @@ export function done(root, cfg, ix, hist, cross, text) {
     else if (ps.length && !ps.some((p) => exists(root, p))) no.push(`The proof file does not exist: ${ps[0]}`);
     else if (!ps.length || !ps.some(isTest)) notes.push(`Not covered by a test: ${a.text} (${a.proof})`);
   }
+  if (cross?.confirmed?.length && !rep.approved) no.push(`A rule that ${cross.confirmed[0].by} confirmed was changed: ${cross.confirmed.map((c) => c.id).join(', ')}. A person must agree. Then add: APPROVED <name, what was agreed>`);
   const tree = treeId(root), ev = readJson(path.join(stateDir(root), 'evidence.json'), []) || [], now = ev.filter((e) => e.tree === tree);
   const last = new Map(); for (const e of now) last.set(e.run, e);
   const checks = [...last.values()], bad = checks.filter((c) => !c.ok), okTests = checks.some((c) => c.ok && c.isTest);

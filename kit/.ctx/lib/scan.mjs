@@ -26,7 +26,7 @@ const SYSTEMS = [
   ['MongoDB', /com\.mongodb|data\.mongodb|['"]mongo(ose|db)['"]/], ['Cassandra', /com\.datastax|data\.cassandra/], ['SFTP', /com\.jcraft\.jsch|ssh2-sftp/],
 ];
 // File types that hold interfaces or logic the scripts do not read. They are counted and reported, never passed over in silence.
-const UNREAD = { '.raml': 'RAML', '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.pls': 'PL/SQL', '.pkb': 'PL/SQL', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.jsp': 'JSP', '.swift': 'Swift', '.dart': 'Dart' };
+const UNREAD = { '.raml': 'RAML', '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.jsp': 'JSP', '.swift': 'Swift', '.dart': 'Dart' };
 
 export function scan(root, cfg) {
   const ix = buildIndex(root, cfg), cat = cfg.catalog, folder = `${cat.folder}/`;
@@ -47,7 +47,7 @@ export function scan(root, cfg) {
   Object.assign(o, settings(main, text, consts));
   Object.assign(o, schema(main, text, ix));
   o.enums = code.flatMap((f) => enums(text(f), f));
-  o.reports = reports(main, text, cat, ix);
+  o.reports = reports(main, text, cat, ix, o.routines); for (const r of o.routines) r.calledIn = code.filter((f) => new RegExp(`\\b${r.name}\\b`, 'i').test(text(f)));
   o.systems = uniq(code.flatMap((f) => { const t = text(f); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
   o.debt = main.filter((f) => isCode(f) || /\.(gradle|ya?ml|xml)$/.test(f)).flatMap((f) => debt(text(f), f));
   Object.assign(o, groups(o));
@@ -108,13 +108,15 @@ function libraries(main, text) {
 function modules(main, text) {
   const out = [], set = main.find((f) => /^settings\.gradle(\.kts)?$/.test(f)), rootName = (set && text(set).match(/rootProject\.name\s*=\s*['"]([^'"]+)/) || [, ''])[1];
   // Gradle: the group is in the build file, in a file it applies, or in the root build file.
-  const groupIn = (f) => { for (const x of [f, ...[...text(f).matchAll(/apply from:\s*['"]([^'"$]+)/g)].map((m) => path.posix.join(path.posix.dirname(f), m[1])), 'build.gradle', 'build.gradle.kts']) { const m = main.includes(x) && text(x).match(/^\s*group\s*=?\s*['"]([^'"]*\.[^'"]*)/m); if (m) return m[1]; } return ''; };
+  const near = (f) => [f, ...[...text(f).matchAll(/apply from:\s*['"]([^'"$]+)/g)].map((m) => path.posix.join(path.posix.dirname(f), m[1])), 'build.gradle', 'build.gradle.kts'];
+  const groupIn = (f) => { for (const x of near(f)) { const m = main.includes(x) && text(x).match(/^\s*group\s*=?\s*['"]([^'"]*\.[^'"]*)/m); if (m) return m[1]; } return ''; };
+  const versionIn = (f) => { if (/package\.json$/.test(f)) try { return JSON.parse(text(f)).version || ''; } catch { return ''; } if (/pom\.xml$/.test(f)) return (text(f).replace(/<parent>[\s\S]*?<\/parent>/, '').match(/^\s*<version>([^<$]+)/m) || text(f).match(/<parent>[\s\S]*?<version>([^<$]+)/) || [, ''])[1]; for (const x of [...near(f), 'gradle.properties']) { const m = main.includes(x) && text(x).match(/^\s*version\s*=?\s*['"]?([\w.+-]*\d[\w.+-]*)['"]?\s*$/m); if (m) return m[1]; } return ''; };
   const builds = main.filter((f) => /(^|\/)(build\.gradle(\.kts)?|pom\.xml|package\.json|[^/]+\.csproj)$/.test(f));
   for (const f of builds) {
     const dir = path.posix.dirname(f), files = main.filter((x) => isCode(x) && (dir === '.' || x.startsWith(`${dir}/`)));
     let id = '';
     if (/pom\.xml$/.test(f)) { const s = text(f).replace(/<parent>[\s\S]*?<\/parent>/, ''), g = (s.match(/<groupId>([^<]+)/) || text(f).match(/<groupId>([^<]+)/) || [])[1]; id = `${g}:${(s.match(/<artifactId>([^<]+)/) || [])[1]}`; } else if (/gradle/.test(f)) { const g = groupIn(f); id = g ? `${g}:${dir === '.' ? rootName : path.posix.basename(dir)}` : ''; } else if (/package\.json$/.test(f)) try { id = JSON.parse(text(f)).name || ''; } catch { /* not valid JSON */ }
-    if (files.length) out.push([dir === '.' ? '(root)' : dir, id.replace(/:$/, ''), files.length, f]);
+    if (files.length) out.push([dir === '.' ? '(root)' : dir, id.replace(/:$/, ''), files.length, f, versionIn(f)]);
   }
   return out.length > 1 ? out.filter((m) => m[0] !== '(root)' || !/gradle|pom/.test(m[3])) : out;
 }
@@ -149,7 +151,7 @@ function api(code, ix, text, cat) {
     const e = ix.files[f], s = text(f), who = targetName(s); notRead += e.unknown || 0;
     for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access) });
     const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(s);
-    for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else calls.push({ verb: v, path: p, target: who, file: f }); }
+    for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else calls.push({ verb: v, path: p, target: who, file: f, usedIn: usedIn(f, functionAt(s, l), code, ix, text) }); }
   }
   // A client class for our own endpoints is a library that other applications use. Any other client class is a call we make.
   const prefixes = uniq(code.flatMap((f) => [...text(f).matchAll(/@FeignClient\s*\([^)]*?path\s*=\s*"([^"]+)"/g)].map((m) => m[1])));
@@ -157,9 +159,24 @@ function api(code, ix, text, cat) {
   const offered = new Set(clients.filter((c) => c.own).map((c) => c.cls)); for (const c of clients) if (c.own) c.path = c.own;
   for (const c of clients) if (!offered.has(c.cls)) calls.push({ verb: c.verb, path: c.path, target: c.target, file: c.file });
   const specs = [...ix.all].filter((f) => /\.(ya?ml|json)$/.test(f) && /openapi|swagger|asyncapi/i.test(f));
-  const names = new Set(endpoints.flatMap((e) => `${e.takes} ${e.returns}`.match(/\b[A-Z]\w+/g) || [])), types = [];
-  for (const f of code) for (const n of (ix.files[f].decl || []).slice(0, 1)) if (names.has(n)) { const fields = [...text(f).matchAll(/^\s*(?:private|protected|public)\s+(?:final\s+)?([\w<>,.[\] ]+?)\s+(\w+)\s*(?:=[^;(]*)?;/gm)].filter((m) => !/static/.test(m[1])).map((m) => `${m[2]}: ${m[1]}`); if (fields.length) types.push([n, fields.join(', '), f]); }
+  const types = typeRows(endpoints.flatMap((e) => `${e.takes} ${e.returns}`.match(/\b[A-Z]\w+/g) || []), code, ix, text);
   return { endpoints, clients: clients.filter((c) => offered.has(c.cls)), calls: uniq(calls), callsNotRead: notRead, specs, types };
+}
+// The fields of the classes with these names.
+function typeRows(list, code, ix, text) {
+  const names = new Set(list), types = [];
+  for (const f of code) for (const n of (ix.files[f].decl || []).slice(0, 1)) if (names.has(n)) { const fields = [...text(f).matchAll(/^\s*(?:private|protected|public)\s+(?:final\s+)?([\w<>,.[\] ]+?)\s+(\w+)\s*(?:=[^;(]*)?;/gm)].filter((m) => !/static/.test(m[1])).map((m) => `${m[2]}: ${m[1]}`); if (fields.length) types.push([n, fields.join(', '), f]); }
+  return types;
+}
+// The function around a line.
+export function functionAt(s, line) { return s.split('\n').slice(0, line).reverse().map((l) => l.match(/^\s*(?:(?:public|private|protected|async|static|export|function|const)\s+)*(\w+)\s*(?:=\s*(?:async\s*)?)?\(.*[{>]\s*$/)?.[1]).find((n) => n && !/^(if|for|while|switch|catch|constructor)$/.test(n)) || ''; }
+// From a function up to the screens, endpoints, jobs and listeners that lead to it: what a person retests when the called application changes.
+const ENTRY = new Set(['screen', 'controller', 'listener', 'job']);
+function usedIn(f, fn, code, ix, text) {
+  const by = fn ? code.filter((u) => u !== f && new RegExp(`\\.${fn}\\s*\\(`).test(text(u))) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
+  while (edge.length && far++ < 5 && out.length < 6) { const next = []; for (const u of edge) { if (seen.has(u) || isTest(u)) continue; seen.add(u); const n = (ix.files[u]?.decl || [])[0]; if (n && ENTRY.has(kindOf(n, u))) out.push(n); else next.push(...(ix.usedBy.get(u) || [])); } edge = next; }
+  if (!out.length) for (const u of by) if ((ix.files[u]?.decl || [])[0]) out.push(ix.files[u].decl[0]);
+  return uniq(out).sort().slice(0, 6);
 }
 // The name of the base address in a file, for example ordersBaseUrl or @FeignClient(name = "orders").
 function targetName(s) {
@@ -178,7 +195,7 @@ function inHouse(code, ix, text) {
     const ops = uniq([...s.matchAll(new RegExp(`\\b(?:${vars.join('|')})\\s*\\.\\s*(\\w+)\\s*\\(`, 'g'))].map((m) => m[1])).filter((m) => !/^(get|set|is)[A-Z]|^(equals|hashCode|toString|name|stream|build)$/.test(m) || /(Manager|Client|Api)$/.test(cls)); if (!ops.length) continue;
     const o = out.get(i) || out.set(i, { cls, full: i, ops: new Set(), files: new Set() }).get(i); ops.forEach((x) => o.ops.add(x)); o.files.add(f);
   }
-  return [...out.values()].map((x) => ({ ...x, ops: [...x.ops].sort(), files: [...x.files].sort() })).sort((a, b) => (a.full < b.full ? -1 : 1));
+  return [...out.values()].map((x) => ({ ...x, ops: [...x.ops].sort(), files: [...x.files].sort(), usedIn: uniq([...x.files].flatMap((f) => { const n = (ix.files[f].decl || [])[0]; return n && ENTRY.has(kindOf(n, f)) ? [n] : usedIn(f, '', code, ix, text); })).sort().slice(0, 6) })).sort((a, b) => (a.full < b.full ? -1 : 1));
 }
 
 function events(code, ix, text, cat, consts, o) {
@@ -191,18 +208,30 @@ function events(code, ix, text, cat, consts, o) {
     for (const own of cat.events) for (const m of s.matchAll(new RegExp(`@${own.annotation}\\s*\\(((?:[^()]|\\([^()]*\\))*)\\)`, 'g'))) {
       const ref = arg(m[1], own.event) || '', v = ref && consts.resolve(ref, cls), k = ref.split('.').slice(-2)[0];
       const topic = own.topic && consts.get(`${k}.${own.topic}`) || (appName || o.name).replace(/\/(v\d+)$/, '-$1');
-      sends.push([topic, v || ref, aliases(v, ref), f]);
+      sends.push([topic, v || ref, aliases(v, ref), f, method(s, s.slice(0, m.index).split('\n').length, []).returns.replace(/^String$/, 'text')]);
     }
-    for (const m of s.matchAll(/\b\w*(?:kafka|rabbit|jms|sns|sqs|bus|producer|publisher|streamBridge|eventBus)\w*\s*\.\s*(?:send|convertAndSend|publish|publishEvent|sendMessage|SendAsync|Publish)\s*\(\s*("[^"]*"|'[^']*'|[A-Z][\w.]+)/gi)) { const ref = m[1].replace(/^'|'$/g, '"'), v = consts.resolve(ref, cls); sends.push([v || ref, '', ref[0] === '"' ? '' : ref, f]); }
+    for (const m of s.matchAll(/\b\w*(?:kafka|rabbit|jms|sns|sqs|bus|producer|publisher|streamBridge|eventBus)\w*\s*\.\s*(?:send|convertAndSend|publish|publishEvent|sendMessage|SendAsync|Publish)\s*\(\s*("[^"]*"|'[^']*'|[A-Z][\w.]+)((?:[^;()]|\((?:[^()]|\([^()]*\))*\))*)/gi)) { const ref = m[1].replace(/^'|'$/g, '"'), v = consts.resolve(ref, cls); sends.push([v || ref, '', ref[0] === '"' ? '' : ref, f, sentType(s, m[2])]); }
     for (const m of s.matchAll(/@(Jms|Kafka|Rabbit|Sqs|Pulsar)Listener\s*\(((?:[^()]|\([^()]*\))*)\)/g)) {
       const d = arg(m[2], 'destination|topics|queues|value|queueNames') || (m[2].match(/^\s*("[^"]*")/) || [])[1] || '', e = arg(m[2], 'selector');
       const dv = d && consts.resolve(d, cls), ev = e && consts.resolve(e, cls);
-      listens.push([dv || d, e ? inQuotes(ev) || e : '(all)', [dv ? '' : d, e && !ev ? e : ''].filter(Boolean).join(', '), f]);
+      listens.push([dv || d, e ? inQuotes(ev) || e : '(all)', [dv ? '' : d, e && !ev ? e : ''].filter(Boolean).join(', '), f, readType(s.slice(m.index + m[0].length))]);
     }
   }
   // Topic names and the constants for them.
   const topics = uniq(sends.map((x) => x[0]).filter(Boolean)).map((t) => [t, consts.keys().filter((k) => consts.get(k) === t).join(', ')]);
-  return { sends: uniq(sends), listens: uniq(listens), topics, seen: { sends: sends.length, listens: listens.length } };
+  const messages = typeRows([...sends, ...listens].flatMap((x) => (x[4] || '').match(/\b[A-Z]\w+/g) || []), code, ix, text).filter(([n]) => !o.types.some(([t]) => t === n));
+  return { sends: uniq(sends), listens: uniq(listens), topics, messages, seen: { sends: sends.length, listens: listens.length } };
+}
+
+// What a message carries: the class of the last argument of a send, and what a listener takes or turns the text into.
+function sentType(s, args) {
+  const a = args.split(',').pop().trim(), n = a.match(/^new\s+(\w+)/); if (n) return n[1]; const inner = a.match(/(?:toJson|writeValueAsString|stringify|serialize)\w*\(\s*(\w+)/)?.[1] || a.match(/^(\w+)$/)?.[1]; if (!inner || /^\d/.test(inner)) return '';
+  const t = s.match(new RegExp(`\\b([A-Z]\\w*(?:<[^;(){}]*>)?)\\s+${inner}\\b`)); return t ? t[1].replace(/^String$/, 'text') : '';
+}
+function readType(rest) {
+  const m = rest.replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?/g, (x) => (/^@Header/.test(x) ? ' HEADER ' : ' ')).match(/\w+\s*\(([^)]*)\)[^{;]*\{([\s\S]{0,1500})/); if (!m) return '';
+  const p = m[1].split(/,(?![^<]*>)/).filter((x) => x.trim() && !/HEADER/.test(x)).map((x) => x.trim().replace(/^final\s+/, '').replace(/\s+\w+$/, '')); const own = p.find((x) => /^[A-Z]/.test(x) && !/^(String|Integer|Long|Object|Message|TextMessage|Acknowledgment)\b/.test(x)); if (own) return own.replace(/^(?:ConsumerRecord|Message)<(?:[^,<>]+,\s*)?(.+)>$/, '$1');
+  return m[2].split(/\n\s*@/)[0].match(/(?:fromJson|readValue|Deserialize\w*|parse)\s*\([^;]*?(\w+)\.class/)?.[1] || (p.some((x) => /^String/.test(x)) ? 'text' : '');
 }
 
 function settings(main, text, consts) {
@@ -225,11 +254,11 @@ function enums(s, f) {
   return out;
 }
 
-function reports(main, text, cat, ix) {
+function reports(main, text, cat, ix, routines) {
   const out = [];
   for (const f of main) {
     if (/\.(jrxml|rdlc?|pbix|twbx?|rpt|prpt)$/i.test(f)) out.push([path.posix.basename(f).replace(/\.\w+$/, ''), 'report file', '', '', f]);
-    if (/\.sql$/.test(f)) for (const m of text(f).matchAll(/create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+["`[]?([\w.]+)/gi)) out.push([m[1], 'database view', '', '', f]);
+    if (/\.sql$/.test(f)) for (const m of text(f).matchAll(/create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+["`[]?([\w.]+)/gi)) out.push([m[1], 'database view', '', (routines.find((r) => r.name === m[1].split('.').pop().toLowerCase())?.reads || []).join(', '), f]);
     for (const r of cat.reports) if (isCode(f)) { const s = text(f), m = s.match(new RegExp(`@${r.annotation}\\s*\\(([^)]*)\\)`)); if (m) out.push([[...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]).join(' / '), (s.match(/etDescription\("([^"]*)"/) || [])[1] || '', uniq([...s.matchAll(/String [A-Z_]+ = "([^"]+)"/g)].map((x) => x[1])).join(', '), uniq((ix.files[f]?.tables || []).map((t) => t[0]).concat([...s.matchAll(/(?:FROM|JOIN)\s+(\w+_\w+)/gi)].map((x) => x[1].toLowerCase()))).join(', '), f]); }
   }
   return out;

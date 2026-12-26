@@ -13,15 +13,20 @@ repository you change.
 
 1. **Brief.** Write down in two to five lines: what must be true afterwards, what must not change, and which kind it is (feature, bug,
    refactoring, daily work). No ticket is fine.
-2. **Look up.** Run `node .ctx/ctx.mjs start -` with the full request on standard input. It prints confirmed rules, likely files, catalogue lines
-   and the other applications that are involved. Rules are binding. Files are pointers, so read the code itself. Use `find <words>` for more. Do not
+2. **Look up.** Run `node .ctx/ctx.mjs start -` with the full request on standard input. It prints confirmed rules, business rules in the code, likely
+   files, catalogue lines and the other applications that are involved. Confirmed rules are binding. A rule that is "not confirmed" says what the code does today, not
+   that it is right. Files are pointers, so read the code itself. Use `find <words>` for more. Do not
    read whole catalogue pages.
 3. **Agree.** List what the request and the code leave open: exact result, empty or wrong input, existing data, who is allowed, other applications.
-   Settle each from the code if you can. Ask the person only what would change the result, in one message, with the answer you suggest. If nobody can
-   answer, take the safest reading and record it as `ASSUMED`. If `start` says a person must agree first, show a short plan and wait.
+   Settle each from the code if you can. Ask the person only what would change the result: at most four questions in one message, each with two to four
+   options, your suggestion first, and what the code does today. If your tool can show choices to click, use that. If nobody can answer, take the safest
+   reading and record it as `ASSUMED`.
+   **Write a one-page plan and wait for a yes** when `start` says a person must agree, when a business rule changes, or when another application has to change
+   too. Follow `references/plan.md`. Otherwise go on.
 4. **Change.** Follow the code next to your change. Before you change a table, endpoint, event or shared class, run
-   `node .ctx/ctx.mjs impact <files>`.
-5. **Look around.** Run `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected.
+   `node .ctx/ctx.mjs impact <files>`, or `impact <table.column>` to see where a column ends up.
+5. **Look around.** Run `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected. "Retest there" goes into the
+   pull request. If the code behind a business rule changed, correct its row in `docs/catalog/rules.md` and run `rules --save <id>`.
 6. **Prove.** Run `node .ctx/ctx.mjs check`, or `check -- <command>`. It also updates `docs/catalog`. How to prove it depends on the kind:
 
    | Kind | Proof |

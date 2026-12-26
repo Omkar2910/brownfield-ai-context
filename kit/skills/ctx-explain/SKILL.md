@@ -17,7 +17,7 @@ Answer in this order:
 - **Step by step**, each step with `file:line`.
 - **A picture** when there are more than three steps or more than one application: a Mermaid `sequenceDiagram` with at most 12 arrows. Only arrows you
   saw in the code.
-- **Rules that apply**, with who confirmed them.
+- **Rules that apply**, with who confirmed them. For "what are the rules" start from `docs/catalog/rules.md`, and say which are not confirmed.
 - **Not sure**: what you did not find or could not open.
 
 Change no files. When the person asks to keep the explanation, put it in the pull request or wiki they name, not in `docs/catalog`.

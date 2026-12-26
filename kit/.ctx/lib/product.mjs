@@ -22,31 +22,31 @@ export function join(apps) {
   const ops = new Map(); for (const a of names) for (const r of of(a, 'Client classes for other applications')) ops.set(r.cells.Operation, { app: a, endpoint: r.cells.Endpoint });
   const classes = new Map([...ops].map(([k, v]) => [k.split('.')[0], v.app]));
   // 1. Client classes published by another application.
-  for (const a of names) for (const r of of(a, 'Uses from our other repositories')) { const to = classes.get(r.cells.Class); if (!to || to === a) continue; for (const op of r.cells['Operations used'].split(', ')) { const o = ops.get(`${r.cells.Class}.${op}`); calls.push([a, to, o?.endpoint || '(no address found)', `${r.cells.Class}.${op}`, r.cells.Files]); } }
+  for (const a of names) for (const r of of(a, 'Uses from our other repositories')) { const to = classes.get(r.cells.Class); if (!to || to === a) continue; for (const op of r.cells['Operations used'].split(', ')) { const o = ops.get(`${r.cells.Class}.${op}`); calls.push([a, to, o?.endpoint || '(no address found)', `${r.cells.Class}.${op}`, r.cells.Files, r.cells['Used in'] || '']); } }
   // 2. Plain HTTP calls: the name of the base address decides, and the path where there is no name.
   const byName = (t) => { const x = plain(t || ''); if (x.length < 3) return null; const c = names.filter((n) => plain(n) === x), d = c.length ? c : names.filter((n) => plain(n).startsWith(x) || x.startsWith(plain(n))); return d.length === 1 ? d[0] : null; };
   for (const a of names) for (const r of of(a, 'Calls it makes')) {
     const [verb, p] = r.cells.Call.split(' '), named = byName(r.cells['Base address']); let best = [];
     for (const s of serves) if (s.app !== a && (!named || s.app === named) && (s.verb === verb || s.verb === 'ANY' || verb === 'ANY')) { const m = pathMatch(p, s.path) + (s.service ? 0 : -1); if (m > 0 && (!best.length || m >= best[0].m)) best = best.length && m === best[0].m ? [...best, { ...s, m }] : [{ ...s, m }]; }
     const to = named || (new Set(best.map((b) => b.app)).size === 1 ? best[0].app : null);
-    if (to && to !== a) calls.push([a, to, best[0] ? `${best[0].verb} ${best[0].path}` : `${verb} ${p}`, best[0] ? 'HTTP' : 'HTTP, no such endpoint found there', r.cells.File]); else if (!to) lost.push([a, r.cells.Call, r.cells.File]);
+    if (to && to !== a) calls.push([a, to, best[0] ? `${best[0].verb} ${best[0].path}` : `${verb} ${p}`, best[0] ? 'HTTP' : 'HTTP, no such endpoint found there', r.cells.File, r.cells['Used in'] || '']); else if (!to) lost.push([a, r.cells.Call, r.cells.File]);
   }
   // 3. Events, through the topic and event text, or through the constants both sides use.
   const last2 = (s) => s.split('.').slice(-2).join('.');
-  const topicOf = new Map(), sent = []; for (const a of names) { for (const r of of(a, 'Topics')) for (const k of [r.cells.Topic, ...(r.cells['Name in code'] || '').split(', ')]) if (k) topicOf.set(last2(k), [...(topicOf.get(last2(k)) || []), { app: a, topic: r.cells.Topic }]); for (const r of of(a, 'Sends')) sent.push({ app: a, event: r.cells.Event, topic: r.cells.Topic, names: (r.cells['Name in code'] || '').split(', ').map(last2) }); }
+  const topicOf = new Map(), sent = []; for (const a of names) { for (const r of of(a, 'Topics')) for (const k of [r.cells.Topic, ...(r.cells['Name in code'] || '').split(', ')]) if (k) topicOf.set(last2(k), [...(topicOf.get(last2(k)) || []), { app: a, topic: r.cells.Topic }]); for (const r of of(a, 'Sends')) sent.push({ app: a, event: r.cells.Event, topic: r.cells.Topic, message: r.cells.Message || '', names: (r.cells['Name in code'] || '').split(', ').map(last2) }); }
   for (const a of names) for (const r of of(a, 'Listens to')) {
     const refs = [r.cells.Topic, ...(r.cells['Name in code'] || '').split(', ')].filter(Boolean).map(last2), ev = r.cells.Event, own = refs.flatMap((x) => topicOf.get(x) || []);
     // Constant classes often have the same name in several repositories. The event decides then, not the topic.
     let hit = sent.filter((s) => (ev === '(all)' ? own.some((t) => t.topic === s.topic && t.app === s.app) || s.topic === r.cells.Topic : s.event === ev || [last2(ev), ...refs].some((x) => s.names.includes(x))));
     const near = hit.filter((s) => own.some((t) => t.app === s.app) || s.topic === r.cells.Topic); if (near.length) hit = near;
-    if (hit.length) for (const s of hit) { if (s.app !== a) events.push([s.event, s.topic, s.app, a, r.cells.File]); } else if (new Set(own.map((t) => t.app)).size === 1) { if (own[0].app !== a) events.push([ev, own[0].topic, own[0].app, a, r.cells.File]); } else lost.push([a, `event ${ev} on ${r.cells.Topic}`, r.cells.File]);
+    if (hit.length) for (const s of hit) { if (s.app !== a) events.push([s.event, s.topic, s.app, a, r.cells.File, s.message, r.cells.Message || '']); } else if (new Set(own.map((t) => t.app)).size === 1) { if (own[0].app !== a) events.push([ev, own[0].topic, own[0].app, a, r.cells.File, '', r.cells.Message || '']); } else lost.push([a, `event ${ev} on ${r.cells.Topic}`, r.cells.File]);
   }
   // 4. Tables of one application that another one reads.
   const owner = new Map(); for (const a of names) for (const r of of(a, 'Tables')) owner.set(r.sub, a);
   for (const a of names) for (const r of of(a, 'Tables of other applications that are read here')) { const o = owner.get(r.cells.Table); if (o && o !== a) tables.push([r.cells.Table, o, a, r.cells.Files]); }
   // 5. Libraries of our own.
   const pub = new Map(); for (const a of names) for (const r of of(a, 'Modules')) if (r.cells['Published as']) pub.set(r.cells['Published as'], a);
-  for (const a of names) for (const r of of(a, 'Libraries')) { const o = pub.get(r.cells.Library); if (o && o !== a) libs.push([a, o, r.cells.Library]); }
+  for (const a of names) for (const r of of(a, 'Libraries')) { const o = pub.get(r.cells.Library); if (o && o !== a) libs.push([a, o, r.cells.Library, r.cells.Version || '', of(o, 'Modules').find((x) => x.cells['Published as'] === r.cells.Library)?.cells.Version || '']); }
   const links = []; for (const [how, l] of [['calls', calls.map((c) => [c[0], c[1]])], ['events', events.map((e) => [e[3], e[2]])], ['tables', tables.map((t) => [t[2], t[1]])]]) { const m = new Map(); for (const [f, t] of l) m.set(`${f}\0${t}`, (m.get(`${f}\0${t}`) || 0) + 1); for (const [k, n] of m) links.push({ from: k.split('\0')[0], to: k.split('\0')[1], how, n }); }
   return { list, links, calls: uniq(calls), events: uniq(events), tables: uniq(tables), libs: uniq(libs), lost: uniq(lost), info, of };
 }
@@ -60,9 +60,10 @@ export function productPage(name, apps) {
     section('System overview', 'Solid arrow: calls. Dotted orange: listens to its events. Thick red: reads its tables directly. Round boxes are web apps.', fence(D.system(j.list, j.links))),
     section('Links', tbl(['From', 'How', 'To', 'Places'], j.links.map((l) => [l.from, text[l.how], l.to, l.n]).sort((a, b) => (a.join() < b.join() ? -1 : 1)))),
     section('Shared libraries', tbl(['Library', 'Used by'], [...shared].map(([l, s]) => [l, [...s].join(', ')]))),
+    section('Versions of our own libraries that differ', tbl(['Library', 'From', 'Version there', 'Version: used by'], [...new Set(j.libs.map((l) => l[2]))].sort().map((lib) => { const u = j.libs.filter((l) => l[2] === lib && l[3]), v = [...new Set(u.map((l) => l[3]))].sort(), from = j.libs.find((l) => l[2] === lib); return v.length > 1 || (v.length && from[4] && v[0] !== from[4]) ? [lib, from[1], from[4], v.map((x) => `${x}: ${u.filter((l) => l[3] === x).map((l) => l[0]).join(', ')}`).join('; ')] : null; }).filter(Boolean))),
     section('Around each application', j.list.map((a) => { const d = D.around(a.name, j.list, j.links); return d && `### ${a.name}\n\n${fence(d)}`; }).filter(Boolean).join('\n\n')),
-    section('Calls between applications', tbl(['Endpoint', 'Of', 'Called by', 'Through', 'Files'], j.calls.map(([a, b, e, t, f]) => [e, b, a, t, f]).sort((a, b) => (a.join() < b.join() ? -1 : 1)))),
-    section('Events between applications', tbl(['Event', 'Topic', 'Sent by', 'Heard by', 'Files'], j.events)),
+    section('Calls between applications', tbl(['Endpoint', 'Of', 'Called by', 'Through', 'Files', 'Used in'], j.calls.map(([a, b, e, t, f, u]) => [e, b, a, t, f, u]).sort((a, b) => (a.join() < b.join() ? -1 : 1)))),
+    section('Events between applications', tbl(['Event', 'Topic', 'Sent by', 'Heard by', 'Files', 'Message', 'Read as'], j.events)),
     section('Tables read by another application', tbl(['Table', 'Owned by', 'Read by', 'Files'], j.tables)),
     section('Not matched', j.lost.length ? 'Either the other repository is not in this product, or the address is built in a way the scripts cannot read.' : '', tbl(['Application', 'What', 'File'], j.lost)));
 }

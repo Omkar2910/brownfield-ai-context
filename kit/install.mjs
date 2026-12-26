@@ -3,7 +3,7 @@
 //   node install.mjs <repo> [<repo> ...] [--files] [--product <address>] [--tools claude,copilot,codex] [--plugin <address of the kit repository>]
 //                           [--ci github|azure|none] [--no-catalog] [--force] [--dry-run] [--remove]
 // What is not given is found out: the kit's own address, the pipeline from the repo's Git address, the product context from the repos next to it.
-// With a plugin, each person installs the commands once. With --files, the skills, the reviewer and the hooks are copied into the repo.
+// With a plugin, each person installs the commands once. With --files, the skills, the agents and the hooks are copied into the repo.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -37,8 +37,7 @@ for (const f of walk(path.join(kit, '.ctx'))) own.push([path.posix.join('.ctx', 
 const skillDirs = { claude: '.claude/skills', copilot: '.github/skills', codex: '.agents/skills' };
 const files = (t) => tools.includes(t) && (!plugin || t === 'codex'); // Codex has no plugin in this form, so it always gets files
 for (const t of Object.keys(skillDirs)) if (files(t)) for (const f of walk(path.join(kit, 'skills'))) own.push([`${skillDirs[t]}/${path.relative(path.join(kit, 'skills'), f).split(path.sep).join('/')}`, f]);
-if (files('claude')) own.push(['.claude/agents/ctx-reviewer.md', path.join(kit, 'agents/ctx-reviewer.md')]);
-if (files('copilot')) own.push(['.github/agents/ctx-reviewer.agent.md', path.join(kit, 'agents/ctx-reviewer.md')]);
+for (const a of fs.readdirSync(path.join(kit, 'agents'))) { if (files('claude')) own.push([`.claude/agents/${a}`, path.join(kit, 'agents', a)]); if (files('copilot')) own.push([`.github/agents/${a.replace(/\.md$/, '.agent.md')}`, path.join(kit, 'agents', a)]); }
 let kept = 0;
 for (const [f, src] of own) {
   const s = fs.readFileSync(src, 'utf8'), cur = readR(f), h = sha(s);
@@ -68,7 +67,7 @@ if (setFile) settings(setFile, (j) => {
   if (plugin) { (j.extraKnownMarketplaces ||= {})['ctx-kit'] = { source: source(plugin) }; (j.enabledPlugins ||= {})['ctx@ctx-kit'] = true; return; }
   const h = (j.hooks ||= {}); (h.PreToolUse ||= []).push({ matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: `${HOOK} edit`, timeout: 20 }] }); (h.Stop ||= []).push({ hooks: [{ type: 'command', command: `${HOOK} finish`, timeout: 60 }] });
 });
-if (!readR('.gitattributes')?.includes('docs/catalog/')) { log.push('changed .gitattributes (the catalogue is folded in reviews)'); write('.gitattributes', `${(readR('.gitattributes') || '').replace(/\n*$/, (x) => (x ? '\n' : ''))}docs/catalog/** linguist-generated=true\n`); }
+if (!readR('.gitattributes')?.includes('docs/catalog/')) { log.push('changed .gitattributes (the catalogue is folded in reviews)'); write('.gitattributes', `${(readR('.gitattributes') || '').replace(/\n*$/, (x) => (x ? '\n' : ''))}docs/catalog/** linguist-generated=true\ndocs/catalog/rules.md -linguist-generated\n.ctx/rules.json linguist-generated=true\n`); }
 if (!dry) write('.ctx/manifest.json', `${JSON.stringify({ version, tools, plugin, files: next }, null, 1)}\n`);
 console.log(log.length ? log.join('\n') : 'Already up to date.');
 if (!dry && !has('no-catalog')) { const c = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'catalog'], { cwd: root, encoding: 'utf8' }); console.log(c.status ? `note    the catalogue could not be made: ${(c.stderr || c.stdout).trim().split('\n')[0]}` : 'made    docs/catalog (from the code)'); }
@@ -105,8 +104,8 @@ function remove() {
   for (const [f, h] of Object.entries(man.files)) if (readR(f) !== null) { if (sha(readR(f)) === h || has('force')) { log.push(`removed ${f}`); if (!dry) fs.rmSync(R(f)); } else log.push(`kept    ${f} (edited here; --force removes it)`); }
   for (const f of ['.claude/settings.json', '.github/copilot/settings.json']) if (readR(f)) settings(f, dropOurs);
   const a = readR('AGENTS.md'), re = /\n*<!-- ctx:start -->[\s\S]*?<!-- ctx:end -->\n?/; if (a && re.test(a)) { log.push('changed AGENTS.md (the ctx block is gone)'); write('AGENTS.md', a.replace(re, '\n')); }
-  if (!dry) { fs.rmSync(R('.ctx/manifest.json'), { force: true }); fs.rmSync(R('docs/catalog'), { recursive: true, force: true }); if (has('force')) fs.rmSync(R('.ctx'), { recursive: true, force: true }); for (const d of ['.ctx/lib', '.claude/skills', '.claude/agents', '.claude', '.github/skills', '.github/agents', '.github/copilot', '.github', '.agents/skills', '.agents', 'docs']) empty(d); }
-  log.push('removed docs/catalog'); console.log(log.join('\n')); console.log(has('force') ? '\nThe kit is gone.' : '\nThe kit is gone. Your rules in .ctx/facts and .ctx/config.json are still there.');
+  if (!dry) { fs.rmSync(R('.ctx/manifest.json'), { force: true }); for (const f of ['application', 'api', 'events', 'data', 'config']) fs.rmSync(R(`docs/catalog/${f}.md`), { force: true }); if (has('force')) fs.rmSync(R('docs/catalog'), { recursive: true, force: true }); if (has('force')) fs.rmSync(R('.ctx'), { recursive: true, force: true }); for (const d of ['.ctx/lib', '.claude/skills', '.claude/agents', '.claude', '.github/skills', '.github/agents', '.github/copilot', '.github', '.agents/skills', '.agents', 'docs']) empty(d); }
+  log.push('removed docs/catalog'); console.log(log.join('\n')); console.log(has('force') ? '\nThe kit is gone.' : '\nThe kit is gone. Your rules in .ctx/facts and docs/catalog/rules.md, and .ctx/config.json, are still there.');
 }
 function empty(d) { if (!fs.existsSync(R(d))) return; for (const e of fs.readdirSync(R(d), { withFileTypes: true })) if (e.isDirectory()) empty(path.join(d, e.name)); if (!fs.readdirSync(R(d)).length) fs.rmdirSync(R(d)); }
 
