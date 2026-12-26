@@ -46,7 +46,7 @@ Not a rule: null checks, address and format checks of a request, technical error
 |---|---|
 | `code` | The code does this. Nobody has said whether it is meant that way |
 | `ask Q1` | A person has to say |
-| `confirmed <name> <date>` | A person said yes, as it is |
+| `confirmed <name> <date>` | A person said yes, as it is. Example: `confirmed Ana Silva 2027-01-31` |
 | `differs <name> <date>` | A person wants it differently. The row says what the code does today, then `Wanted: <what they want>`. The change is a piece of work of its own |
 
 ## After an answer

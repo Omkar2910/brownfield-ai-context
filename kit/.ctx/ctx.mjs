@@ -155,7 +155,7 @@ function hook(root, cfg) {
       // Only for work done in this chat: a chat that edits nothing and looked nothing up, such as a review, is left alone.
       const log = i.transcript_path || i.transcriptPath, born = log && fs.existsSync(log) ? fs.statSync(log).birthtimeMs || 0 : 0, here = st.ticket && !(born && Date.parse(st.at) < born);
       if (i.stop_hook_active || (!here && !seen.edited)) return;
-      const ch = [...R.changedFiles(root, R.baseCommit(root, cfg, st)).keys()].filter(R.isCode); if (!ch.length) return;
+      const ch = [...R.changedFiles(root, R.baseCommit(root, cfg, st)).keys()].filter((f) => R.isCode(f) && !/^\.(ctx|claude|github)\//.test(f)); if (!ch.length) return;
       const tree = R.treeId(root); if (st.done?.tree === tree || st.nagged === tree) return; G.saveState(root, { ...st, nagged: tree });
       say(JSON.stringify({ decision: 'block', reason: `Code changed in ${path.basename(root)}, but "node .ctx/ctx.mjs done -" has not passed on these files. Run "check" and then "done", or tell the person what is still open.` }));
     }

@@ -208,3 +208,8 @@ test('lookup: files of an earlier change with similar words come up, and screen 
   const d = repo({ 'src/late/x-view.component.ts': 'export class XView {}\n', 'src/late/x-view.component.html': '<b>Overdue notice</b>\n', 'src/other/zeta.ts': 'export const q = 1;\n', 'src/other/omega.ts': 'export const w = 1;\n' });
   put(d, { 'src/other/zeta.ts': 'export const q = 2;\n' }); commit(d, 'Send the reminder letter earlier'); const o = ctx(d, ['start', 'The reminder letter comes too late']).out; assert.match(o, /src\/other\/zeta\.ts {2}\(changed for "Send the reminder letter earlier"\)/); assert.doesNotMatch(o, /omega/);
 });
+test('done: says NOT TESTED first when no check can run, and the finish reminder ignores the files of the kit', () => {
+  const d = repo(SHOP); ctx(d, ['start', 'x']); put(d, { '.ctx/lib/extra.mjs': 'export const a = 1;\n' }); commit(d, 'update the kit'); const f = JSON.stringify({ session_id: 'q' }); assert.equal(ctx(d, ['hook', 'finish'], f).out, '');
+  put(d, { 'src/late/late-fee.ts': `${get(d, 'src/late/late-fee.ts')}export const Z = 1;\n` }); const r = ctx(d, ['done', '-'], 'KIND daily\nAC there is a Z => read the file\nLEFT check:none - the build needs a server\n'); assert.match(r.out, /^READY FOR REVIEW, BUT NOT TESTED\. Tell the person first/, r.out);
+  assert.match(ctx(d, ['hook', 'finish'], JSON.stringify({ session_id: 'r' })).out, /^$/); put(d, { 'src/late/late-fee.ts': 'export const b = 2;\n' }); assert.match(ctx(d, ['hook', 'finish'], JSON.stringify({ session_id: 'r' })).out, /"decision":"block"/);
+});

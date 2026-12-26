@@ -179,7 +179,9 @@ export function done(root, cfg, ix, hist, cross, text) {
   for (const b of bad) { const l = left(`check:${b.name}`); if (l) notes.push(`Check not passing: ${b.name}. Reason given: ${l.why}`); else no.push(`Check failed: ${b.name} (${b.run.slice(0, 120)}). Fix it, or add: LEFT check:${b.name} - <reason>`); }
   for (const c of checks) if (c.old) notes.push(`${c.name} was already failing before this change. Nothing new was added.`);
   const onlyText = rv.files.every((f) => !isCode(f));
-  if (!checks.length) no.push(ev.length ? 'Files changed after the last check. Run: node .ctx/ctx.mjs check' : 'Nothing was checked. Run: node .ctx/ctx.mjs check');
+  const none = !ev.length && left('check:none');
+  if (none) { notes.push(`Nothing was checked. Reason given: ${none.why}`); untested = true; }
+  else if (!checks.length) no.push(ev.length ? 'Files changed after the last check. Run: node .ctx/ctx.mjs check' : 'Nothing was checked. Run: node .ctx/ctx.mjs check. If no check can run on this computer: LEFT check:none - <reason>');
   else if (!okTests && !onlyText) { const l = left('check:tests'); if (l) { notes.push(`No test passed on these files. Reason given: ${l.why}`); untested = true; } else no.push('No test passed on these files. Run the tests with: node .ctx/ctx.mjs check -- <test command>. If that is not possible: LEFT check:tests - <reason>'); }
   const seen = loadState(root).before;
   if (/^(bug|fix)/.test(rep.kind) && !onlyText && !seen?.tests) { const l = left('check:before'); if (l) notes.push(`Not shown that the test fails on the old code. Reason given: ${l.why}`); else no.push('For a bug, show that the new test fails on the old code: node .ctx/ctx.mjs check --before -- <test command>. If that is not possible: LEFT check:before - <reason>'); }

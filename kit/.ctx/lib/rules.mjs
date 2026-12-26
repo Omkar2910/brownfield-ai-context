@@ -56,7 +56,7 @@ export function load(root, cfg, src = read(root, `${cfg.catalog.folder}/${RULES}
     }
     if (!c.Id) { r.other.push(o); continue; }
     r.rules.push(o); if (!o.places.length && !r.bad.some((b) => b.startsWith(`${o.id}:`))) r.bad.push(`${o.id}: "Where" names no place like File.java:12`);
-    if (!/^(code|ask Q\w+|(confirmed|differs) .+ \d{4}-\d\d-\d\d)$/i.test(o.status)) r.bad.push(`${o.id}: status must be "code", "ask Q1", "confirmed <name> <2027-01-31>" or "differs <name> <2027-01-31>"`);
+    if (!/^(code|ask Q\w+|(confirmed|differs) .+ \d{4}-\d\d-\d\d)$/i.test(o.status)) r.bad.push(`${o.id}: status must be "code", "ask Q1", "confirmed <name> <2027-01-31>" or "differs <name> <2027-01-31>", without brackets or commas. Example: confirmed Ana Silva 2027-01-31`);
     for (const m of o.test.matchAll(/([\w@./-]+\.\w+)/g)) if (!find(m[1]).length) r.bad.push(`${o.id}: there is no test file ${m[1]}`);
   }
   const ids = r.rules.map((x) => x.id), dup = ids.filter((x, i) => ids.indexOf(x) !== i); if (dup.length) r.bad.push(`used twice: ${[...new Set(dup)].join(', ')}`);
