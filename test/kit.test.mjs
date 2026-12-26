@@ -67,7 +67,7 @@ function product() {
 test('catalogue: tables after all migrations, keys, notes, secrets and diagrams', () => {
   const d = repo({ ...API, ...DB }); const o = ctx(d, ['catalog']); assert.match(o.out, /4 endpoints, 0 calls, 3 tables, 1 events sent/); const data = get(d, 'docs/catalog/data.md'), conf2 = get(d, 'docs/catalog/config.md'), app = get(d, 'docs/catalog/application.md');
   assert.match(data, /\| remark \| varchar\(50\) \|/); assert.doesNotMatch(data, /\| note \|/); assert.match(data, /free text; optional/); assert.match(data, /order_id \| bigint \| yes \| to shop_order/); assert.match(data, /shop_order \|\|--o\{ shop_line/); assert.match(data, /\| email .*maybe/); assert.match(data, /'OPEN'/);
-  assert.match(conf2, /db\.password \| \(hidden\)/); assert.doesNotMatch(conf2, /abc123456|pw123/); assert.match(conf2, /Feature flags[\s\S]*feature\.refunds/); assert.match(app, /```mermaid\nflowchart TB[\s\S]*database<br\/>3 tables/); assert.match(app, /Layers|not filled in/);
+  assert.match(conf2, /db\.password \| \(hidden\)/); assert.doesNotMatch(conf2, /abc123456|pw123/); assert.match(conf2, /Feature flags[\s\S]*feature\.refunds/); assert.match(app, /```mermaid\ngraph TB[\s\S]*database<br\/>3 tables/); assert.match(app, /Layers|not filled in/);
   assert.match(get(d, 'docs/catalog/api.md'), /POST \/v1\/orders\/\{\}\/cancel/); assert.match(get(d, 'docs/catalog/events.md'), /order-cancelled/);
 });
 test('catalogue: says what it could not read, and own annotations are learned from the settings', () => {
@@ -196,7 +196,7 @@ test('reading: API paths from constants, contracts, tables without SQL, messages
   });
   ctx(d, ['catalog']); const api = get(d, 'docs/catalog/api.md'), data = get(d, 'docs/catalog/data.md'), ev = get(d, 'docs/catalog/events.md');
   for (const p of ['GET /api/v2/orders/{}', 'GET /api/v2/orders/by-id/{}', 'HEAD /api/v2/orders/multi']) assert.ok(api.includes(`| ${p} |`), p); assert.match(api, /In a contract, not found in the code[\s\S]*\| GET \/loans \| api\.raml \|\n\| DELETE \/loans\/\{\} \|/);
-  assert.match(api, /flowchart LR\n {2}r0\(\["\/api\/v2\/orders<br\/>GET 3, HEAD 1"\]\):::in\n {2}c0\["OrderController"\]:::own/);
+  assert.match(api, /graph LR\n {2}r0\(\["\/api\/v2\/orders<br\/>GET 3, HEAD 1"\]\):::in\n {2}c0\["OrderController"\]:::own/);
   assert.match(data, /### app_roles\n\nCassandra\.[\s\S]*\| identifier \| text \|[^\n]*primary key[\s\S]*\| rights \| list<app_right> \|[^\n]*to app_right/); assert.match(data, /### notes\n\nClass Note[^\n]*MongoDB[\s\S]*\| txt \| String \|/); assert.match(data, /buyers \|\|--o\{ orders : "buyerid"/);
   assert.match(ev, /\| OrderShippedIntegrationEvent \|[\s\S]*Listens to[\s\S]*\| \(all\) \| OrderPaidIntegrationEvent \|/);
 });

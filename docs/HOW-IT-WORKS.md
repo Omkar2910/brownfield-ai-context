@@ -1,7 +1,7 @@
 # How it works
 
 ```mermaid
-flowchart LR
+graph LR
   subgraph app["Each application repository"]
     code["Code"] -->|ctx catalog| cat["docs/catalog<br/>pages and pictures"]
     facts[".ctx/facts<br/>rules people confirmed"]
@@ -82,7 +82,7 @@ which then appears in the pull request.
 ## Business rules
 
 ```mermaid
-flowchart LR
+graph LR
   a["ctx rules<br/>places that refuse, check,<br/>calculate, change a state"] --> b["AI reads only these places<br/>and writes rules.md"]
   b --> c{"Clear why?"}
   c -->|yes| d["status: code"]

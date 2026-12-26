@@ -30,11 +30,11 @@ export function stores(main, text, ix, consts, tables) {
   }
   // Entity Framework keeps the whole current model in one file next to the migrations.
   for (const f of main.filter((x) => /ModelSnapshot\.cs$/.test(x))) {
-    const s = text(f), blocks = [...s.matchAll(/modelBuilder\.Entity\("([^"]+)",[\s\S]*?\n {8,12}\}\);/g)], byType = new Map(), short = (n) => n.split('.').pop();
-    for (const m of blocks) { const tn = m[0].match(/\n {16}b\.ToTable\("([^"]+)"/)?.[1]; if (tn) byType.set(m[1], tn.toLowerCase()); }
+    const s = text(f), blocks = [...s.replace(/\r/g, '').matchAll(/^( *)modelBuilder\.Entity\("([^"]+)",[\s\S]*?\n\1 {4}\}\);/gm)].map((m) => [m[0], m[2]]), byType = new Map(), short = (n) => n.split('.').pop();
+    for (const m of blocks) { const tn = m[0].match(/\bb\.ToTable\("([^"]+)"/)?.[1]; if (tn) byType.set(m[1], tn.toLowerCase()); }
     for (const m of blocks) {
       const n = byType.get(m[1]); if (!n) continue; const t = make(n, f, ''), col = (p) => (t.map?.[p] || p).toLowerCase(); t.entity = short(m[1]); t.entityFile = main.find((x) => x.endsWith(`/${short(m[1])}.cs`)) || f; t.map ||= {}; const own = m[0].split(/b\.OwnsOne\(/)[0];
-      for (const p of own.matchAll(/b\.Property<([^>]+(?:<[^>]+>)?)>\("(\w+)"\)([^;]*);/g)) { const c = p[3].match(/HasColumnName\("([^"]+)"/)?.[1] || p[2]; t.map[p[2]] = c; t.cols[c.toLowerCase()] = column(p[3].match(/HasColumnType\("([^"]+)"/)?.[1] || p[1], { required: /IsRequired\(\)/.test(p[3]) || (!/\?$/.test(p[1]) && p[1] !== 'string'), field: p[2] }); }
+      for (const p of own.matchAll(/b\.Property<([^>]+(?:<[^>]+>)?)>\("(\w+)"\)([^;]*);/g)) { const c = p[3].match(/HasColumnName\("([^"]+)"/)?.[1] || p[2]; t.map[p[2]] = c; t.cols[c.toLowerCase()] = column(p[3].match(/HasColumnType\("([^"]+)"/)?.[1] || p[1], { required: /IsRequired\(\)/.test(p[3]) || /^(int|long|short|byte|bool|decimal|double|float|char|Guid|Date\w+|Time\w+)$/.test(p[1]), field: p[2] }); }
       const list = (x) => [...x.matchAll(/"(\w+)"/g)].map((y) => col(y[1])); const pk = own.match(/b\.HasKey\(([^)]*)\)/); if (pk) t.pk = list(pk[1]);
       for (const u of own.matchAll(/b\.HasIndex\(([^)]*)\)([^;]*);/g)) if (/IsUnique/.test(u[2])) t.uq.push({ id: '', cols: list(u[1]) });
       for (const r of own.matchAll(/b\.HasOne\("([^"]+)"[^;]*?\.HasForeignKey\(([^)]*)\)/g)) if (byType.has(r[1])) t.fk.push({ id: '', cols: list(r[2].replace(/"[\w.]+\.\w+",?/, '')), to: byType.get(r[1]) });
