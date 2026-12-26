@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listFiles, readJson, writeJson, stateDir, git, isTest } from './repo.mjs';
 
-const VERSION = 9;
+const VERSION = 10;
 const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
@@ -105,8 +105,13 @@ function csharp(src, f, r) {
   const head = src.search(/\bclass\s+[A-Z]/); const name = (r.decl[0] || '').replace(/Controller$/, '');
   const rt = head < 0 ? null : src.slice(0, head).match(/\[Route\("([^"]*)"\)\]/);
   const base = rt ? rt[1].replace(/\[controller\]/i, name) : '';
-  for (const m of src.matchAll(/\[Http(Get|Post|Put|Delete|Patch)(?:\("([^"]*)"[^)]*\))?\]/g)) r.serves.push([m[1].toUpperCase(), join(base, m[2]), lineAt(src, m.index)]);
-  for (const m of src.matchAll(/\.Map(Get|Post|Put|Delete|Patch)\(\s*"([^"]*)"/g)) r.serves.push([m[1].toUpperCase(), cleanPath(m[2]), lineAt(src, m.index)]);
+  for (const m of src.matchAll(/\[Http(Get|Post|Put|Delete|Patch)(?:\("([^"]*)"[^)]*\))?\]/g)) {
+    // Without a route, the default is /Controller/Action.
+    const act = !m[2] && !/\[Route\(/.test(src) ? src.slice(m.index).match(/public\s+(?:async\s+)?(?:virtual\s+)?[\w<>[\],.? ]+?\s+(\w+)\s*\(/)?.[1] : '', c = (src.match(/class\s+(\w+)Controller\b/) || [])[1];
+    r.serves.push([m[1].toUpperCase(), act && c ? `/${c}/${act}` : join(base, m[2]), lineAt(src, m.index)]);
+  }
+  const group = new Map(); for (const m of src.matchAll(/\b(\w+)\s*=\s*(\w+)\s*\.MapGroup\(\s*"([^"]*)"/g)) group.set(m[1], join(group.get(m[2]) || '', m[3]));
+  for (const m of src.matchAll(/(\w+)?\s*\.Map(Get|Post|Put|Delete|Patch)\(\s*"([^"]*)"/g)) r.serves.push([m[2].toUpperCase(), group.has(m[1]) ? join(group.get(m[1]), m[3]) : cleanPath(m[3]), lineAt(src, m.index + m[0].indexOf('.Map'))]);
   for (const m of src.matchAll(/\b(Get|Post|Put|Delete|Patch)(?:AsJson|FromJson|String)?Async(?:<[^>]*>)?\(\s*\$?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p), lineAt(src, m.index)]); }
   for (const m of src.matchAll(/\[Table\("([^"]+)"/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
   for (const m of src.matchAll(/DbSet<\w+>\s+(\w+)/g)) r.tables.push([m[1].toLowerCase(), 'entity']);

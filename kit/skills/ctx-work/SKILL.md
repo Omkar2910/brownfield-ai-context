@@ -29,7 +29,8 @@ repository you change.
    `node .ctx/ctx.mjs impact <files>`, or `impact <table.column>` to see where a column ends up.
 5. **Look around.** Run `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected. "Retest there" goes into the
    pull request. If the code behind a business rule changed, correct its row in `docs/catalog/rules.md` and run `rules --save <id>`.
-   Did you build what a "Wanted" in a rule asked for? Then the rule is what the code does now, and it is `confirmed`. A detail you built differently from the approved plan: ask before, not after.
+   Cite every new place that refuses something. Did the person decide about a rule in this work, by an answer or a "Wanted"? Then the rule says what the code does now, and its status is
+   `confirmed`, with the name from `git config user.name` and the date. Other rules with the same question keep it. A detail you built differently from the approved plan: ask before, not after.
 6. **Prove.** Run `node .ctx/ctx.mjs check`, or `check -- <command>`. It also updates `docs/catalog`. How to prove it depends on the kind:
 
    | Kind | Proof |

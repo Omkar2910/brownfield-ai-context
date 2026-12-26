@@ -23,10 +23,10 @@ that there is none, and go on without it if nobody knows. No installer there? Th
 
    | Question | Options | Saved in `.ctx/config.json` or as a rule |
    |---|---|---|
-   | Who owns this application? | the team from `CODEOWNERS`, else the most active person or team in the Git history, another | `application.owner` |
+   | Who owns this application? | the team from `CODEOWNERS`, else the most active people in the Git history (not when the copy is shortened: `git rev-parse --is-shallow-repository`), another | `application.owner` |
    | What happens when it is down for a day? | customers or money are hit (high), staff work around it (medium), hardly noticed (low) | `application.criticality` |
    | What is planned for it? | actively built, only kept running, to be replaced | `application.lifecycle` |
-   | Where must a person agree before a change? | the folders you found for money, access, personal data and tables; others; nowhere | `ask` |
+   | Where must a person agree before a change? | the folders you found for money, access, personal data and tables; nowhere. Several can be right | `ask` |
    | Which old code should nobody copy? | the folders you found with the oldest style; none | `legacy` |
    | What do reviewers correct again and again? | two things you saw done differently in the code, nothing | rule |
 

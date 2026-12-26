@@ -94,7 +94,9 @@ export function touched(root, cfg, base) {
   const r = load(root, cfg), was = load(root, cfg, git(root, ['show', `${base}:${r.file}`])), edits = [];
   for (const o of was.rules) { const n = r.rules.find((x) => x.id === o.id); if (!n || n.rule !== o.rule) edits.push({ id: o.id, by: (o.status.match(/^confirmed (.+)/i) || [])[1], msg: n ? `Rule ${o.id}: "${o.rule}" is now "${n.rule}"` : `Rule ${o.id} was taken out: "${o.rule}"` }); }
   for (const n of r.rules) if (was.exists && !was.rules.some((o) => o.id === n.id)) edits.push({ id: n.id, msg: `New rule ${n.id}: "${n.rule}"` });
-  return { r, edits, must: changed(r).map((x) => ({ key: x.id, msg: `${x.id === 'Not a rule' ? 'A place listed as "not a rule"' : `Rule ${x.id} "${x.rule}"`}: the code at ${x.places.filter((p) => p.is === 'changed').map((p) => `${p.name}:${p.line}`).join(', ')} changed. Read it, correct the row in ${r.file}, then run: node .ctx/ctx.mjs rules --save "${x.id}"` })) };
+  // Rewritten because of a change, but still an open question: the decision was made and not written down.
+  const open = was.rules.filter((o) => /^ask/i.test(o.status)).map((o) => r.rules.find((x) => x.id === o.id && x.rule !== o.rule && x.status === o.status)).filter(Boolean);
+  return { r, edits, must: open.map((x) => ({ key: x.id, msg: `Rule ${x.id} says something new now but is still "${x.status}". Did a person decide this in the chat? Then set "confirmed <name> <date>" for this rule. The question stays for the other rules it covers, and goes when none is left` })).concat(changed(r).map((x) => ({ key: x.id, msg: `${x.id === 'Not a rule' ? 'A place listed as "not a rule"' : `Rule ${x.id} "${x.rule}"`}: the code at ${x.places.filter((p) => p.is === 'changed').map((p) => `${p.name}:${p.line}`).join(', ')} changed. Read it, correct the row in ${r.file}, then run: node .ctx/ctx.mjs rules --save "${x.id}"` }))) };
 }
 
 export function report(root, cfg, only) {
