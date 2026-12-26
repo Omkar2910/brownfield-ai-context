@@ -11,7 +11,7 @@ export function tbl(head, rows) {
 const section = (title, ...parts) => { const b = parts.filter(Boolean).join('\n\n'); return b ? `## ${title}\n\n${b}` : ''; };
 export const page = (title, about, ...sections) => { const b = sections.filter(Boolean); return b.length ? `<!-- Made by "ctx catalog" from the code. Do not edit: changes are overwritten. Rules that only people know go into .ctx/facts -->\n# ${title}\n\n${about}\n\n${b.join('\n\n')}\n` : ''; };
 export const fence = (d) => (d ? `\`\`\`mermaid\n${d}\n\`\`\`` : '');
-const PERSONAL = /(^|_)(surname|given_name|first_?name|last_?name|middle_name|maiden|full_name|email|e_mail|phone|mobile|birth|dob|street|postal|zip|ssn|passport|tax_?id|national_id|iban|nationality|gender|ip_address)(_|$)/;
+const PERSONAL = /(^|_)(surname|family_?name|fore_?name|given_?name|first_?name|last_?name|middle_name|maiden|full_name|email|e_mail|phone|mobile|birth|dob|street|postal|zip|ssn|passport|tax_?id|national_id|iban|nationality|gender|ip_address)(_|$)/;
 
 export function pages(o) {
   const n = o.name, s = o.short, out = {}, ab = o.about, cols = (t) => Object.entries(t.cols);

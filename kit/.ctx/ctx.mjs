@@ -99,7 +99,7 @@ function main() {
   }
   if (cmd === 'catalog') {
     const o = scan(root, cfg), p = pages(o), ch = write(p); if (into) putInto(path.resolve(into), cfg, p);
-    say(`${cfg.application.name}: ${o.endpoints.length} endpoints, ${o.calls.length} calls, ${Object.keys(o.tables).length} tables, ${o.sends.length} events sent, ${o.listens.length} listened to.`); say(ch.length ? `Written in ${cfg.catalog.folder}: ${ch.join(', ')}` : 'The catalogue was already up to date.');
+    say(`${cfg.application.name}: ${o.endpoints.length} endpoints, ${o.calls.length} calls, ${Object.keys(o.tables).length} tables, ${new Set(o.sends.map(([t, e]) => e || t)).size} events sent, ${o.listens.length} listened to.`); say(ch.length ? `Written in ${cfg.catalog.folder}: ${ch.join(', ')}` : 'The catalogue was already up to date.');
     if (into) say(`Added to ${into}`); if (o.unread.length) say(`Not everything could be read:\n${o.unread.map(([a, b]) => `- ${a}: ${b}`).join('\n')}`); return;
   }
   if (cmd === 'verify') {
