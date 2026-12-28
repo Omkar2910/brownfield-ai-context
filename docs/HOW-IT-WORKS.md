@@ -29,10 +29,15 @@ graph LR
 | | `.ctx/config.json`, `.ctx/reviews.json` (who checked which page), `AGENTS.md` | The team |
 | | `.ctx/facts/` | Optional: rules with a date when they must be looked at again |
 | | `.ctx/ctx.mjs`, `.ctx/lib/` | The installer. It is a copy, so people without the plugin have it too |
-| Product context, a folder or repository | `product.md` with links and pictures, `catalog/<application>/` with a copy, its commit and date. Traps, words, decisions and flows of the whole product | `ctx refresh` or a pipeline. The written pages: people |
+| Product context, a folder or repository | `product.md` with links and pictures, `catalog/<application>/connections.md`: endpoints, events and tables that others use, with commit and date. Traps, words, decisions and flows of the whole product | `ctx refresh` or a pipeline. The written pages: people |
 
-Two repositories that lie next to each other read each other directly, also changes that are not committed yet. The copies in the product context are for the overview, and for people who opened only one repository.
-`start` says when a copy is older than 30 days. Nobody edits a copy: `refresh` replaces it.
+Two repositories that lie next to each other read each other directly, also changes that are not committed yet. The connections in the product context are for the overview, and for people who opened only one repository.
+`start` says when they are older than 30 days. Nobody edits them: `refresh` replaces them.
+
+**What an answer covers.** `start` and `impact` name the applications they looked at, and those from `product.applications` that are missing. `application.md` lists the kinds of files that were not read, for example
+tables declared in XML. When no word of a request points at a place, `start` says `WEAK MATCH`, and the AI tool asks before it changes anything.
+
+**Long pages.** A page over 20 KB is saved in parts, such as `data/tables-1.md`. The page itself says which part holds what.
 
 ## The path of a change
 
@@ -106,6 +111,8 @@ The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
 | --- | --- |
 | `start <text>`, `find <words>`, `impact [files or table.column]` | Look up what fits the work |
 | `catalog`, `refresh [--new <folder>]` | Make the pages new: here, or in all open repositories |
+| `doctor` | Is the kit set up correctly here? What to fix, and how |
+| `workspace` | Several repositories in one folder: writes `AGENTS.md` there |
 | `rules [folder]`, `save [ids]` | Places where the code decides something. Check the written pages and remember their code |
 | `review [page] [--by <name>]` | Which pages a person checked, or record that one was checked |
 | `verify`, `readiness [--numbers]` | Do pages and code fit? How ready is the application? |

@@ -7,7 +7,7 @@ description: Answer a question about this codebase, with a file and line for eve
 
 No `.ctx` folder in the repository? Then it does not use the kit yet. Answer from the code without the `ctx.mjs` commands below, and say once, at the end, that "set this up" adds it.
 
-1. Run `node .ctx/ctx.mjs start "<the question>"`, and `find <words>` for names in it.
+1. Run `node .ctx/ctx.mjs start "<the question>"`, and `find <words>` for names in it. `WEAK MATCH` means its files are a guess: ask which screen or message is meant, or search with the names used in the code.
 2. Follow the code from where it enters (screen, endpoint, event, job) to where it ends (table, event, answer). Open each file. Do not stop at the first
    match, and do not use the catalogue as proof: it only shows where to look.
    For a screen, `docs/catalog/screens.md` has its files, fields and calls. A flow in `flows.md` gives you the order of steps, not the proof.

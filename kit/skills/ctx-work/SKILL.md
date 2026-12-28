@@ -18,7 +18,10 @@ repository you change.
 2. **Look up.** Run `node .ctx/ctx.mjs start -` with the full request on standard input. It prints confirmed rules, business rules in the code, known traps,
    decisions, flows, likely files, catalogue lines and the other applications that are involved. Confirmed lines are binding. A rule that is "not confirmed" says what the code does today, not
    that it is right. Files are pointers, so read the code itself. Use `find <words>` for more. Do not
-   read whole catalogue pages.
+   read whole catalogue pages, and do not shorten the output with `head`.
+   **`WEAK MATCH`** means the program does not know what the request is about. Then do not plan on its list. Look for the thing under another name (`find` with the names on a screen or in a message). Still not clear? Ask the person with choices:
+   which screen, which message, which step. A bug that you cannot show is not repaired on a guess. When the person says what the word means, offer a row in `glossary.md`, so that the next lookup finds it.
+   It also says which applications it looked at. `MISSING`, or an application whose code is not on this computer, goes into your plan and into the last message.
 3. **Agree.** List what the request and the code leave open: exact result, empty or wrong input, existing data, who is allowed, other applications.
    Settle each from the code if you can. Ask the person only what would change the result: at most four questions in one message, each with two to four
    options, your suggestion first, "I don't know" last, and what the code does today. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer. If nobody can answer, take the safest

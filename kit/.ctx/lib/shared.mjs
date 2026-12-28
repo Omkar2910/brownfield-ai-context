@@ -6,6 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { stateDir, readJson, writeJson, loadConfig, git } from './repo.mjs';
 import { readApps, productPage } from './product.mjs';
 import { WRITTEN } from './pages.mjs';
+import { connections, CONNECT } from './connect.mjs';
+import { cutAll, wholeIn, save as savePages } from './parts.mjs';
 
 const run = (cwd, args, ms = 25_000) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: ms, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } }); return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim() || (r.error ? String(r.error.message) : '') }; };
 const ago = (t) => { const h = (Date.now() - t) / 36e5; return h < 1 ? 'less than an hour' : h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`; };
@@ -23,7 +25,7 @@ export function product(root, cfg, o = {}) { const live = neighbours(root, cfg),
 function stored(root, cfg, { force = false } = {}) {
   const p = cfg.product, local = p.folder && path.resolve(root, p.folder);
   if (local && fs.existsSync(path.join(local, 'product.md'))) return { dir: local, note: '' };
-  if (!p.repo) return { dir: null, note: 'No product context is set up (product.repo in .ctx/config.json), so links to other applications are not known.' };
+  if (!p.repo) return { dir: null, note: '' };
   const dir = path.join(stateDir(root), 'product'), mark = path.join(stateDir(root), 'product.json'), st = readJson(mark, {}) || {}, have = fs.existsSync(path.join(dir, '.git')) && st.repo === p.repo;
   if (have && !force && Date.now() - st.at < (p.refreshHours ?? 4) * 36e5) return { dir, note: '' };
   if (have && !force && Date.now() - (st.tried || 0) < 6e5) return { dir, note: `The product context could not be refreshed. This copy is ${ago(st.at)} old.` };
@@ -36,14 +38,18 @@ function stored(root, cfg, { force = false } = {}) {
   return { dir: null, note: `The product context could not be read (${why}). Links to other applications are not known. Check that you can open ${p.repo.replace(/\/\/[^@/]+@/, '//')}.` };
 }
 
-// Puts this application's pages into a product folder and rebuilds product.md from all applications in it.
+const save = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
+export const productMd = (dir) => wholeIn(dir, 'product.md');
+
+// Puts the connections of this application into a product folder and rebuilds product.md from all applications in it.
 // source.json says which repository and commit a copy comes from, so an old copy can be seen and two applications with one name are noticed.
-export function putInto(dir, cfg, pages, root) {
+export function putInto(dir, cfg, full, root) {
+  const pages = cutAll({ [CONNECT]: connections(cfg.application.name, full) });
   const d = path.join(dir, 'catalog', cfg.application.name), f = path.join(d, 'source.json'), was = readJson(f), from = path.basename(git(root, ['remote', 'get-url', 'origin']).trim() || root).replace(/\.git$/, '');
   if (was?.repo && was.repo !== from) throw new Error(`the product context already has an application "${cfg.application.name}" from the repository ${was.repo}. Give this one another application.name in .ctx/config.json`);
-  const same = was && Object.keys(pages).length === fs.readdirSync(d).length - 1 && Object.entries(pages).every(([x, s]) => fs.existsSync(path.join(d, x)) && fs.readFileSync(path.join(d, x), 'utf8') === s), fresh = was && Date.now() - Date.parse(was.date) < 7 * 864e5;
-  if (!same || !fresh) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [x, s] of Object.entries(pages)) fs.writeFileSync(path.join(d, x), s); fs.writeFileSync(f, `${JSON.stringify({ repo: from, commit: git(root, ['rev-parse', '--short', 'HEAD']).trim(), date: new Date().toISOString().slice(0, 10) })}\n`); }
-  fs.writeFileSync(path.join(dir, 'product.md'), productPage(cfg.product.name || 'Product', readApps(path.join(dir, 'catalog')), sources(dir)));
+  const same = was && fs.readdirSync(d).every((x) => ['source.json', CONNECT, 'connections'].includes(x)) && Object.entries(pages).every(([x, s]) => fs.existsSync(path.join(d, x)) && fs.readFileSync(path.join(d, x), 'utf8') === s), fresh = was && Date.now() - Date.parse(was.date) < 7 * 864e5;
+  if (!same || !fresh) { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [x, s] of Object.entries(pages)) save(d, x, s); fs.writeFileSync(f, `${JSON.stringify({ repo: from, commit: git(root, ['rev-parse', '--short', 'HEAD']).trim(), date: new Date().toISOString().slice(0, 10) })}\n`); }
+  savePages(dir, { 'product.md': productPage(cfg.product.name || 'Product', readApps(path.join(dir, 'catalog')), sources(dir)) });
   return !same;
 }
 export function sources(dir) { const c = path.join(dir, 'catalog'), o = {}; if (fs.existsSync(c)) for (const a of fs.readdirSync(c)) { const x = readJson(path.join(c, a, 'source.json')); if (x) o[a] = x; } return o; }
@@ -64,7 +70,7 @@ export function publish(root, cfg, pages) {
     for (let i = 0; i < 5; i++) {
       putInto(dir, cfg, pages, root); run(dir, ['add', '-A']); if (run(dir, ['diff', '--cached', '--quiet']).ok) return 'Nothing changed for other applications.';
       r = run(dir, ['-c', 'user.name=ctx pipeline', '-c', 'user.email=ctx@localhost', 'commit', '-qm', `${cfg.application.name}: context${from ? ` from ${from}` : ''}`]); if (!r.ok) throw new Error(r.out);
-      r = run(dir, ['push', '-q', 'origin', 'HEAD']); if (r.ok) return `Published ${Object.keys(pages).length} pages of ${cfg.application.name}.`;
+      r = run(dir, ['push', '-q', 'origin', 'HEAD']); if (r.ok) return `Published the connections of ${cfg.application.name}.`;
       const b = run(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out, f = run(dir, ['fetch', '-q', 'origin', b]); if (!f.ok) break; run(dir, ['reset', '-q', '--hard', 'FETCH_HEAD']);
     }
     throw new Error(`cannot write to ${cfg.product.repo}: ${r.out}`);

@@ -1,5 +1,20 @@
 # Changelog
 
+## 5.0.0-beta.2
+
+A safe start for a team: the kit says what it does not know.
+
+- **What was not read** is named by kind of file and folder, for example tables and services declared in XML, templates, scripts, and files that are too large. Before, only a few kinds were counted.
+- **Long pages** are saved in parts of at most 20 KB. The page says which part holds what. Long lists of rows that migrations insert are shortened to examples and a number.
+- **`start` says how sure it is.** It names the words that are not in the code, and says `WEAK MATCH` when nothing points at a place. A word in `glossary.md` now leads to the names it has in the code.
+- **Faster lookups:** the words of each file are kept between calls. In a very large repository the last pages are used, and the answer names the files that changed since.
+- **`connections.md`** takes the place of the full copies in the product context: what an application offers, uses and owns.
+- **Which applications were looked at** is part of every answer. Nobody reads "no user found" any more when the other applications were not there. Name the applications of the product in `product.applications`.
+- **`ctx workspace`** writes `AGENTS.md` in the folder above several repositories. The commands also work from that folder: `node <repository>/.ctx/ctx.mjs ...`.
+- **The finish reminder** stays silent when nothing was changed since the lookup, also when the branch has earlier commits.
+- **`ctx doctor`** checks the set-up and says how to repair it.
+- **Update:** run the installer again, then `catalog`, and `refresh` where there is a product context. What people wrote stays.
+
 ## 5.0.0-beta.1
 
 The set of context files is complete with this version. Later versions add to it or update it in place.

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { git, loadConfig } from './repo.mjs';
 import { create } from './shared.mjs';
+import { workspace, hasNote } from './workspace.mjs';
 
 const has = (d) => fs.existsSync(path.join(d, '.ctx/ctx.mjs'));
 export function refresh({ into, fresh, any } = {}) {
@@ -23,5 +24,6 @@ export function refresh({ into, fresh, any } = {}) {
   }
   if (skipped.length) out.push(`Not copied into the product context: ${skipped.join(', ')}. The older copy stays. Copy them from the main branch, or add --any-branch.`);
   if (dir) { const c = path.join(dir, 'catalog'), apps = repos.map((d) => { try { return loadConfig(d).application.name || path.basename(d); } catch { return ''; } }), others = fs.existsSync(c) ? fs.readdirSync(c).filter((a) => !apps.includes(a)) : []; if (others.length) out.push(`In the product context, but not open here: ${others.join(', ')}. Their copies were not updated. Is one of them gone? Then delete its folder there.`); out.push(`Now commit: the pages in each repository, and ${path.relative(process.cwd(), dir) || dir}.`); } else out.push('No product context folder. The repositories read each other directly while they lie next to each other. For people who open only one: refresh --new ../product-context');
+  if (hasNote(up)) out.push(...workspace(up).filter((l) => !/up to date/.test(l))); else if (repos.length > 1) out.push('Do you open this folder as one workspace in your AI tool? Then run once: workspace');
   return { out, bad };
 }

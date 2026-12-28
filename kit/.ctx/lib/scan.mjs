@@ -1,4 +1,5 @@
 // Reads one repository into plain facts for the catalogue. No AI, no network, only what the code and its settings show.
+import fs from 'node:fs';
 import path from 'node:path';
 import { contract, isContract } from './contract.mjs';
 import { read, listFiles, isTest, isCode } from './repo.mjs';
@@ -6,6 +7,7 @@ import { buildIndex, cleanPath } from './index.mjs';
 import { schema } from './schema.mjs';
 import { pathMatch } from './map.mjs';
 import { more } from './more.mjs';
+import { census } from './census.mjs';
 
 const uniq = (a, key = JSON.stringify) => [...new Map(a.map((x) => [key(x), x])).values()];
 const SECRET = /passw|pwd|secret|token|api[-_.]?key|credential|private|connection-?string|sid$/i;
@@ -29,8 +31,6 @@ const SYSTEMS = [
   ['Google Cloud', /com\.google\.cloud|@google-cloud\//], ['LDAP directory', /springframework\.ldap|javax\.naming\.ldap|ldapjs/], ['Elasticsearch', /org\.elasticsearch|co\.elastic|@elastic\/elasticsearch/], ['Redis', /redis\.clients|data\.redis|lettuce|['"]ioredis['"]|['"]redis['"]/],
   ['MongoDB', /com\.mongodb|data\.mongodb|['"]mongo(ose|db)['"]/], ['Cassandra', /com\.datastax|data\.cassandra/], ['SFTP', /com\.jcraft\.jsch|ssh2-sftp/],
 ];
-// File types that hold interfaces or logic the scripts do not read. They are counted and reported, never passed over in silence.
-const UNREAD = { '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.jsp': 'JSP', '.swift': 'Swift', '.dart': 'Dart' };
 
 export function scan(root, cfg) {
   const ix = buildIndex(root, cfg), cat = cfg.catalog, folder = `${cat.folder}/`;
@@ -59,6 +59,7 @@ export function scan(root, cfg) {
   o.unread.push(...counts(o, text, cat));
   o.adr = all.filter((f) => /(^|\/)(adrs?|decisions?|architecture-decisions)\/.*\.(md|adoc)$/i.test(f)).length;
   Object.assign(o, more(o, cfg, text)); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
+  o.unread.push(...census(root, cfg, text, (f) => { try { return fs.statSync(path.join(root, f)).size; } catch { return 0; } }));
   return o;
 }
 
@@ -345,8 +346,6 @@ function counts(o, text, cat) {
   const known = new Set([...cat.events, ...cat.reports].map((x) => x.annotation).concat(cat.access, 'EventListener', 'EntityListeners')), odd = new Map();
   for (const f of o.code) for (const m of text(f).matchAll(/^\s*@(\w*(?:Event|Emit|Publish|Topic|Message|Report|Permi|Allow|Authoriz)\w*)\s*\(/gm)) if (!known.has(m[1]) && !ACCESS.includes(m[1]) && !/^(PostAuthorize|MessageMapping|JsonPermi)/.test(m[1])) odd.set(m[1], (odd.get(m[1]) || 0) + 1);
   for (const [a, n] of odd) if (n > 1) out.push([`Annotation @${a} is not known. If it marks events, reports or access, add it to "catalog" in .ctx/config.json`, String(n)]);
-  const by = {}; for (const f of o.main) { const k = UNREAD[path.posix.extname(f).toLowerCase()]; if (k) by[k] = (by[k] || 0) + 1; }
-  for (const [k, n] of Object.entries(by)) out.push([`${k} files are not read`, String(n)]);
   if (o.sqlNotRead) out.push(['Database statements not understood', String(o.sqlNotRead)]);
   return out;
 }

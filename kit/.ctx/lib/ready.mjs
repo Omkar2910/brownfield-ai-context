@@ -19,9 +19,9 @@ export function stamped(root, pages) {
   const all = reviews(root); if (!Object.keys(all).length) return pages;
   return Object.fromEntries(Object.entries(pages).map(([f, s]) => { const x = state(root, f, s); return [f, x ? s.replace(/^(# .+\n\n)/m, `$1**Checked:** ${x.by}, ${x.date}.${x.changed.length ? ` Different since then: ${x.changed.join(', ')}.` : ' Nothing is different since then.'}\n\n`) : s]; }));
 }
-export function review(root, folder, page, by, date) {
-  const f = path.join(root, folder, page); if (!fs.existsSync(f)) throw new Error(`There is no ${folder}/${page}.`);
-  const all = reviews(root); all[page] = { by, date, parts: parts(fs.readFileSync(f, 'utf8').replace(NOTE, '')) }; fs.writeFileSync(path.join(root, FILE), `${JSON.stringify(all, null, 1)}\n`);
+export function review(root, page, src, by, date) {
+  if (!src) throw new Error(`This application has no ${page}.`);
+  const all = reviews(root); all[page] = { by, date, parts: parts(src.replace(NOTE, '')) }; fs.writeFileSync(path.join(root, FILE), `${JSON.stringify(all, null, 1)}\n`);
 }
 
 // Topics of the usual readiness questions. Each has evidence that the program can see: [what, is it there, what to do when not].

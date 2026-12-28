@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { rows, page, tbl, fence, PAGE_FILES } from './pages.mjs';
+import { wholeIn } from './parts.mjs';
+import { CONNECT } from './connect.mjs';
 import { pathMatch } from './map.mjs';
 import * as D from './diagrams.mjs';
 
@@ -9,7 +11,8 @@ const uniq = (a) => [...new Map(a.map((x) => [JSON.stringify(x), x])).values()];
 const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const section = (t, ...b) => { const x = b.filter(Boolean).join('\n\n'); return x ? `## ${t}\n\n${x}` : ''; };
 
-export const readApp = (name, dir) => PAGE_FILES.filter((f) => fs.existsSync(path.join(dir, f))).flatMap((f) => rows(name, f, fs.readFileSync(path.join(dir, f), 'utf8')));
+// The pages in the repository itself, or the connections file where only that is known.
+export const readApp = (name, dir) => [...PAGE_FILES, CONNECT].filter((f) => fs.existsSync(path.join(dir, f))).flatMap((f) => rows(name, f, wholeIn(dir, f)));
 export function readApps(dir) {
   const out = {}; if (!fs.existsSync(dir)) return out;
   for (const a of fs.readdirSync(dir).sort()) { if (!fs.statSync(path.join(dir, a)).isDirectory()) continue; out[a] = readApp(a, path.join(dir, a)); }
@@ -43,7 +46,7 @@ export function join(apps) {
     if (hit.length) for (const s of hit) { if (s.app !== a) events.push([s.event, s.topic, s.app, a, r.cells.File, s.message, r.cells.Message || '']); } else if (new Set(own.map((t) => t.app)).size === 1) { if (own[0].app !== a) events.push([ev, own[0].topic, own[0].app, a, r.cells.File, '', r.cells.Message || '']); } else lost.push([a, `event ${ev} on ${r.cells.Topic}`, r.cells.File]);
   }
   // 4. Tables of one application that another one reads.
-  const owner = new Map(); for (const a of names) for (const r of of(a, 'Tables')) owner.set(r.sub, a);
+  const owner = new Map(); for (const a of names) for (const r of [...of(a, 'Tables'), ...of(a, 'Tables it owns')]) owner.set(r.sub || r.cells.Table, a);
   for (const a of names) for (const r of of(a, 'Tables of other applications that are read here')) { const o = owner.get(r.cells.Table); if (o && o !== a) tables.push([r.cells.Table, o, a, r.cells.Files]); }
   // 5. Libraries of our own.
   const pub = new Map(); for (const a of names) for (const r of of(a, 'Modules')) if (r.cells['Published as']) pub.set(r.cells['Published as'], a);
@@ -53,11 +56,11 @@ export function join(apps) {
 }
 
 export function productPage(name, apps, from = {}) {
-  const j = join(apps), n = (a, s, k) => new Set(j.of(a, s).map((r) => (k ? r.cells[k] : r.sub))).size || '', shared = new Map();
+  const j = join(apps), n = (a, s, k) => new Set(j.of(a, s).map((r) => (k ? r.cells[k] : r.sub))).size || '', shared = new Map(), told = (a, f) => { const v = j.info(a, f); return v && v !== '0' ? v : ''; };
   for (const [a, o] of j.libs) if (!j.links.some((l) => l.from === a && l.to === o)) (shared.get(o) || shared.set(o, new Set()).get(o)).add(a);
   const ask = (v) => (v === 'not filled in' ? '' : v), text = { calls: 'calls', events: 'hears its events', tables: 'reads its tables' };
-  return page(`${name}: all applications`, 'How the applications of this product depend on each other. Details of one application are in `catalog/<application>/`.',
-    section('Applications', tbl(['Application', 'Type', 'Purpose', 'Owner', 'Criticality', 'ID', 'Lifecycle', 'Screens', 'Endpoints', 'Tables', 'Events sent', 'Business rules', 'Copied'], j.list.map((a) => [a.name, a.type, ask(j.info(a.name, 'Purpose')), ask(j.info(a.name, 'Owner')), ask(j.info(a.name, 'Business criticality')), ask(j.info(a.name, 'Application ID')), ask(j.info(a.name, 'Lifecycle')), n(a.name, 'Screens', 'Address'), n(a.name, 'Endpoints', 'Endpoint'), n(a.name, 'Tables'), n(a.name, 'Sends', 'Event'), apps[a.name].filter((r) => r.file === 'rules.md' && r.cells.Rule).length || '', from[a.name] ? `${from[a.name].date}, ${from[a.name].commit}` : '']))),
+  return page(`${name}: all applications`, 'How the applications of this product depend on each other. `catalog/<application>/connections.md` holds what others need to know about one application. All its pages are in its own repository.',
+    section('Applications', tbl(['Application', 'Type', 'Purpose', 'Owner', 'Criticality', 'ID', 'Lifecycle', 'Screens', 'Endpoints', 'Tables', 'Events sent', 'Business rules', 'Copied'], j.list.map((a) => [a.name, a.type, ask(j.info(a.name, 'Purpose')), ask(j.info(a.name, 'Owner')), ask(j.info(a.name, 'Business criticality')), ask(j.info(a.name, 'Application ID')), ask(j.info(a.name, 'Lifecycle')), n(a.name, 'Screens', 'Address') || told(a.name, 'Screens'), n(a.name, 'Endpoints', 'Endpoint'), n(a.name, 'Tables') || n(a.name, 'Tables it owns', 'Table'), n(a.name, 'Sends', 'Event'), apps[a.name].filter((r) => r.file === 'rules.md' && r.cells.Rule).length || told(a.name, 'Business rules'), from[a.name] ? `${from[a.name].date}, ${from[a.name].commit}` : '']))),
     section('System overview', 'Solid arrow: calls. Dotted orange: listens to its events. Thick red: reads its tables directly. Round boxes are web apps.', fence(D.system(j.list, j.links))),
     section('Links', tbl(['From', 'How', 'To', 'Places'], j.links.map((l) => [l.from, text[l.how], l.to, l.n]).sort((a, b) => (a.join() < b.join() ? -1 : 1)))),
     section('Shared libraries', tbl(['Library', 'Used by'], [...shared].map(([l, s]) => [l, [...s].join(', ')]))),

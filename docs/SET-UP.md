@@ -9,7 +9,10 @@ One person does this once per application. After that the pages are only updated
 3. Open a repository in your AI tool and say **"set this up"**. It shows what it adds, builds the catalogue, gets the test commands running, and asks two rounds of questions with options: owner, id in the
    application list, criticality, plans, where a person must agree, what reviewers repeat.
 4. Say **"extract the business rules"**, then **"write down the known traps"**. The rest when you need it: glossary, decisions, flows. It writes what it can show in the code. You confirm.
-5. All applications together: `node .ctx/ctx.mjs refresh --new ../product-context`. Later only `refresh`.
+5. All applications together: `node .ctx/ctx.mjs workspace` writes a short `AGENTS.md` in the folder above, for people who open that folder. No repository for the whole product is needed.
+   When you have one, or a folder in a team repository: `node .ctx/ctx.mjs refresh --new ../product-context`. Later only `refresh`. It holds one short file per application, not copies of the pages.
+   Name all applications of the product in `product.applications` in `.ctx/config.json`. Then the kit says which ones it could not look at.
+   Check the set-up with `node .ctx/ctx.mjs doctor`.
 6. Say **"how ready are we for AI"**. It writes `docs/catalog/readiness.md`: the stamp, a suggested rating for twelve topics, and what is missing.
 7. Commit `docs/catalog`, `.ctx` and `AGENTS.md` through a pull request, like code.
 
@@ -59,7 +62,7 @@ Not needed. It does by itself what `refresh` does by hand, and stops a pull requ
 | When | What runs | Effect |
 | --- | --- | --- |
 | Pull request | `ctx verify` | Fails when the catalogue does not fit the code, a rule is past its date, a path in a note is gone, or a secret is in the context |
-| After a merge | `ctx publish` | Copies this application's catalogue to the product context and rebuilds the links and pictures there |
+| After a merge | `ctx publish` | Sends the connections of this application to the product context and rebuilds the links and pictures there |
 
 - **Azure DevOps:** add the pipeline as a build validation policy. Give the build identity "Contribute" on the product context repository.
 - **GitHub:** store a token that can write to the product context repository as the secret `PRODUCT_TOKEN`.

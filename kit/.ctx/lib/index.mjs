@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listFiles, readJson, writeJson, stateDir, git, isTest } from './repo.mjs';
 
-const VERSION = 10;
-const MAX = 600_000;
+const VERSION = 11;
+export const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
 
@@ -174,7 +174,7 @@ export function extract(f, src) {
   return r;
 }
 
-const INDEXED = /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|sql|html|scss|css)$|\.xml$/i;
+export const INDEXED = /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|sql|html|scss|css)$|\.xml$/i;
 export function buildIndex(root, cfg, { cache = true } = {}) {
   const cf = `${stateDir(root)}/index.json`;
   const old = (cache && readJson(cf)) || {};

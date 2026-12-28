@@ -48,8 +48,10 @@ Installed as files instead of the plugin, the names are without `ctx:`. Do not c
 
 | Question | Answer |
 | --- | --- |
-| Several repositories open at once? | Fine with the plugin. The commands are there once, and the hooks look at the repository of the file that is changed |
-| I do not see the commands | Without the plugin they only load when the repository itself is opened, not its parent folder. Open the repository, or install the plugin |
+| Something does not work | `node .ctx/ctx.mjs doctor` says what is not right and how to repair it |
+| It says `WEAK MATCH` | The words of your request are not in the code. Say which screen or message you mean. A word your team uses belongs into `glossary.md` |
+| Several repositories open at once? | Fine with the plugin. Run `node .ctx/ctx.mjs workspace` once, so that the tool also knows them when you open the folder above. The commands are there once, and the hooks look at the repository of the file that is changed |
+| I do not see the commands | Without the plugin they load when the repository itself is opened. For the folder above, run `node .ctx/ctx.mjs workspace` once: it copies them there |
 | The tool says "look up the context" before the first change | That is the edit hook. It speaks once per chat |
 | I corrected the AI | Say "save this as a rule". It shows you the text and asks before it writes |
 | Links to other applications are missing | Open their repositories next to yours: they are read directly. Or ask for the product context of your product. `node .ctx/ctx.mjs sync` says whether it can be reached |

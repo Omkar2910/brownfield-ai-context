@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 export function git(cwd, args, opts = {}) {
   try {
@@ -16,7 +17,9 @@ export function git(cwd, args, opts = {}) {
 }
 
 export function findRoot(cwd = process.cwd()) {
-  const r = git(cwd, ['rev-parse', '--show-toplevel']).trim();
+  const r = git(cwd, ['rev-parse', '--show-toplevel']).trim(), own = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  // Started from a folder above the repositories: node customer/.ctx/ctx.mjs means the repository customer.
+  if (!fs.existsSync(path.join(r || cwd, '.ctx/ctx.mjs')) && path.basename(path.dirname(path.dirname(fileURLToPath(import.meta.url)))) === '.ctx' && !path.relative(cwd, own).startsWith('..') && fs.existsSync(path.join(own, '.git'))) return own;
   if (!r) throw new Error('Not inside a Git repository.');
   return r;
 }
@@ -43,7 +46,7 @@ export const DEFAULT_CONFIG = {
   baseBranch: '', checks: [], tests: [], ask: [], legacy: [], ignore: [],
   slowTests: ['**/{e2e,playwright,cypress}/**', '**/integration-{test,tests}/**', '**/integrationTest/**', '**/*IT.{java,kt}'],
   application: { name: '', id: '', purpose: '', owner: '', criticality: '', lifecycle: '' },
-  product: { repo: '', branch: '', folder: '' },
+  product: { repo: '', branch: '', folder: '', applications: [] },
   catalog: { folder: 'docs/catalog', events: [], reports: [], access: [] },
   limits: { agentsLines: 100, factLines: 25, historyCommits: 3000 },
 };
@@ -55,11 +58,12 @@ export function loadConfig(root) {
   return { ...DEFAULT_CONFIG, ...c, application: { ...DEFAULT_CONFIG.application, ...c.application }, product: { ...DEFAULT_CONFIG.product, ...c.product }, catalog: { ...DEFAULT_CONFIG.catalog, ...c.catalog }, limits: { ...DEFAULT_CONFIG.limits, ...c.limits } };
 }
 
-const SKIP = /(^|\/)(node_modules|dist|build|target|out|vendor|\.git|\.gradle|coverage|__pycache__|\.ctx)\/|\.(png|jpe?g|gif|ico|svg|woff2?|ttf|eot|pdf|zip|jar|class|map|lock|xlsx?|docx?|pptx?|min\.js|min\.css|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+export const BINARY = /\.(png|jpe?g|gif|ico|svg|webp|bmp|cur|mov|mp4|webm|mp3|wav|woff2?|ttf|otf|eot|pdf|zip|gz|jar|class|map|lock|xlsx?|docx?|pptx?|p12|jks|keystore|min\.js|min\.css|snap)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+export const SKIP = /(^|\/)(node_modules|dist|build|target|out|vendor|\.git|\.gradle|coverage|__pycache__|\.ctx)\//i;
 export function listFiles(root, cfg) {
   const out = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean);
   const ig = (cfg?.ignore || []).map(globRe);
-  return [...new Set(out)].filter((f) => !SKIP.test(f) && !ig.some((r) => r.test(f)));
+  return [...new Set(out)].filter((f) => !SKIP.test(f) && !BINARY.test(f) && !ig.some((r) => r.test(f)));
 }
 
 export const globRe = (g) => new RegExp(`^${globSrc(g)}$`);

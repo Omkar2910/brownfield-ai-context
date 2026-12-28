@@ -33,7 +33,9 @@ kit is there: see "From an older kit". No installer there? The commands are copi
 
    Write `application.purpose` yourself, one sentence in the words of the business, and show it.
 6. Write `AGENTS.md`: under 100 lines, commands you ran. Then `node .ctx/ctx.mjs catalog`, and `verify` until there are no errors.
-7. Several repositories: `node .ctx/ctx.mjs refresh --new ../product-context` once. See "All applications together".
+   `catalog` names the kinds of files that it could not read. Tell the person the first three, and say that these parts are on no page.
+7. Several repositories: see "All applications together".
+   At the end: `node .ctx/ctx.mjs doctor`. Repair what it calls `FIX`, and tell the person what is left.
 8. Offer the pages that people and you write together, in this order: business rules, known traps, glossary, decisions, flows. Each is worth it on its own. Ask which to do now (all, rules and traps, only rules, later).
 
 ## Write down the business rules
@@ -44,10 +46,14 @@ In a large application, let the `ctx-analyst` agent read, one per part of the co
 Follow `references/written-pages.md`. It has the format of each page and where to look. You write what you can show, with status `code`. Only a person makes it `confirmed`.
 
 ## All applications together
-Repositories that lie next to each other read each other directly, so `impact` knows the other side without any set-up. For the overview of all applications, and for people who
-open only one repository, there is a product context: a folder or Git repository with a copy of each catalogue.
+Repositories that lie next to each other read each other directly, so `impact` knows the other side without any set-up. No repository for the whole product is needed.
+- They are opened together in one folder: `node .ctx/ctx.mjs workspace` once. It writes `AGENTS.md` in that folder, so that the tool knows the repositories when it opens the folder. `refresh` keeps it up to date.
+- Which other applications belong to the product, also those that are not here? Ask, and write their names into `product.applications` in `.ctx/config.json`. Then every answer says which of them it could not look at.
+
+For the overview of all applications, and for people who open only one repository, there can be a product context: a folder or Git repository. It holds one short `connections.md` for each application,
+with what it offers, uses and owns. It is not a copy of the pages.
 - Not there: `node .ctx/ctx.mjs refresh --new <folder>`, for example `../product-context`. A folder inside an existing repository is fine.
-- There: `node .ctx/ctx.mjs refresh`. It makes the pages new in every open repository and copies those whose main branch is clean. Say which it left out and why.
+- There: `node .ctx/ctx.mjs refresh`. It makes the pages new in every open repository and renews the connections of those whose main branch is clean. Say which it left out and why.
 - Traps, words, decisions and flows that belong to several applications go into files with the same names in that folder.
 
 ## Ready for AI?

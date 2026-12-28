@@ -8,7 +8,7 @@ export function tbl(head, rows) {
   if (!rows.length) return ''; const keep = head.map((_, i) => i === 0 || rows.some((r) => cell(r[i])));
   const l = (r) => `| ${r.filter((_, i) => keep[i]).map(cell).join(' | ')} |`; return [l(head), `|${head.filter((_, i) => keep[i]).map(() => '---').join('|')}|`, ...rows.map(l)].join('\n');
 }
-const section = (title, ...parts) => { const b = parts.filter(Boolean).join('\n\n'); return b ? `## ${title}\n\n${b}` : ''; };
+export const section = (title, ...parts) => { const b = parts.filter(Boolean).join('\n\n'); return b ? `## ${title}\n\n${b}` : ''; };
 export const page = (title, about, ...sections) => { const b = sections.filter(Boolean); return b.length ? `<!-- Made by "ctx catalog" from the code. Do not edit: changes are overwritten. What only people know goes into rules.md, traps.md, glossary.md, decisions.md and flows.md -->\n# ${title}\n\n${about}\n\n${b.join('\n\n')}\n` : ''; };
 export const fence = (d) => (d ? `\`\`\`mermaid\n${d}\n\`\`\`` : '');
 const PERSONAL = /(^|_)(surname|family_?name|fore_?name|given_?name|first_?name|last_?name|middle_name|maiden|full_name|email|e_mail|phone|mobile|birth|dob|street|postal|zip|ssn|passport|tax_?id|national_id|iban|nationality|gender|ip_address)(_|$)/;
@@ -35,7 +35,7 @@ export function pages(o) {
     section('Uses from our other repositories', tbl(['Class', 'Operations used', 'Files', 'Used in', 'Package'], o.uses.map((u) => [u.cls, u.ops.join(', '), files(u.files), u.usedIn.join(', '), u.full.slice(0, u.full.lastIndexOf('.'))]))),
     section('Systems outside', tbl(['System', 'Files'], uniq(o.systems.map((x) => x[0])).map((k) => [k, files(o.systems.filter((x) => x[0] === k).map((x) => x[1]))]).concat(uniq(o.hosts.map((h) => h[0])).map((h) => [h, uniq(o.hosts.filter((x) => x[0] === h).map((x) => `setting ${x[1]}`)).join(', ')])))),
     section('Libraries', tbl(['Library', 'Version', 'File'], o.libs.map(([a, b, f]) => [a, b, s(f)]))),
-    section('What the scripts could not read', tbl(['What', 'Count'], o.unread)));
+    section('What the scripts could not read', o.unread.length ? 'What is listed here is on no page. Search the code for it.' : '', tbl(['What', 'Count'], o.unread)));
 
   out['api.md'] = page(`${n}: APIs`, 'Endpoints it offers and calls it makes.',
     section('Overview', o.endpoints.length + o.calls.length ? 'From left to right: what callers ask for, the class that answers, what it uses, other applications.' : '', fence(D.apis(o))),
@@ -60,7 +60,7 @@ export function pages(o) {
     section('Tables', names.map((x) => { const t = o.tables[x]; return `### ${x}\n\n${t.entity ? `Class ${t.entity}, ${s(t.entityFile)}. ` : ''}${t.store === 'type' ? 'A type inside other tables. ' : t.store ? `${t.store}. ` : ''}${(o.meanings || {})[x] ? `${o.meanings[x]} ` : ''}${t.fromCode ? 'No migration creates it: read from the class.' : `Created in ${s(t.file)}.`}\n\n${tbl(['Column', 'Type', 'Required', 'Key', 'Field in code', 'Meaning', 'Personal data or class'], cols(t).map(([c, v]) => [c, v.type, v.required ? 'yes' : '', key(t, c), v.field, (o.meanings || {})[`${x}.${c}`] || v.note, (o.dataClass || {})[`${x}.${c}`] || (PERSONAL.test(c) ? 'maybe' : '')]))}`; }).join('\n\n')),
     section('Logic in the database', tbl(['Name', 'Kind', 'On', 'Reads', 'Writes', 'Calls', 'Called in', 'File'], o.routines.map((r) => [r.name, r.kind, r.on, r.reads.join(', '), r.writes.join(', '), r.calls.join(', '), files(r.calledIn), s(r.file)]))),
     section('Tables of other applications that are read here', tbl(['Table', 'Files'], o.foreignTables.map(([t, f]) => [t, files(f)]))),
-    section('Reference values in the database', tbl(['Table', 'Columns', 'Values', 'File'], o.seeds.map(([a, b, c, f]) => [a, b, /passw|secret|token/i.test(b) ? '(hidden)' : c, s(f)]))),
+    section('Reference values in the database', tbl(['Table', 'Columns', 'Values', 'File'], seeds(o.seeds).map(([a, b, c, f]) => [a, b, /passw|secret|token/i.test(b) ? '(hidden)' : c, f && s(f)]))),
     section('Reference values in code', tbl(['Name', 'Values', 'File'], o.enums.map(([a, b, f]) => [a, b, s(f)]))),
     section('Reports', tbl(['Report', 'What', 'Fields', 'Tables', 'File'], o.reports.map((r) => [...r.slice(0, 4), s(r[4])]))));
 
@@ -120,6 +120,11 @@ export function pages(o) {
     section('Errors that are caught and dropped', h.silentAll > h.silent.length ? `${h.silentAll} in total.` : '', tbl(['Place'], h.silent)),
     section('Notes in the code', tbl(['Kind', 'Note', 'File'], o.debt.slice(0, 120).map(([a, b, f]) => [a, b, s(f)]).concat(o.debt.length > 120 ? [[`and ${o.debt.length - 120} more`, '', '']] : []))));
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+}
+// Rows that migrations put into a table. A long list is data, not knowledge: a few examples and the number are enough.
+function seeds(l) {
+  const by = new Map(); for (const x of l) { const k = `${x[0]}\0${x[3]}`; (by.get(k) || by.set(k, []).get(k)).push(x); }
+  return [...by.values()].flatMap((g) => (g.length <= 12 ? g : [...g.slice(0, 3), [g[0][0], '', `and ${g.length - 3} more rows in this file`, g[0][3]]]));
 }
 const some = (l, n) => (l.length > n ? `${l.slice(0, n).join(', ')} and ${l.length - n} more` : l.join(', '));
 // A first answer from the kinds of classes in it. A better one can be written in .ctx/config.json under application.blocks.

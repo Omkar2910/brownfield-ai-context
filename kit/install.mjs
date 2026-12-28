@@ -3,6 +3,7 @@
 //   node install.mjs <repo> [<repo> ...] [--files] [--product <address>] [--tools claude,copilot,codex] [--plugin <address of the kit repository>]
 //                           [--ci github|azure] [--replace-old] [--no-catalog] [--force] [--dry-run] [--remove]
 // What is not given is found out: the kit's own address, and the product context from the repos next to it. A pipeline file is added only when you ask for it.
+// --workspace, with several repositories in one folder: also write AGENTS.md in that folder, for people who open it as one workspace.
 // --replace-old takes out the agents, skills and hooks of kit 3 and 4. Pages in docs/context stay, until their content is in the new pages.
 // With a plugin, each person installs the commands once. With --files, the skills, the agents and the hooks are copied into the repo.
 import fs from 'node:fs';
@@ -15,9 +16,12 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const here = path.dirname(fileURLToPath(import.meta.url)), kit = here, argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; }, has = (n) => argv.includes(`--${n}`);
 const vals = new Set(['tools', 'ci', 'plugin', 'product'].map(opt).filter(Boolean)), targets = argv.filter((a) => !a.startsWith('--') && !vals.has(a)), target = targets[0];
-if (!target || has('help')) { console.log('node install.mjs <repo> [<repo> ...] [--files] [--product <product context address>] [--tools claude,copilot,codex] [--plugin <kit address>] [--ci github|azure] [--replace-old] [--no-catalog] [--force] [--dry-run] [--remove]'); process.exit(target ? 0 : 1); }
+if (!target || has('help')) { console.log('node install.mjs <repo> [<repo> ...] [--files] [--product <product context address>] [--tools claude,copilot,codex] [--plugin <kit address>] [--workspace] [--ci github|azure] [--replace-old] [--no-catalog] [--force] [--dry-run] [--remove]'); process.exit(target ? 0 : 1); }
 if (targets.length > 1) { // several repos: one after the other, so that the next one finds the product address of the one before
-  let bad = 0; for (const d of targets) { console.log(`\n== ${d}`); if (spawnSync(process.execPath, [fileURLToPath(import.meta.url), d, ...argv.filter((a) => !targets.includes(a))], { stdio: 'inherit' }).status) bad = 1; } process.exit(bad);
+  let bad = 0; for (const d of targets) { console.log(`\n== ${d}`); if (spawnSync(process.execPath, [fileURLToPath(import.meta.url), d, ...argv.filter((a) => !targets.includes(a) && a !== '--workspace')], { stdio: 'inherit' }).status) bad = 1; }
+  const up = path.dirname(path.resolve(targets[0])), one = path.join(path.resolve(targets[0]), '.ctx/ctx.mjs');
+  if (!has('dry-run') && !has('remove') && targets.every((d) => path.dirname(path.resolve(d)) === up)) { if (has('workspace')) spawnSync(process.execPath, [one, 'workspace', up], { stdio: 'inherit' }); else console.log(`\nDo you open ${up} as one workspace in your AI tool? Then run once: node ${path.relative(process.cwd(), one)} workspace`); }
+  process.exit(bad);
 }
 let root; try { root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: target, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { console.error(`${target} is not a Git repository.`); process.exit(1); }
 const version = JSON.parse(fs.readFileSync(path.join(kit, '.claude-plugin/plugin.json'), 'utf8')).version, dry = has('dry-run');

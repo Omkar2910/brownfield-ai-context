@@ -72,7 +72,7 @@ test('catalogue: tables after all migrations, keys, notes, secrets and diagrams'
 });
 test('catalogue: says what it could not read, and own annotations are learned from the settings', () => {
   const A = 'package a;\npublic class C { @SendsOrderEvent(name = "x") void a() {} @SendsOrderEvent(name = "y") void b() {} }\n'.replace(/ @/g, '\n @'); const d = repo({ 'pom.xml': '<project/>', 'src/main/java/a/C.java': A, 'api/x.proto': '#%RAML' });
-  assert.match(ctx(d, ['catalog']).out, /Protocol Buffers files are not read: 1/); assert.match(get(d, 'docs/catalog/application.md'), /@SendsOrderEvent is not known/);
+  assert.match(ctx(d, ['catalog']).out, /Protocol Buffers files \(\.proto\): not read: 1 file/); assert.match(get(d, 'docs/catalog/application.md'), /@SendsOrderEvent is not known/);
   conf(d, { catalog: { events: [{ annotation: 'SendsOrderEvent', event: 'name' }] } }); assert.match(ctx(d, ['catalog']).out, /2 events sent/);
 });
 test('verify fails when the catalogue does not fit the code, and check repairs it', () => {
@@ -277,4 +277,40 @@ test('install: an older kit is named, taken out on request, and its pages stay; 
 test('screens of React and Next.js: addresses in constants, files loaded late, only real page folders', () => {
   const d = repo({ 'web/package.json': '{"name":"web"}', 'web/src/paths.ts': "export const paths = {\n  home: { path: '/', go: () => '/' },\n  app: { root: { path: '/app' }, orders: { path: 'orders/:id' } },\n};\n", 'web/src/router.tsx': "import { paths } from './paths';\nexport const createAppRouter = () => createBrowserRouter([\n  { path: paths.home.path, lazy: () => import('./routes/landing') },\n  { path: paths.app.root.path, element: (<ProtectedRoute><AppRoot /></ProtectedRoute>), children: [ { path: paths.app.orders.path, lazy: () => import('./routes/order') } ] },\n]);\n", 'web/src/routes/landing.tsx': 'export default function Landing() { return null; }\n', 'web/src/routes/order.tsx': 'export default function Order() { return <input name="amount" />; }\n', 'web/src/routes/root.tsx': 'export const AppRoot = () => null;\n', 'site/next.config.mjs': 'export default {};\n', 'site/package.json': '{"name":"site"}', 'site/src/pages/about.tsx': 'export default function A() { return null; }\n', 'site/src/app/pages/part.tsx': 'export const Part = () => null;\n' });
   ctx(d, ['catalog']); const s = get(d, 'docs/catalog/screens.md'); assert.match(s, /\| \/ \| landing \|.*landing\.tsx/); assert.match(s, /\| \/app \| AppRoot \| ProtectedRoute \|/); assert.match(s, /\| \/app\/orders\/:id \| order \| ProtectedRoute \| amount \|/); assert.match(s, /\/about/); assert.doesNotMatch(s, /part/);
+});
+test('what was not read is named: XML with its elements, templates, build folders, and nothing that is read', () => {
+  const d = repo({ ...API, 'defs/entities.xml': '<?xml version="1.0"?>\n<!-- x -->\n<entitymodel>\n<entity name="Party"><field name="id"/></entity>\n<entity name="Order"/>\n</entitymodel>\n', 'view/a.ftl': 'x', 'src/main/resources/build/Rates.java': 'class Rates {}', 'pic.png': 'x' }), o = ctx(d, ['catalog']).out;
+  assert.match(o, /XML <entitymodel>: not read: 1 file, with 2 <entity>, 1 <field>: defs \(1\)/); assert.match(o, /FreeMarker template files \(\.ftl\): not read/); assert.match(o, /Folders called "build" are not read/); assert.doesNotMatch(o, /<project>|png|\.java\)/);
+  assert.match(get(d, 'docs/catalog/application.md'), /What the scripts could not read[\s\S]*<entitymodel>/);
+});
+test('long pages: parts under the limit, whole again when read, old parts go away, files of the team stay', () => {
+  const sql = (n) => Array.from({ length: n }, (_, i) => `CREATE TABLE shop_t${i} (id bigint PRIMARY KEY, name_of_the_thing varchar(200) NOT NULL, amount_in_cents bigint, shop_order_id bigint);`).join('\n'), seeds = Array.from({ length: 50 }, (_, i) => `INSERT INTO shop_t1 (id, name_of_the_thing) VALUES (${i}, 'row ${i}');`).join('\n');
+  const d = repo({ ...API, 'src/main/resources/db/migration/V1__a.sql': `${sql(150)}\n${seeds}` }); ctx(d, ['catalog']); const dir = path.join(d, 'docs/catalog'), parts = fs.readdirSync(path.join(dir, 'data'));
+  assert.ok(parts.length > 1, parts.join()); for (const f of parts) assert.ok(fs.statSync(path.join(dir, 'data', f)).size <= 20_000, f); assert.ok(fs.statSync(path.join(dir, 'data.md')).size <= 20_000); assert.match(get(d, 'docs/catalog/data.md'), /\| Tables \| `data\/tables-1\.md` \| shop_order to/);
+  assert.match(parts.map((f) => get(d, `docs/catalog/data/${f}`)).join('') + get(d, 'docs/catalog/data.md'), /and 47 more rows in this file/); commit(d, 'pages'); assert.equal(ctx(d, ['verify']).code, 0); assert.match(ctx(d, ['find', 'shop_t140']).out, /\[data\/tables-\d\.md > shop_t140\]/);
+  put(d, { 'docs/catalog/data/mine.md': 'by a person', 'src/main/resources/db/migration/V1__a.sql': sql(3) }); ctx(d, ['catalog']); assert.deepEqual(fs.readdirSync(path.join(dir, 'data')), ['mine.md']);
+  put(d, { 'src/main/resources/db/migration/V2__b.sql': 'ALTER TABLE shop_t1 DROP COLUMN amount_in_cents;\n' }); assert.match(ctx(d, ['impact']).out, /Column shop_t1\.amount_in_cents is gone/);
+});
+test('start says which words it does not know, and a word of the team leads to the names in the code', () => {
+  const o = { ...API }; for (const n of ['A', 'B', 'C', 'D', 'E', 'F']) o[`src/main/java/a/core/Order${n}.java`] = `package a.core;\npublic class Order${n} { /* order */ }\n`; o['src/main/java/a/core/HoldCommand.java'] = 'package a.core;\npublic class HoldCommand { String order; }\n'; const d = repo(o); ctx(d, ['catalog']);
+  const weak = ctx(d, ['start', 'the order is frozen']).out; assert.match(weak, /Not found in the code: frozen/); assert.match(weak, /WEAK MATCH: only "order" \(in \d+ of \d+ files\)/); assert.doesNotMatch(ctx(d, ['start', 'add a refund']).out, /WEAK MATCH/);
+  put(d, { 'docs/catalog/glossary.md': '# x\n\n| Term | Meaning | In the code | Status |\n|---|---|---|---|\n| Frozen | People say frozen, the code says hold | HoldCommand | code |\n' }); const s = ctx(d, ['start', 'the order is frozen']).out; assert.match(s, /## Likely files\n- \S+HoldCommand\.java/); assert.doesNotMatch(s, /WEAK MATCH|Not found/);
+});
+test('answers say which applications they cover: none, open, known by connections, missing', () => {
+  const a = repo(API), up = path.dirname(a), b = path.join(up, 'shop'), F = 'src/main/java/a/api/OrderController.java'; ctx(a, ['catalog']); assert.match(ctx(a, ['impact', F]).out, /No other application is known here[\s\S]*NOT known/); assert.doesNotMatch(ctx(a, ['impact', F]).out, /no user of these files/);
+  fs.mkdirSync(b); g(b, 'init', '-q', '-b', 'main'); put(b, SHOP); commit(b); inst(b); commit(b, 'kit'); ctx(a, ['refresh', '--new', '../ctx', '--any-branch']); const P = path.join(up, 'ctx'); assert.deepEqual(fs.readdirSync(path.join(P, 'catalog/shop')).sort(), ['connections.md', 'source.json']);
+  fs.rmSync(b, { recursive: true }); conf(a, { product: { folder: '../ctx', applications: ['shop', 'billing'] } }); const o = ctx(a, ['impact', F]).out; assert.match(o, /is called by \*\*shop\*\*/); assert.match(o, /Looked at 1 other application: shop/); assert.match(o, /MISSING here, nothing is known about them: billing/); assert.match(ctx(a, ['start', 'cancel an order']).out, /code is not on this computer: shop/);
+});
+test('the folder above: a note and the skills there, commands work from it, text of people stays', () => {
+  const a = repo(API), up = path.dirname(a), run = (...x) => spawnSync(process.execPath, ['repo/.ctx/ctx.mjs', ...x], { cwd: up, encoding: 'utf8' }); ctx(a, ['catalog']); put(up, { 'AGENTS.md': 'Ours.\n' }); assert.equal(run('workspace').status, 0);
+  assert.match(get(up, 'AGENTS.md'), /^Ours\.\n\n[\s\S]*\| repo \| repo \| service/); assert.ok(fs.existsSync(path.join(up, '.claude/skills/ctx-work/SKILL.md'))); assert.match(run('workspace').stdout, /already up to date/); assert.match(run('start', 'cancel an order').stdout, /OrderController/);
+  put(up, { '.claude/skills/ctx-work/SKILL.md': 'mine' }); assert.match(run('workspace').stdout, /kept/); assert.equal(get(up, '.claude/skills/ctx-work/SKILL.md'), 'mine');
+});
+test('finish reminder: silent when this chat changed nothing, also with earlier commits on the branch', () => {
+  const d = repo(API); ctx(d, ['catalog']); commit(d, 'pages'); g(d, 'checkout', '-qb', 'story'); put(d, { 'src/main/java/a/core/Early.java': 'package a.core;\npublic class Early {}\n' }); commit(d, 'earlier'); ctx(d, ['start', 'cancel an order']);
+  assert.equal(ctx(d, ['hook', 'finish'], '{"session_id":"s1"}').out, ''); put(d, { 'src/main/java/a/core/Early.java': 'package a.core;\npublic class Early { int x; }\n' }); assert.match(ctx(d, ['hook', 'finish'], '{"session_id":"s1"}').out, /has not passed on these files/);
+});
+test('doctor: names what is wrong and how to repair it, and changes nothing', () => {
+  const d = repo(API); ctx(d, ['catalog']); commit(d, 'pages'); const ok = ctx(d, ['doctor']); assert.equal(ok.code, 0, ok.out); assert.match(ok.out, /OK {4}the hook runs and does not block[\s\S]*The kit works here/); assert.equal(g(d, 'status', '--porcelain'), '');
+  fs.rmSync(path.join(d, '.claude/skills/ctx-work/SKILL.md')); put(d, { 'AGENTS.md': 'x' }); const bad = ctx(d, ['doctor']); assert.equal(bad.code, 1); assert.match(bad.out, /FIX +1 files of the kit are missing/); assert.match(bad.out, /FIX +AGENTS\.md does not name the kit/); assert.match(bad.out, /-> run the installer again/);
 });
