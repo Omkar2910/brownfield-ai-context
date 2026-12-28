@@ -77,10 +77,7 @@ function screens(o, text) {
   const parts = (f, depth = 0, got = new Set()) => { if (got.has(f)) return got; got.add(f); const html = uses(f).filter((u) => /\.html$/.test(u)); html.forEach((h) => got.add(h)); if (depth < 2) for (const h of [f, ...html]) for (const u of uses(h)) if (comps.has(u) && u !== f && count(u) < 4) parts(u, depth + 1, got); if (/\.[jt]sx$/.test(f) && depth < 4) for (const u of uses(f)) if (/\.[jt]sx?$/.test(u) && !isTest(u) && (o.ix.usedBy.get(u) || new Set()).size < 5) parts(u, depth + 1, got); return got; };
   const calls = (fs) => uniq(fs.flatMap((f) => [...(fnCalls.get(f) || []), ...through(text(f), uses(f).filter((u) => fnCalls.has(u))), ...(/\.html$/.test(f) ? [] : store(f))]).map((c) => `${c.verb} ${c.path}`));
   const rows = uniq(out, (x) => `${x.path} ${x.comp}`).map((x) => { const f = x.file || cls.get(x.comp) || '', all = f ? [...parts(f)] : [], guards = x.who.split(', ').filter((g) => !/^(Protect|Require|Private)/.test(g)).map((g) => cls.get(g)).filter(Boolean); return { ...x, file: f, calls: calls([...all, ...guards]), fields: uniq(all.flatMap((h) => [...text(h).matchAll(/(?<!<partial[^>]*)\b(?:formControlName|controlName|name)=["']([\w.-]{2,40})["']/g)].map((m) => m[1]).filter((n) => !/^(button|submit)$/.test(n)))) }; }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  // Building blocks that several places use. Use one of these before you make a new one.
-  const shared = [...o.ix.comp || []].map(([tag, f]) => ({ tag, f, n: new Set([...(o.ix.usedBy.get(f) || [])].filter((u) => !isTest(u) && !/\.module\.\w+$/.test(u) && B.dirname(u) !== B.dirname(f)).map((u) => u.replace(/\.\w+$/, ''))).size })).filter((x) => x.n >= 3 && !isTest(x.f)).sort((a, b) => b.n - a.n || (a.tag < b.tag ? -1 : 1)).slice(0, 40);
-  const look = o.main.filter((f) => /\.(s?css|less)$/.test(f) && (text(f).match(/^\s*(--[\w-]+|\$[\w-]+)\s*:/gm) || []).length >= 5).map((f) => [f, (text(f).match(/^\s*(--[\w-]+|\$[\w-]+)\s*:/gm) || []).length]);
-  return { screens: rows, shared, look, lostRoutes: [...lists.keys()].filter((f) => !used.has(f)) };
+  return { screens: rows, lostRoutes: [...lists.keys()].filter((f) => !used.has(f)) };
 }
 
 // ---------- security ----------
@@ -160,7 +157,7 @@ function tests(o, cfg, text) {
 const LAYER = { controller: 'entry', listener: 'entry', job: 'entry', screen: 'screens', state: 'state', service: 'logic', 'command handler': 'logic', repository: 'storage', entity: 'storage' }, ORDER = ['screens', 'state', 'entry', 'logic', 'storage'];
 function boundaries(o) {
   const kind = new Map(o.classes.map((c) => [c.file, LAYER[c.kind]])), name = new Map(o.classes.map((c) => [c.file, c.name])), m = new Map(), skip = [];
-  for (const [f, a] of kind) if (a) for (const t of o.ix.uses.get(f) || []) { const b = kind.get(t); if (!b || a === b) continue; m.set(`${a}|${b}`, (m.get(`${a}|${b}`) || 0) + 1); const x = o.classes.find((c) => c.file === t); if ((a === 'entry' && x.kind === 'repository' && [...kind.values()].includes('logic')) || (ORDER.indexOf(b) < ORDER.indexOf(a) && ['entry', 'screens'].includes(b))) skip.push([name.get(f), a, name.get(t), b, f]); }
+  for (const [f, a] of kind) if (a) for (const t of o.ix.uses.get(f) || []) { const b = kind.get(t); if (!b || a === b) continue; m.set(`${a}|${b}`, (m.get(`${a}|${b}`) || 0) + 1); const x = o.classes.find((c) => c.file === t); if ((a === 'entry' && /^(repository|entity)$/.test(x.kind) && [...kind.values()].includes('logic')) || (ORDER.indexOf(b) < ORDER.indexOf(a) && ['entry', 'screens'].includes(b))) skip.push([name.get(f), a, name.get(t), b, f]); }
   return { links: [...m].map(([k, n]) => [...k.split('|'), n]).sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]) || b[2] - a[2]), skip };
 }
 
@@ -184,8 +181,8 @@ function problems(o, cfg, text) {
   const src = o.code.filter((f) => !isTest(f)), big = src.map((f) => [f, text(f).split('\n').length]).filter((x) => x[1] > 400).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([f, n]) => [f, n, (o.ix.usedBy.get(f) || new Set()).size]);
   const silent = []; for (const f of src) { const s = noTalk(text(f)); for (const m of s.matchAll(/\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}|\bexcept[^\n:]*:\s*\n\s*pass\b/g)) silent.push([`${f}:${lineOf(s, m.index)}`]); }
   const ways = WAYS.map(([what, l]) => [what, l.map(([n, re]) => [n, (/Test library/.test(what) ? o.all : /ngModel/.test(re.source) ? o.main.filter((f) => /\.(html|ts)$/.test(f)) : src).filter((f) => isCode(f) && re.test(text(f)))]).filter((x) => x[1].length)]).filter((x) => x[1].length > 1).map(([what, l]) => [what, l.sort((a, b) => b[1].length - a[1].length).map(([n, fs]) => `${n}: ${fs.length} files`).join('; '), l.at(-1)[1].slice(0, 2).map(o.short).join(', ')]);
-  const copies = same(src, text), cycles = o.links.filter(([a, b]) => a < b && o.links.some(([x, y]) => x === b && y === a)).map(([a, b, n]) => [a, b, `${n} and ${o.links.find(([x, y]) => x === b && y === a)[2]}`]);
-  return { support, big, silent: silent.slice(0, 40), silentAll: silent.length, ways, copies, cycles };
+  const copies = same(src, text);
+  return { support, big, silent: silent.slice(0, 40), silentAll: silent.length, ways, copies };
 }
 // Blocks of at least 12 equal code lines in two places. Imports, short lines and generated code do not count.
 function same(files, text, min = 12) {

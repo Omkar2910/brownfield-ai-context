@@ -4,7 +4,7 @@
 graph LR
   subgraph app["Each application repository"]
     code["Code"] -->|ctx catalog| cat["Made from the code<br/>application, api, screens, events, data,<br/>config, security, operations, testing, health"]
-    code -->|"AI tool writes,<br/>people confirm"| man["Written<br/>rules, traps, glossary,<br/>decisions, flows"]
+    code -->|"AI tool writes,<br/>people confirm"| man["Written<br/>rules, traps, patterns,<br/>glossary, decisions, flows"]
   end
   nb["Repositories next to it"] -->|read directly| ctx
   cat -->|ctx refresh, or a pipeline| pc[("product context<br/>overview of all applications")]
@@ -23,8 +23,8 @@ graph LR
 | Place | Holds | Who changes it |
 | --- | --- | --- |
 | Kit repository | Program, installer, plugin with four skills, three agents and hooks | Central team |
-| Application repository | `docs/catalog/`: ten pages made from the code. A page without content is not written | The program, in the same change as the code |
-| | `docs/catalog/`: `rules.md`, `traps.md`, `glossary.md`, `decisions.md`, `flows.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each row |
+| Application repository | `docs/catalog/`: thirteen pages made from the code, and one for each table in `data/`. A page without content is not written | The program, in the same change as the code |
+| | `docs/catalog/`: `rules.md`, `traps.md`, `patterns.md`, `glossary.md`, `decisions.md`, `flows.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each row |
 | | `docs/catalog/readiness.md` | `ctx readiness`, on request |
 | | `.ctx/config.json`, `.ctx/reviews.json` (who checked which page), `AGENTS.md` | The team |
 | | `.ctx/facts/` | Optional: rules with a date when they must be looked at again |
@@ -37,7 +37,7 @@ Two repositories that lie next to each other read each other directly, also chan
 **What an answer covers.** `start` and `impact` name the applications they looked at, and those from `product.applications` that are missing. `application.md` lists the kinds of files that were not read, for example
 tables declared in XML. When no word of a request points at a place, `start` says `WEAK MATCH`, and the AI tool asks before it changes anything.
 
-**Long pages.** A page over 20 KB is saved in parts, such as `data/tables-1.md`. The page itself says which part holds what.
+**Long pages.** A page over 20 KB is saved in parts. Each table has a file of its own, such as `data/orders.md`. The page itself says which part holds what.
 
 ## The path of a change
 
@@ -101,7 +101,7 @@ graph LR
 
 The program finds the places and checks them, without AI. It never writes a rule. `ctx save` remembers the cited line and the two code lines above it, because the condition usually stands there.
 When the code only moved, `check` corrects the line numbers. When it changed, someone has to read it and name the rule: `ctx save O-02`. A rule nobody confirmed is always shown as such.
-Traps, glossary, decisions and flows work the same way.
+Traps, patterns, glossary, decisions and flows work the same way. The glossary is also checked against the rules: a number that does not exist, a rule that speaks about something else, one word with two meanings.
 
 ## Commands of the program
 
@@ -113,6 +113,8 @@ The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
 | `catalog`, `refresh [--new <folder>]` | Make the pages new: here, or in all open repositories |
 | `doctor` | Is the kit set up correctly here? What to fix, and how |
 | `workspace` | Several repositories in one folder: writes `AGENTS.md` there |
+| `impact <table>` | One table: columns, the methods that change it and what they leave out, its rules, who else reads it |
+| `patterns` | A draft of the patterns list from all open repositories: which library or way the code uses for each purpose |
 | `rules [folder]`, `save [ids]` | Places where the code decides something. Check the written pages and remember their code |
 | `review [page] [--by <name>]` | Which pages a person checked, or record that one was checked |
 | `verify`, `readiness [--numbers]` | Do pages and code fit? How ready is the application? |
@@ -137,7 +139,7 @@ What the code cannot show, such as a reason or a law. One rule per file. `verify
 
 ## What it cannot do
 
-- It reads Java, Kotlin, C#, TypeScript, JavaScript and Python, SQL, Liquibase and Entity Framework migrations, tables in Cassandra and MongoDB classes, RAML and OpenAPI contracts, and common settings files. What it could not read is listed in `docs/catalog/application.md`.
+- It reads Java, Kotlin, C#, TypeScript, JavaScript and Python, SQL, Liquibase and Entity Framework migrations, Hibernate mappings and Apache OFBiz entities in XML, tables in Cassandra and MongoDB classes, an export of the database, RAML and OpenAPI contracts, and common settings files. What it could not read is listed in `docs/catalog/application.md`.
 - Events, reports and access rules marked with your own annotations must be named once in `.ctx/config.json`. The program points at annotations that look like them.
 - It does not see addresses built while the program runs, SQL that is put together in code, or calls that a proxy renames. "No user found" is not proof.
 - Business rules are searched where code refuses, checks, calculates, compares dates or changes a state. A rule that is only the absence of a check is found by reading, not by the program.

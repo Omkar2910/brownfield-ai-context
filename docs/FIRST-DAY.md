@@ -25,7 +25,7 @@ In your own words. You do not have to know the commands:
 | "what does this repo do", "why does this fail", a pasted error | `ctx-explain`: an answer with file and line |
 | "show me the big picture", "draw the data model" | `ctx-architecture`: a picture made from the code |
 | "extract the business rules", "which rules does this app have" | `ctx-discover` writes them down with file and line, and asks you what the code cannot say. Later questions are answered from that page |
-| "write down the known traps", "write the glossary", "write down the main flows" | `ctx-discover`: writes the rows with their place in the code, you confirm them |
+| "write down the known traps", "write the glossary", "which libraries do we use", "write down the main flows" | `ctx-discover`: writes the rows with their place in the code, you confirm them |
 | "remember: we never delete orders", "refresh the context" | `ctx-discover`: saves the rule after your yes, or makes the pages new in all open repositories |
 | "how ready are we for AI" | `ctx-discover`: the readiness page, and the smallest next steps |
 
@@ -57,5 +57,5 @@ Installed as files instead of the plugin, the names are without `ctx:`. Do not c
 | Links to other applications are missing | Open their repositories next to yours: they are read directly. Or ask for the product context of your product. `node .ctx/ctx.mjs sync` says whether it can be reached |
 | The pages are behind the code | `start` says so, and uses the code as it is now. `node .ctx/ctx.mjs refresh` makes the pages of all open repositories new |
 | Who checked this page? | It says so at the top, with what is different since then. `node .ctx/ctx.mjs review` lists all pages |
-| Where can I look around myself? | `docs/catalog/application.md`, with the architecture picture. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
+| Where can I look around myself? | `docs/catalog/architecture.md`, with pictures from the outside to the inside. One table: `docs/catalog/data/<table>.md`. Screens: `components.md` and `styling.md`. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
 | What did it look up? | `node .ctx/ctx.mjs report` |

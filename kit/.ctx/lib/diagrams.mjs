@@ -41,6 +41,7 @@ export function dataModel(tables, max = 16) {
 // One look for all pictures: what comes in, our own code, stored data, other applications.
 const LOOK = ['  classDef in fill:#dbeafe,stroke:#2563eb,color:#0f172a', '  classDef own fill:#f1f5f9,stroke:#64748b,color:#0f172a', '  classDef data fill:#dcfce7,stroke:#16a34a,color:#0f172a', '  classDef other fill:#ffedd5,stroke:#ea580c,color:#0f172a', '  classDef note fill:none,stroke-dasharray:4 4'];
 const look = (l) => LOOK.filter((c) => l.some((x) => x.endsWith(`:::${c.trim().split(' ')[1]}`)));
+export const styled = (l) => [...l, ...look(l)].join('\n');
 export function apis(o, max = 8) {
   if (!o.endpoints.length && !o.calls.length) return '';
   const cls = (f) => o.classes.find((c) => c.file === f)?.name || f.split('/').pop(), kind = (f) => o.classes.find((c) => c.file === f)?.kind || '';

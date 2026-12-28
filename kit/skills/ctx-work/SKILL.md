@@ -17,7 +17,7 @@ repository you change.
    refactoring, daily work). No ticket is fine.
 2. **Look up.** Run `node .ctx/ctx.mjs start -` with the full request on standard input. It prints confirmed rules, business rules in the code, known traps,
    decisions, flows, likely files, catalogue lines and the other applications that are involved. Confirmed lines are binding. A rule that is "not confirmed" says what the code does today, not
-   that it is right. Files are pointers, so read the code itself. Use `find <words>` for more. Do not
+   that it is right. Under "Words", a word can mean more than one thing: ask which one. Files are pointers, so read the code itself. Use `find <words>` for more. Do not
    read whole catalogue pages, and do not shorten the output with `head`.
    **`WEAK MATCH`** means the program does not know what the request is about. Then do not plan on its list. Look for the thing under another name (`find` with the names on a screen or in a message). Still not clear? Ask the person with choices:
    which screen, which message, which step. A bug that you cannot show is not repaired on a guess. When the person says what the word means, offer a row in `glossary.md`, so that the next lookup finds it.
@@ -29,7 +29,8 @@ repository you change.
    **Write a one-page plan and ask for a yes, again with choices (go ahead, change something, stop),** when `start` says a person must agree, when a business rule changes, or when another application has to change
    too. Follow `references/plan.md`. Otherwise go on.
 4. **Change.** Follow the code next to your change. Before you change a table, endpoint, event or shared class, run
-   `node .ctx/ctx.mjs impact <files>`, or `impact <table.column>` to see where a column ends up.
+   `node .ctx/ctx.mjs impact <files>`. For a table: `impact <table>` shows the methods that change it, what each of them leaves out, its rules and who else reads it. A new column belongs in most of those methods. `impact <table.column>` shows where a column ends up.
+   "How this team does it" in the lookup says which library or way to use. Use it. It says nothing, and you need a library or see two ways in the code? Use what the code next to yours uses, or ask with choices. Never add a second library for the same purpose without a yes: `impact` and `done` stop at it.
 5. **Look around.** Run `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected. "Retest there" goes into the
    pull request. If the code behind a business rule changed, correct its row in `docs/catalog/rules.md` and run `save <id>`. The same for a trap, decision or flow it names.
    Did your change repair a trap, or finish a row under "To be repaired"? Take the trap out, or set the row to `done`.

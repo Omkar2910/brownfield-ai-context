@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { git, globRe, SKIP, BINARY } from './repo.mjs';
 import { INDEXED, MAX } from './index.mjs';
+import { queries } from './declared.mjs';
 
 const NAME = { '.proto': 'Protocol Buffers', '.graphql': 'GraphQL', '.wsdl': 'WSDL', '.xsd': 'XML schema', '.avsc': 'Avro messages', '.go': 'Go', '.rb': 'Ruby', '.php': 'PHP', '.cbl': 'COBOL', '.cob': 'COBOL', '.cpy': 'COBOL copybook', '.rs': 'Rust', '.vb': 'Visual Basic', '.asp': 'ASP', '.aspx': 'ASP.NET page', '.jsp': 'JSP', '.jspf': 'JSP', '.tag': 'JSP tag', '.xhtml': 'JSF page', '.swift': 'Swift', '.dart': 'Dart', '.groovy': 'Groovy', '.ftl': 'FreeMarker template', '.vm': 'Velocity template', '.mustache': 'Mustache template', '.hbs': 'Handlebars template', '.cshtml': 'Razor page', '.c': 'C', '.cpp': 'C++', '.h': 'C or C++ header', '.pl': 'Perl', '.sh': 'Shell script', '.bat': 'Windows script', '.cmd': 'Windows script', '.ps1': 'PowerShell', '.rpt': 'Crystal report', '.jrxml': 'JasperReports report', '.rdl': 'SQL Server report', '.drl': 'Drools rules', '.bpmn': 'BPMN process', '.dtsx': 'SSIS package', '.ksh': 'Shell script', '.jcl': 'JCL', '.feature': 'Cucumber test', '.less': 'LESS style', '.sass': 'Sass style', '.xslt': 'XSL transformation', '.xsl': 'XSL transformation' };
 // Read for some keys, or text for people: not a gap.
@@ -14,7 +15,7 @@ export function census(root, cfg, text, sizeOf) {
     if (ig.some((r) => r.test(f))) { add('Left out by "ignore" in .ctx/config.json', f); continue; }
     if (BINARY.test(f)) continue; const skip = f.match(SKIP); if (skip) { if (skip[2]) add(`Folders called "${skip[2]}" are not read, they usually hold results of a build`, f); continue; }
     const ext = path.posix.extname(f).toLowerCase();
-    if (ext === '.xml') { const s = text(f), x = declared(s); if (!/^(project|databaseChangeLog)$/.test(x.root)) add(`XML <${x.root || 'unknown'}>`, f, x.names); continue; }
+    if (ext === '.xml') { const s = text(f), x = declared(s); if (!/^(project|databaseChangeLog|entitymodel|hibernate-mapping)$/.test(x.root) && !queries(s)) add(`XML <${x.root || 'unknown'}>`, f, x.names); continue; }
     if (INDEXED.test(f)) { if (sizeOf(f) > MAX) add(`Files over ${MAX / 1000} KB are not read`, f); continue; }
     if (/(^|\/)META-INF\/services\//.test(f)) continue; if (NAME[ext]) add(`${NAME[ext]} files (${ext})`, f); else if (!PARTLY.test(f)) { add('Other files', f, [[ext || 'no ending', 1]]); }
   }

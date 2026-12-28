@@ -8,7 +8,7 @@ One person does this once per application. After that the pages are only updated
 2. Get the commands: install the plugin for yourself ([First day](FIRST-DAY.md), step 1), or use the copy of the kit you were given: `node <kit>/install.mjs <repository> <repository> --files`.
 3. Open a repository in your AI tool and say **"set this up"**. It shows what it adds, builds the catalogue, gets the test commands running, and asks two rounds of questions with options: owner, id in the
    application list, criticality, plans, where a person must agree, what reviewers repeat.
-4. Say **"extract the business rules"**, then **"write down the known traps"**. The rest when you need it: glossary, decisions, flows. It writes what it can show in the code. You confirm.
+4. Say **"extract the business rules"**, then **"write down the known traps"**. The rest when you need it: patterns (which library or way to use), glossary, decisions, flows. It writes what it can show in the code. You confirm.
 5. All applications together: `node .ctx/ctx.mjs workspace` writes a short `AGENTS.md` in the folder above, for people who open that folder. No repository for the whole product is needed.
    When you have one, or a folder in a team repository: `node .ctx/ctx.mjs refresh --new ../product-context`. Later only `refresh`. It holds one short file per application, not copies of the pages.
    Name all applications of the product in `product.applications` in `.ctx/config.json`. Then the kit says which ones it could not look at.
@@ -21,6 +21,23 @@ One person does this once per application. After that the pages are only updated
 | Someone changes code with `ctx-work` | The pages follow in the same change |
 | Someone changes code without the kit | `start` says that the pages are behind, and still answers from the code as it is now |
 | Once a week, or before a big piece of work | `node .ctx/ctx.mjs refresh` in any of the repositories. It does all that are open, and copies only clean main branches into the product context |
+
+## When the database is not described in the repository
+
+Tables are read from migrations, entity classes and mapping files. In an old application these are often missing or not up to date. Then take the structure from the database itself, **without any data**, put the file into the repository and name it:
+
+```json
+"catalog": { "schema": ["docs/schema/orders.csv"] }
+```
+
+From then on the tables come from this file. Run `node .ctx/ctx.mjs catalog` again, and renew the file when the structure changes. Two forms are read:
+
+- **A list of columns as CSV.** Needed are `table_name` and `column_name`. Used when there: `data_type`, `is_nullable`, `column_key`, `references`, `comment`. In PostgreSQL, SQL Server and MySQL:
+  `SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = '<schema>' ORDER BY table_name, ordinal_position`.
+  In Oracle: `SELECT table_name, column_name, data_type, nullable FROM all_tab_columns WHERE owner = '<OWNER>' ORDER BY table_name, column_id`.
+- **A script with `CREATE TABLE`**, for example from `pg_dump --schema-only`, `mysqldump --no-data` or "Generate Scripts" in SQL Server. It also has the keys.
+
+Ask the owner of the database whether the names of its tables and columns may be in the repository.
 
 ## Many repositories at once
 

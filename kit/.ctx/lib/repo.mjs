@@ -47,7 +47,7 @@ export const DEFAULT_CONFIG = {
   slowTests: ['**/{e2e,playwright,cypress}/**', '**/integration-{test,tests}/**', '**/integrationTest/**', '**/*IT.{java,kt}'],
   application: { name: '', id: '', purpose: '', owner: '', criticality: '', lifecycle: '' },
   product: { repo: '', branch: '', folder: '', applications: [] },
-  catalog: { folder: 'docs/catalog', events: [], reports: [], access: [] },
+  catalog: { folder: 'docs/catalog', events: [], reports: [], access: [], schema: [] },
   limits: { agentsLines: 100, factLines: 25, historyCommits: 3000 },
 };
 export function loadConfig(root) {

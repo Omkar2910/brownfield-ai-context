@@ -40,10 +40,38 @@ Start with words that the person uses and the code does not, and with short colu
 ```markdown
 # orders: glossary
 
-| Term | Meaning | In the code | Data class | Status |
-|---|---|---|---|---|
-| Backorder | An order that waits for stock | orders.state, OrderState | internal | code |
+| Term | Other words | Meaning | Not the same as | Owner | In the code | Rules | Data class | Status |
+|---|---|---|---|---|---|---|---|---|
+| Backorder | waiting order, open order | An order that waits for stock | Open invoice | orders | orders.state, OrderState | B-03, warehouse/W-01 | internal | code |
 ```
+
+Only the first, third and last columns must be filled. The others make the word lead somewhere:
+- `Other words`: what people say in tickets, also when it is not exact. A request with one of them finds this row, and the names in the code are searched too.
+- `Not the same as`: the word has two meanings, for example a locked customer and a locked account. Give each meaning a row and name the other one here. `save` asks for it.
+- `Owner`: the application that decides about it. `In the code` and `Rules` belong to the owner. For another application write `payroll: PayoutJob` and `payroll/P-01`.
+- `Rules`: read the text of each rule in `rules.md` before you write its number. `save` stops at a number that does not exist, and says `Look` when a rule names none of the words of the term. Then correct it.
+
+Callers, readers, reports and screens are not written here. The program looks them up.
+With several applications the list stands once in the product context, and a repository keeps only words that nobody else uses.
+
+## patterns.md: how this team does it
+
+One list for the product, in the product context folder. No such folder: in the repository. A repository that does something in another way on purpose has its own `patterns.md` with only that row: it counts more there.
+1. `node .ctx/ctx.mjs patterns` prints a draft from all open repositories: for each purpose what the code uses, how often, and when it was last changed.
+2. One way: write it down with status `code`. Two ways: ask the person with choices which one new code uses. The most common one is not always the wanted one. Write the other under `Not`.
+3. Add what the draft cannot see: how errors are given back, how a list is loaded page by page, how translations are named. Only what reviewers really correct.
+
+The rules of the linter and the formatter are not repeated here. New project without code: ask about the ten most used purposes, with two or three options each, and write the answers before the first feature.
+
+```markdown
+# Shop: how we do it
+
+| Id | For | Use | Not | Technology | Words | Where | Status |
+|---|---|---|---|---|---|---|---|
+| P-01 | Excel files | FastExcel | Apache POI | Java | spreadsheet, export, download | invoices: InvoiceSheet.java | confirmed Ana Silva 2027-01-31 |
+```
+
+`Technology` decides who sees the row: Java rows do not reach an Angular application. `Words` are the words of a request that should bring the row up. A change that adds another library for the same purpose is stopped by `impact` and `done`, until a person agrees and the row is changed.
 
 ## decisions.md: why it is like this
 

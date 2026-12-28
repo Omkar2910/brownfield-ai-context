@@ -7,6 +7,8 @@ import { buildIndex, cleanPath } from './index.mjs';
 import { schema } from './schema.mjs';
 import { pathMatch } from './map.mjs';
 import { more } from './more.mjs';
+import { structure } from './structure.mjs';
+import { looks } from './looks.mjs';
 import { census } from './census.mjs';
 
 const uniq = (a, key = JSON.stringify) => [...new Map(a.map((x) => [key(x), x])).values()];
@@ -32,7 +34,7 @@ const SYSTEMS = [
   ['MongoDB', /com\.mongodb|data\.mongodb|['"]mongo(ose|db)['"]/], ['Cassandra', /com\.datastax|data\.cassandra/], ['SFTP', /com\.jcraft\.jsch|ssh2-sftp/],
 ];
 
-export function scan(root, cfg) {
+export function scan(root, cfg, extra = {}) {
   const ix = buildIndex(root, cfg), cat = cfg.catalog, folder = `${cat.folder}/`;
   const all = listFiles(root, cfg).filter((f) => !f.startsWith(folder) && !f.startsWith('.ctx/')), main = all.filter((f) => !isTest(f) && !/(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?)\//i.test(f));
   const base = new Map(); for (const f of main) { const b = path.posix.basename(f); base.set(b, (base.get(b) || 0) + 1); }
@@ -49,7 +51,7 @@ export function scan(root, cfg) {
   o.uses = inHouse(code, ix, text);
   Object.assign(o, events(code, ix, text, cat, consts, o));
   Object.assign(o, settings(main, text, consts));
-  Object.assign(o, schema(main, text, ix, consts));
+  Object.assign(o, schema(main, text, ix, consts, cat.schema));
   o.enums = code.flatMap((f) => enums(text(f), f));
   o.reports = reports(main, text, cat, ix, o.routines); for (const r of o.routines) r.calledIn = code.filter((f) => new RegExp(`\\b${r.name}\\b`, 'i').test(text(f)));
   o.systems = uniq(code.flatMap((f) => { const t = text(f).split('\n').filter((l) => l.length < 500 && /import|using|require|from/.test(l)).join('\n'); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
@@ -58,7 +60,7 @@ export function scan(root, cfg) {
   o.patterns = patterns(o);
   o.unread.push(...counts(o, text, cat));
   o.adr = all.filter((f) => /(^|\/)(adrs?|decisions?|architecture-decisions)\/.*\.(md|adoc)$/i.test(f)).length;
-  Object.assign(o, more(o, cfg, text)); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
+  Object.assign(o, more(o, cfg, text)); o.rules = extra.rules || []; o.structure = structure(o, text); o.looks = looks(o, text); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
   o.unread.push(...census(root, cfg, text, (f) => { try { return fs.statSync(path.join(root, f)).size; } catch { return 0; } }));
   return o;
 }
@@ -94,7 +96,7 @@ function stack(main, text) {
   return out;
 }
 
-function libraries(main, text) {
+export function libraries(main, text) {
   const out = [], gradle = main.filter((f) => /\.gradle(\.kts)?$/.test(f)), vars = new Map();
   for (const f of gradle) for (const m of text(f).matchAll(/\b([\w-]+)\s*[:=]\s*['"]([\w.+-]*\d[\w.+-]*)['"]/g)) if (!/^(version|name|group|module)$/.test(m[1])) vars.set(m[1], m[2]);
   const val = (v = '') => vars.get(v.replace(/^\$\{?|\}$/g, '').split('.').pop()) || (/^[\w.]*[a-z]\w*$/i.test(v) && !/\d/.test(v) ? '' : v);
@@ -346,6 +348,7 @@ function counts(o, text, cat) {
   const known = new Set([...cat.events, ...cat.reports].map((x) => x.annotation).concat(cat.access, 'EventListener', 'EntityListeners')), odd = new Map();
   for (const f of o.code) for (const m of text(f).matchAll(/^\s*@(\w*(?:Event|Emit|Publish|Topic|Message|Report|Permi|Allow|Authoriz)\w*)\s*\(/gm)) if (!known.has(m[1]) && !ACCESS.includes(m[1]) && !/^(PostAuthorize|MessageMapping|JsonPermi)/.test(m[1])) odd.set(m[1], (odd.get(m[1]) || 0) + 1);
   for (const [a, n] of odd) if (n > 1) out.push([`Annotation @${a} is not known. If it marks events, reports or access, add it to "catalog" in .ctx/config.json`, String(n)]);
+  if (o.sqlAside) out.push(['SQL files in folders for samples, backups or old versions: not used for the tables', String(o.sqlAside)]);
   if (o.sqlNotRead) out.push(['Database statements not understood', String(o.sqlNotRead)]);
   return out;
 }

@@ -1,7 +1,10 @@
 // The database as it is after all migrations: SQL files, Liquibase XML, and JPA classes where no migration creates the table.
 import { stores } from './stores.mjs';
 import path from 'node:path';
+import { entityXml, isEntityXml, csv, isExport, queries } from './declared.mjs';
 
+// Backups, sample data and old scripts often create the same tables again in another form. They only count when nothing else creates tables.
+const ASIDE = /(^|[/_-])(samples?|demos?|examples?|backups?|bk|old|archived?|deprecated|legacy)([/_.-]|$)/i, MAKES = /create\s+table|<createTable/i;
 const natural = (a, b) => path.posix.basename(a).localeCompare(path.posix.basename(b), 'en', { numeric: true }) || (a < b ? -1 : 1);
 const name = (s) => s.replace(/["`[\]]/g, '').split('.').pop().toLowerCase(), cols = (s) => s.replace(/["`[\]\s]/g, '').replace(/\(\d+\)/g, '').toLowerCase().split(',');
 const table = (file) => ({ cols: {}, pk: [], fk: [], uq: [], file });
@@ -45,7 +48,7 @@ function sql(s, f, tables, seeds, procs) {
     let m; const q = st.trim(); if (!q) continue;
     if ((m = q.match(/^CREATE (?:TEMP\w* )?TABLE\s+(?:IF NOT EXISTS\s+)?([\w."`[\]]+)\s*\(([\s\S]*)\)[^)]*$/i))) { const t = table(f); for (const p of cut(m[2], ',')) if (p.trim() && !part(t, p)) bad++; tables[name(m[1])] = t; }
     else if ((m = q.match(/^ALTER TABLE\s+(?:ONLY\s+|IF EXISTS\s+)*([\w."`[\]]+)\s+([\s\S]*)$/i))) {
-      const t = tables[name(m[1])]; if (!t) { bad++; continue; }
+      const t = tables[name(m[1])]; if (!t) { bad++; continue; } if (f !== t.file && t.changed?.at(-1) !== f) (t.changed ||= []).push(f);
       for (let p of cut(m[2], ',')) {
         p = p.trim().replace(/\s+/g, ' '); let a;
         if ((a = p.match(/^ADD (?:COLUMN )?(?:IF NOT EXISTS )?(.*)$/i)) && part(t, a[1].replace(/^\((.*)\)$/, '$1').replace(/ (?:AFTER|FIRST)\b.*$/i, '')));
@@ -78,16 +81,22 @@ function liquibase(s, f, tables) {
     const op = m[1] || m[4], a = m[2] || m[5], n = low(at(a, 'tableName')); let t = tables[n];
     if (op === 'createTable') { t = tables[n] = table(f); colsIn(t, m[3]); } else if (op === 'dropTable') delete tables[n]; else if (op === 'renameTable') { const o = low(at(a, 'oldTableName')); if (tables[o]) { tables[low(at(a, 'newTableName'))] = tables[o]; delete tables[o]; } }
     else if (op === 'addForeignKeyConstraint') tables[low(at(a, 'baseTableName'))]?.fk.push({ id: low(at(a, 'constraintName')), cols: cols(at(a, 'baseColumnNames') || ''), to: low(at(a, 'referencedTableName')) });
-    else if (!t) continue; else if (op === 'addColumn') colsIn(t, m[3]); else if (op === 'dropColumn') delete t.cols[low(at(a, 'columnName'))]; else if (op === 'renameColumn') rename(t, low(at(a, 'oldColumnName')), low(at(a, 'newColumnName')));
+    else if (!t) continue; else if (f !== t.file && t.changed?.at(-1) !== f) (t.changed ||= []).push(f);
+    if (!t || /^(createTable|dropTable|renameTable|addForeignKeyConstraint)$/.test(op)) continue; if (op === 'addColumn') colsIn(t, m[3]); else if (op === 'dropColumn') delete t.cols[low(at(a, 'columnName'))]; else if (op === 'renameColumn') rename(t, low(at(a, 'oldColumnName')), low(at(a, 'newColumnName')));
     else if (op === 'addPrimaryKey') t.pk = cols(at(a, 'columnNames') || ''); else if (op === 'addUniqueConstraint') t.uq.push({ id: low(at(a, 'constraintName')), cols: cols(at(a, 'columnNames') || '') });
   }
 }
 
 const snake = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
-export function schema(main, text, ix, consts) {
+// exported: files that a person took from the database. They say what the tables really are, so nothing else creates tables then.
+export function schema(main, text, ix, consts, exported = []) {
   const tables = {}, seeds = [], procs = []; let sqlNotRead = 0; const plain = /\.(sql|pls|plsql|pkb|pks|prc|fnc|trg)$/i;
-  const files = main.filter((f) => plain.test(f) && /create\s+table|alter\s+table|insert\s+into|drop\s+table|comment\s+on|create\s+(?:or\s+\w+\s+)?(?:\w+\s+)?(?:view|proc|function|trigger|package)/i.test(text(f)) || /\.xml$/.test(f) && /<databaseChangeLog/.test(text(f))).sort(natural);
-  for (const f of files) if (plain.test(f)) sqlNotRead += sql(text(f), f, tables, seeds, procs); else liquibase(text(f), f, tables);
+  const files = main.filter((f) => plain.test(f) && /create\s+table|alter\s+table|insert\s+into|drop\s+table|comment\s+on|create\s+(?:or\s+\w+\s+)?(?:\w+\s+)?(?:view|proc|function|trigger|package)/i.test(text(f)) || /\.xml$/.test(f) && /<databaseChangeLog/.test(text(f))).sort(natural), aside = files.filter((f) => ASIDE.test(f)); let notUsed = 0;
+  if (aside.length && files.some((f) => !aside.includes(f) && MAKES.test(text(f)))) for (const f of aside) { files.splice(files.indexOf(f), 1); notUsed++; }
+  const out = main.filter((f) => isExport(f, exported)).sort(natural); for (const f of out) if (/\.(csv|tsv)$/i.test(f)) sqlNotRead += csv(text(f), f, tables); else sqlNotRead += sql(text(f), f, tables, seeds, procs);
+  if (out.length) for (const f of files.filter((x) => !out.includes(x) && plain.test(x))) sql(text(f), f, {}, seeds, procs);
+  else for (const f of main.filter((x) => /\.xml$/.test(x) && isEntityXml(text(x))).sort()) entityXml(text(f), f, tables);
+  if (!out.length) for (const f of files) if (plain.test(f)) sqlNotRead += sql(text(f), f, tables, seeds, procs); else liquibase(text(f), f, tables);
   // Entities: the class and field names for each table, and the table itself when no migration creates it.
   for (const f of main.filter((x) => /\.(java|kt)$/.test(x) && /@Entity\b/.test(text(x)))) {
     const s = text(f), cls = (ix.files[f]?.decl || [])[0]; if (!cls) continue; const n = ((s.match(/@Table\s*\([^)]*?name\s*=\s*"([^"]+)"/) || [])[1] || snake(cls)).toLowerCase();
@@ -99,9 +108,11 @@ export function schema(main, text, ix, consts) {
     }
   }
   if (consts) stores(main, text, ix, consts, tables);
+  for (const t of Object.values(tables)) if (t.hbm && !t.entityFile) { const f = main.find((x) => /\.(java|kt|groovy)$/.test(x) && (ix.files[x]?.decl || [])[0] === t.entity); if (f) t.entityFile = f; }
   const byClass = new Map(Object.entries(tables).filter(([, t]) => t.entity).map(([n, t]) => [t.entity, n]));
   for (const t of Object.values(tables)) t.fk = t.fk.map((k) => (k.toClass ? { ...k, to: byClass.get(k.toClass) } : k)).filter((k) => k.to);
   // Tables that queries here read but that this repo does not create: probably owned by another application.
   const foreign = new Map(); for (const f of main) for (const [n, k] of ix.files[f]?.tables || []) if (k === 'query' && !tables[n]) (foreign.get(n) || foreign.set(n, new Set()).get(n)).add(f);
-  return { tables, seeds, sqlNotRead, routines: procs.sort((a, b) => (a.name < b.name ? -1 : 1)), migrations: files.length, foreignTables: [...foreign].map(([n, s]) => [n, [...s].sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) };
+  for (const f of main) if (/\.xml$/.test(f)) { const q = queries(text(f)); if (!q) continue; for (const m of q.matchAll(/\b(?:from|join|into|update)\s+(?:\w+\.)?([a-z_]\w*)/gi)) { const n = m[1].toLowerCase(); if (tables[n]) (tables[n].xml ||= new Set()).add(f); else if (/_/.test(n)) (foreign.get(n) || foreign.set(n, new Set()).get(n)).add(f); } }
+  return { tables, exported: out, sqlAside: notUsed, seeds, sqlNotRead, routines: procs.sort((a, b) => (a.name < b.name ? -1 : 1)), migrations: files.length, foreignTables: [...foreign].map(([n, s]) => [n, [...s].sort()]).sort((a, b) => (a[0] < b[0] ? -1 : 1)) };
 }

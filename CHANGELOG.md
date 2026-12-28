@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.0.0-beta.3
+
+The missing context: architecture, tables, components, styling, patterns and the words of the business.
+
+- **`architecture.md`** has a page of its own, on the first three C4 levels: what is around the application, the parts that run, the blocks inside. It also shows how a request runs from the endpoint to the tables, and which blocks need each other, with the places that are cheapest to cut. The pictures and building blocks moved there from `application.md`.
+- **A page for each table** in `data/<table>.md`: columns, the methods that change it with the columns they fill and leave out, tables that point to it, later migrations, and the business rules about it. `impact <table>` prints this and adds who else reads the table.
+- **More tables are found:** Hibernate mappings and Apache OFBiz entities in XML, queries of MyBatis, and an export of the database named in `catalog.schema`. SQL files in folders for samples, backups and old versions no longer change the tables.
+- **`components.md`**: each shared part of the screens with what it takes and tells, where it is used, and good screens to copy. **`styling.md`**: names for colours, sizes and fonts, and fixed values that already have a name.
+- **`patterns.md`**: which library or way to use for a purpose, one list for the product. `ctx patterns` prints a draft from the code of all open repositories. A request sees the rows that fit it. A change that adds a second library for the same purpose has to be explained or agreed before it is finished.
+- **The glossary leads somewhere:** other words for a term, what it is not the same as, its owner and its rules. A request that uses any of the words sees the meaning, the text of the rules and the names in the code. `save` reports numbers of rules that do not exist, rules that speak about something else, and one word with two meanings.
+- **Better likely files:** the licence text at the top of files no longer counts, old migrations no longer fill the list, and classes named exactly like the thing in the request come first.
+- **Corrected:** rows with empty cells written as `| |` were read with their columns shifted.
+- **Update:** run the installer again, then `catalog`. The pages of tables get new file names. What people wrote stays. A glossary with the old columns still works.
+
 ## 5.0.0-beta.2
 
 A safe start for a team: the kit says what it does not know.

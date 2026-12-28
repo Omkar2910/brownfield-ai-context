@@ -14,15 +14,17 @@ The pictures and tables are made from the code. Your part is to choose the right
    | Question | Where |
    |---|---|
    | How do the applications connect? | `product.md` in the product context: "System overview", "Around each application". `node .ctx/ctx.mjs sync` prints the folder |
-   | How is this application built? | `docs/catalog/application.md`: "Architecture", "Patterns found", "Building blocks", "Boundaries" |
-   | How does the data fit together? | `docs/catalog/data.md`: "Data model" |
+   | What is around this application, which parts run, how is it built inside? | `docs/catalog/architecture.md`: "Level 1", "Level 2", "Level 3", "Building blocks", "Boundaries". These are the first three levels of C4 |
+   | How does a request go through it? | `architecture.md`: "How a request runs" |
+   | What holds two parts together? | `architecture.md`: "Blocks that need each other", "Places that cross a boundary" |
+   | How does the data fit together? | `docs/catalog/data.md`: "Data model". One table: `node .ctx/ctx.mjs impact <table>` |
    | What is wrong or old in the code? | `docs/catalog/health.md`, `security.md`, and "To be repaired" in `traps.md` |
    | Which screens are there, and what do they call? | `docs/catalog/screens.md` |
    | Where does it run? | `docs/catalog/operations.md` |
    | Who sends and hears which event? | `docs/catalog/events.md`, and "Events between applications" in `product.md` |
 
 2. Check it. Open the code behind the two or three links that matter most for the question. A number on an arrow counts files, not importance. Read
-   "What the scripts could not read" and "Not matched" first: they show where the picture has holes.
+   "What the scripts could not read" (`application.md`) and "Not matched" first: they show where the picture has holes.
 3. Say what it means:
    - Blocks that use each other in both directions, and links that skip a layer.
    - Applications that read tables of others directly. They break without a compile error.

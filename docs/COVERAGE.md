@@ -9,9 +9,9 @@ Every page is made from code and settings. "Partly" says what is still missing.
 | Element | Field and where it is | From | Still missing |
 | --- | --- | --- | --- |
 | Application inventory | `application.md`, Inventory: application ID, purpose, criticality, owner, lifecycle, technology, used by | Technology: code. Owner: `CODEOWNERS` or `catalog-info.yaml`, else person. The rest: person | |
-| Application architecture | `application.md`: picture, building blocks with what they are for, patterns found, boundaries and the places that skip a layer. Reasons: `decisions.md` | Code, reasons: person | |
+| Application architecture | `architecture.md`: pictures on the first three C4 levels (what is around it, parts that run, blocks inside), how a request runs, building blocks with what they are for, patterns found, boundaries, places that skip a layer, blocks that need each other. Reasons: `decisions.md` | Code, reasons: person | |
 | Source code | `application.md`: modules, packages, main classes. Every class and its links are looked up live by `start`, `find` and `impact` | Code | A list of all functions: the code itself is the better source |
-| Services and components | `application.md`: Building blocks, Uses from our other repositories. `screens.md`: screens with title, access, calls and fields, building blocks for screens | Code | Screens put together while the program runs |
+| Services and components | `architecture.md`: Building blocks. `application.md`: Uses from our other repositories. `screens.md`: screens with title, access, calls and fields. `components.md`: parts with what they take and tell, screens to copy. `styling.md`: names for colours and sizes, fixed values | Code | Screens put together while the program runs |
 | Technology stack | `application.md`: Technology, Libraries. `health.md`: versions without free support | Code | Support dates only for the most used platforms |
 | Application dependency map | `product.md`: System overview, Links, Around each application | Code of all repositories | |
 | Technical debt | `health.md`: old versions, blocks that use each other both ways, large files, copied code, two ways for the same thing, errors that are dropped, notes in the code. Backlog: `traps.md`, "To be repaired" | Code. Order and plan: person | |
@@ -20,8 +20,8 @@ Every page is made from code and settings. "Partly" says what is still missing.
 | API dependencies | `product.md`: calls between applications with the screens or endpoints that use them | Code | How often a call is made needs traffic data |
 | Events and messaging | `events.md` with picture. `product.md`: events between applications | Code | |
 | External systems | `application.md`: Systems outside | Code, settings | Their contracts |
-| Database schema | `data.md`: picture, tables, keys, procedures, functions, triggers, views | SQL, Liquibase, JPA, Entity Framework, Cassandra, MongoDB | SQL that is put together in code |
-| Data dictionary | `data.md`: type, field in code, meaning, personal data or class. Meanings are kept in `glossary.md` | Type: code. Meaning and class: person, the AI tool suggests | |
+| Database schema | `data.md`: picture, procedures, functions, triggers, views. `data/<table>.md`: columns, keys, the methods that change it and what they leave out, its rules | SQL, Liquibase, JPA, Hibernate and OFBiz XML, Entity Framework, Cassandra, MongoDB, or an export of the database | SQL that is put together in code |
+| Data dictionary | `data/<table>.md`: type, field in code, meaning, personal data or class. Meanings are kept in `glossary.md` | Type: code. Meaning and class: person, the AI tool suggests | |
 | Master and reference data | `data.md`: Reference values. Which application is the master: `decisions.md` | Code, person | |
 | Analytics and reporting | `data.md`: reports with fields and tables | Code | Formulas of measures |
 | Configuration | `config.md`: feature flags, values per file, settings the code reads. Secrets hidden | Code | |

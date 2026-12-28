@@ -9,6 +9,8 @@ import { readApps, readApp, productPage } from './product.mjs';
 import * as W from './written.mjs';
 import { cut, whole, wholeIn } from './parts.mjs';
 import { wordIndex } from './words.mjs';
+import { term, named, lines, check as checkTerms } from './terms.mjs';
+import { concerns, techs } from './ways.mjs';
 import { load, statusText } from './rules.mjs';
 
 const STOP = new Set(`a about above add added after all also an and any are as at be because been before being but by can cannot change changed could create currently did do does doing done each edit error expected feature field file fix for form from get has have how if in into is it its just let like list make may more must need new no not now of on one only open or other our out page please problem remove same save see select set should show so some still such than that the their them then there these they this those to try two type under up update use used user users using value values view want was way we were what when where which while who will with without work wrong would you your`.split(' '));
@@ -86,6 +88,8 @@ function throughContracts(root, ix, cat, hits) {
   return [...lines.values()].slice(0, 3).map((l) => `- **${l.app}** ${l.ends.slice(0, 5).join(', ')}${l.t ? `. ${l.t.cells.Type}: ${l.t.cells.Fields.length > 260 ? `${l.t.cells.Fields.slice(0, 260)}...` : l.t.cells.Fields}` : ''}${l.value ? `. ${l.value.cells.Name}: ${l.value.cells.Values.slice(0, 120)}` : ''}. Called here in ${place(l.at)}`);
 }
 
+const ROLE = new Set(words('Entity Service Impl Controller Rest Repository Mapper Aggregate Command Handler Component Resource Dao Dto Model Manager Facade Api Effects Reducer Actions Store Module Test Spec Index Page Detail List Platform Read Write Jpa')), MIGRATION = /(^|\/)(migrations?|changelog|flyway|liquibase)\/.*\.(sql|xml)$|(^|\/)V\d[\w.]*__.*\.sql$/i;
+const NAMED = 2; // tried on the history of four applications: the same hits, with the right one higher
 const PAST = { n: 12, weight: 8 }; // set on the history of two products, then tried on others
 // Likely files: the words of the text in path and content, plus names, screen texts and quoted texts that point at one place.
 // known: names in the code that a person wrote down for a word of the request.
@@ -104,9 +108,11 @@ function likelyFiles(root, ix, request, limit, cfg, before, known = []) {
   // "on the customer page": the screens with that name, the detail page first.
   const screens = [...low.matchAll(/\b([a-z]{3,}) (?:details? )?(?:page|screen|view|dialog|form|tab)\b/g)].flatMap((m) => ix.all.filter((f) => /\.(html|tsx|jsx|vue|svelte|cshtml)$/.test(f) && !isTest(f)).map((f) => ({ f, n: path.posix.basename(f).toLowerCase().split(/[.\-_]/).slice(0, -1).filter((x) => x !== 'component') })).filter((x) => x.n[0] === m[1])
     .map((x) => ({ file: x.f, why: `screen: ${m[1]}`, r: (/^(details?|page|view|show)$/.test(x.n[1] || '') ? 0 : 2) + x.n.length + x.f.split('/').length / 10 })).sort((a, b) => a.r - b.r).slice(0, 2));
+  // "customer": Customer, CustomerEntity and CustomerService are about exactly this, CustomerPortraitCommand is about something else too.
+  const asks = new Set(words(text)), about = (f) => { const b = words(path.posix.basename(f).replace(/\.\w+$/, '')).filter((w) => !ROLE.has(w)); return b.length > 0 && b.length < 3 && b.every((w) => asks.has(w)); };
   const q = words(text), files = ix.all.filter((f) => ix.files[f] && isCode(f) && !isTest(f) && !/component-test/.test(f));
   const uq = [...new Set(q)], wi = wordIndex(root, ix, files, words), docs = files.map((f, i) => { const p = [...words(f), ...words(path.posix.basename(f))], tf = new Map(); for (const w of uq) { const n = wi.count(i, w) + p.filter((x) => x === w).length; if (n) tf.set(w, n); } return { f, boost: boost.get(f), tf, len: wi.len[i] + p.length }; });
-  const inPath = new Map(rank(files.map((f) => ({ f, t: words(f) })), q, 0.3, 0.6).map((d) => [d.f, d.score])); for (const d of docs) d.boost = (d.boost || 0) + (inPath.get(d.f) || 0) * 0.8; 
+  const inPath = new Map(rank(files.map((f) => ({ f, t: words(f) })), q, 0.3, 0.6).map((d) => [d.f, d.score])); for (const d of docs) d.boost = (d.boost || 0) + (inPath.get(d.f) || 0) * 0.8 + (about(d.f) ? NAMED : 0);
   // Earlier changes that were asked for in similar words, and the files they took.
   const done = rank(past(root, cfg, before).map((c) => ({ c, t: [...words(c.s), ...words(c.s), ...words(c.b)] })), q).slice(0, PAST.n), vote = new Map(); for (const d of done) for (const f of d.c.f) if (ix.files[f]) { const v = vote.get(f) || vote.set(f, { n: 0, s: d.c.s }).get(f); v.n += d.score / done[0].score / Math.log2(d.c.f.length + 1); }
   for (const d of docs) if (vote.has(d.f)) d.boost += PAST.weight * vote.get(d.f).n;
@@ -114,7 +120,7 @@ function likelyFiles(root, ix, request, limit, cfg, before, known = []) {
   // A screen is one thing for a person: its code, template and style are one line.
   const seen = new Set(screens.map((x) => x.file)), one = new Map(), key = (f) => f.replace(/\.[^./]+$/, ''), reason = (d) => { const v = vote.get(d.f); return why.get(d.f) || `${d.hit.slice(0, 5).join(', ')}${v && v.n > 0.25 ? `${d.hit.length ? '; ' : ''}changed for "${v.s.slice(0, 70)}"` : ''}` || 'changed for similar work before'; };
   for (const x of screens) one.set(key(x.file), x);
-  for (const d of top) { if (d.score <= top[0].score * 0.3) break; if (seen.has(d.f)) continue; const o = one.get(key(d.f)); if (o) { if (!(o.also ||= []).includes(path.posix.extname(d.f))) o.also.push(path.posix.extname(d.f)); continue; } if (one.size >= limit) continue; one.set(key(d.f), { file: d.f, why: reason(d) }); }
+  let olds = 0; for (const d of top) { if (MIGRATION.test(d.f) && !why.has(d.f) && ++olds > 1) continue; if (d.score <= top[0].score * 0.3) break; if (seen.has(d.f)) continue; const o = one.get(key(d.f)); if (o) { if (!(o.also ||= []).includes(path.posix.extname(d.f))) o.also.push(path.posix.extname(d.f)); continue; } if (one.size >= limit) continue; one.set(key(d.f), { file: d.f, why: reason(d) }); }
   const w = asked(request, uq, docs, top), list = [...one.values()].slice(0, w.weak ? 4 : limit); list.words = w; return list;
 }
 
@@ -128,33 +134,38 @@ function asked(request, uq, docs, top) {
   return { missing, found: used, weak, total: docs.length };
 }
 
-// Words of the request that people explained in glossary.md, and the names they have in the code.
-const termsIn = (all, q) => all.filter((x) => x.e.page === 'glossary.md' && words(x.e.id).length && words(x.e.id).every((w) => q.includes(w))).slice(0, 5);
-const namesOf = (terms) => [...new Set(terms.flatMap((x) => x.e.where.replace(/:\d+/g, '').split(/[,;]/).map((n) => n.replace(/`/g, '').trim()).filter((n) => n && !/[\s*{]/.test(n))))].slice(0, 12);
+// Words of the request that people explained in glossary.md, and the names they have in this code.
+const termsIn = (all, q, app) => named(all.filter((x) => x.e.page === 'glossary.md').map((x) => term(x.e, x.app ? '' : app)), q, words, app);
+const namesOf = (terms, app) => [...new Set(terms.flatMap((t) => t.code.filter((x) => !x.app || x.app === app).map((x) => x.name.replace(/:\d+.*$/, '')).filter((n) => !/[\s*{]/.test(n))))].slice(0, 12);
+// The agreed way for a kind of work. What this repository says for itself counts more than the list of the product.
+export function patternsFor(own, shared, mine) { const l = own.entries.filter((e) => e.page === 'patterns.md'), has = new Set(l.map((e) => (e.cells.For || '').toLowerCase())); return [...l.map((e) => ({ e, app: '' })), ...shared.entries.filter((e) => e.page === 'patterns.md' && !has.has((e.cells.For || '').toLowerCase())).map((e) => ({ e, app: 'all applications' }))].filter((x) => concerns(x.e.cells.Technology, mine)); }
 
 // What people wrote down that fits the request or the likely files: traps and decisions, flows, words.
-function noted(ix, own, shared, q, files) {
+function noted(ix, own, shared, q, files, cat) {
   const near = files.slice(0, 6).map((x) => x.file), decl = (f) => ix.files[f]?.decl || [], here = new Set(W.forFiles(own, near, decl)), all = [...own.entries.map((e) => ({ e, app: '' })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], out = [];
   const pick = (l, words_, least) => rank(l.map((x) => ({ x, boost: here.has(x.e) ? 2 : 0, t: words_(x.e) })), q).filter((d) => here.has(d.x.e) || d.hit.length >= least || d.hit.length === new Set(q).size);
   const traps = pick(all.filter((x) => /^(traps|decisions)/.test(x.e.page) && !/^done/i.test(x.e.status)), (e) => words(`${e.text} ${e.why} ${e.where} ${e.cells['Instead of'] || ''}`), 2).slice(0, 5).map((d) => W.entryLine(d.x.e, d.x.app)); if (traps.length) out.push('## Known traps and decisions', ...traps, '');
   const flows = new Map(); for (const x of all) if (x.e.page === 'flows.md') { const k = `${x.app}|${x.e.title}`; (flows.get(k) || flows.set(k, { ...x, steps: [], t: words(x.e.title) }).get(k)).steps.push(x.e); } for (const f of flows.values()) f.t.push(...f.t, ...f.steps.flatMap((e) => words(`${e.text} ${e.where}`)));
   const hit = rank([...flows.values()], q).filter((f) => f.hit.length > 1).slice(0, 2); if (hit.length) out.push('## Flows', ...hit.map((f) => `- ${f.app ? `**${f.app}** ` : ''}${f.e.title}: ${f.steps.map((e) => `${e.cells.Step}. ${e.cells.Application ? `[${e.cells.Application}] ` : ''}${e.text}${e.where ? ` (${e.where})` : ''}`).join(' ')}${f.e.by ? '' : ' Not confirmed.'}`), '');
-  const terms = termsIn(all, q); if (terms.length) out.push('## Words', ...terms.map((x) => `- ${x.e.id}: ${x.e.text}${x.e.where ? ` (in the code: ${x.e.where})` : ''}${x.e.by ? '' : '. Not confirmed'}`), '');
+  const ways = pick(patternsFor(own, shared, techs(ix.all)), (e) => words(`${e.cells.For} ${e.cells.For} ${e.cells.Use} ${e.cells.Words || ''}`), 1).filter((d) => d.hit.some((w) => words(`${d.x.e.cells.For} ${d.x.e.cells.Words || ''} ${d.x.e.cells.Use}`).includes(w))).slice(0, 5); if (ways.length) out.push('## How this team does it', ...ways.map((d) => `${W.entryLine(d.x.e, d.x.app)}`), '');
+  const terms = termsIn(all, q, cat.name); if (terms.length) out.push('## Words', ...lines(cat, terms), '');
   return out;
 }
 
 // How far the list of files can be trusted, in one or two lines.
 function sure(w, terms) {
-  if (!w) return []; const known = new Set(terms.flatMap((x) => words(x.e.id))), missing = w.missing.filter((x) => !words(x).every((s) => known.has(s))), out = [];
+  if (!w) return []; const known = new Set(terms.flatMap((x) => words(x.by))), missing = w.missing.filter((x) => !words(x).every((s) => known.has(s))), out = [];
   if (missing.length) out.push(`Not found in the code: ${missing.slice(0, 8).join(', ')}. The code may use other names for this.`);
   if (w.weak && !terms.length) out.push(`WEAK MATCH: ${w.found.length ? `only ${w.found.map((x) => `"${x.w}" (in ${x.n} of ${w.total} files)`).join(' and ')} led to these files` : 'no word of the request is in the code'}. Do not plan or repair on this list. Ask the person which screen, message or step they mean, or search with the names used in the code. A word that people use here and the code does not belongs into glossary.md.`);
   return out;
 }
 
+// Sections with detail for one question. "start" would fill up with them, "find" and "impact" show them.
+const DEEP = ['Code that uses the table', 'Rules about the table', 'How a request runs', 'Level 2: parts that run', 'Parts from libraries', 'Fixed colours that have a name', 'Fixed colours without a name', 'Screen widths, spacing and fonts'];
 export function start(root, cfg, ix, cat, facts, late, text, { before, own: mineW = { entries: [] }, shared = { entries: [] } } = {}) {
   const q = words(text), out = [];
-  const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Notes in the code', 'Same code in two places', 'Large files', 'Places to look at', 'Boundaries', 'Tests for each block', 'Test data and helpers', 'Largest classes that no test names or uses', 'Values in the repository', 'Settings the code reads'].includes(r.section); }), q), best = all[0]?.score || 0;
-  const via = throughContracts(root, ix, cat, all), terms = termsIn([...mineW.entries, ...shared.entries].map((e) => ({ e })), q), files = likelyFiles(root, ix, text, 8, cfg, before, namesOf(terms));
+  const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return (r.app === cat.name && !DEEP.includes(r.section)) || !['Libraries', 'Technology', 'Building blocks', 'Notes in the code', 'Same code in two places', 'Large files', 'Places to look at', 'Boundaries', 'Tests for each block', 'Test data and helpers', 'Largest classes that no test names or uses', 'Values in the repository', 'Settings the code reads', ...DEEP].includes(r.section); }), q), best = all[0]?.score || 0;
+  const via = throughContracts(root, ix, cat, all), terms = termsIn([...mineW.entries.map((e) => ({ e })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], q, cat.name), files = likelyFiles(root, ix, text, 8, cfg, before, namesOf(terms, cat.name));
   const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
   // At most four lines of one page, so that a long page does not hide a setting or an event. The best line of a page may be weaker.
   const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || WRITTEN.includes(r.file)) return false; const n = seen.get(r.file) || 0; if (n > 3 || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(r.file, n + 1); return true; }).slice(0, 9), theirs = all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), other = [...theirs, ...all.filter((r) => r.app !== cat.name && !WRITTEN.includes(r.file) && r.score > best * 0.6).slice(0, 5)];
@@ -167,9 +178,11 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
   const biz = [...match, ...beside].map(ruleLine), asks = page.questions.filter((x) => biz.some((l) => l.includes(`open question ${x.id})`) || l.includes(`open question ${x.id};`))).map((x) => `- ${x.id}: ${x.text}${x.options ? ` Options: ${x.options}` : ''}`);
   if (rules.length) out.push('## Rules that people confirmed', ...cap(rules, 8), '');
   if (biz.length) out.push('## Business rules in the code', ...biz, ...(asks.length ? ['Open questions for a person:', ...asks] : []), '');
-  out.push(...noted(ix, mineW, shared, q, files));
+  out.push(...noted(ix, mineW, shared, q, files, cat));
   out.push('## Likely files', ...(files.length ? files.map((x) => `- ${x.file}${x.also ? ` and ${x.also.join(', ')}` : ''}  (${x.why})`) : ['- no match: search the code yourself']), ...sure(files.words, terms), '');
   if (own.length) out.push('## Catalogue', ...own.map((r) => show(r, cat.name)), '');
+  if (tables.size) out.push(`Tables near this: ${cap([...tables], 8).join(', ').replace(',   and', ' and')}. For the code that changes one, what each method leaves out, its rules and other readers: node .ctx/ctx.mjs impact <table>`, '');
+  if (files.slice(0, 5).some((x) => /\.(html|[jt]sx|vue|s?css|less)$/.test(x.file) || (x.also || []).some((e) => /html|css/.test(e))) && cat.rows.some((r) => r.app === cat.name && r.file === 'components.md')) out.push('Screens: docs/catalog/components.md has the parts to use and the nearest screens to copy, styling.md the names for colours and sizes.', '');
   const n = neighbours(cat), direct = [...tables].flatMap((t) => readers(cat, t)).map(readerLine);
   out.push('## Other applications');
   if (cat.links.length) out.push(`Uses: ${n.uses.join(', ') || 'none found'}.`, `Used by: ${n.usedBy.join(', ') || 'none found'}.`, ...direct, ...via, ...other.map((r) => show(r, cat.name)));
@@ -179,8 +192,12 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
   return { out, files: files.length, own: own.length };
 }
 
-export function find(root, cat, facts, late, text) {
+// The glossary of this application and of the product, checked against the rules and against itself.
+export const glossary = (own, shared, cat) => checkTerms([...own.entries.filter((e) => e.page === 'glossary.md').map((e) => term(e, cat.name)), ...shared.entries.filter((e) => e.page === 'glossary.md').map((e) => term(e, ''))], cat, words);
+
+export function find(root, cat, facts, late, text, { own = { entries: [] }, shared = { entries: [] } } = {}) {
   const q = words(text), out = ['## Catalogue', ...cap(rank([...cat.rows, ...cat.links.filter((r) => /Events between|Tables read|Calls between/.test(r.section)).map((r) => ({ ...r, t: words(r.line) }))], q).map((r) => show(r, cat.name)), 20)]; if (out.length === 1) out.push('- nothing');
+  const terms = termsIn([...own.entries.map((e) => ({ e })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], q, cat.name); if (terms.length) out.unshift('## Words', ...lines(cat, terms), '');
   const rules = rank(facts.map((f) => ({ f, t: words(`${f.rule} ${f.words.join(' ')} ${f.applies.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f))); if (rules.length) out.push('', '## Rules that people confirmed', ...cap(rules, 8));
   // Exact text in this repo and in the repos next to it.
   const up = path.dirname(root), repos = [root, ...fs.readdirSync(up).map((d) => path.join(up, d)).filter((d) => d !== root && fs.existsSync(path.join(d, '.git')))], hits = [];
@@ -204,6 +221,15 @@ export function column(root, ix, cat, t, c) {
   const far = [...readers(cat, t).map((r) => { const l = reportsOf(cat, r.cells['Read by'], t); return `- **${r.cells['Read by']}** reads the table directly: ${r.cells.Files}${l.length ? ` (${l.join(', ')})` : ''}`; })], by = new Map(); for (const e of ends) for (const r of callers(cat, e.cells.Endpoint)) (by.get(r.cells['Called by']) || by.set(r.cells['Called by'], new Set()).get(r.cells['Called by'])).add(r.cells['Used in'] || r.cells.Files);
   for (const [a, s] of by) far.push(`- **${a}** gets it through the API: ${[...new Set([...s].flatMap((x) => x.split(', ')))].slice(0, 8).join(', ')}`);
   out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found'] : []), ...scope(cat, { short: true })])); return out;
+}
+
+// Everything about one table: its columns, the code that changes it, the rules, and who else reads it.
+export function table(cat, t) {
+  const own = cat.rows.filter((r) => r.app === cat.name && r.sub === t), of = (s) => own.filter((r) => r.section === s), c = of('Tables'); if (!c.length) return null;
+  const line = (r) => { const v = Object.values(r.cells).filter(Boolean); return `- ${v[0]}${v[1] ? `: ${v.slice(1, 3).join(': ')}` : ''}${r.cells['Leaves out'] ? `. LEAVES OUT ${r.cells['Leaves out']}` : ''}`; }, out = [`# Table ${t}`, '', `Page: docs/catalog/${c[0].at || c[0].file}`, '', '## Columns', ...cap(c.map((r) => `- ${r.cells.Column} (${[r.cells.Type, r.cells.Required && 'required', r.cells.Key, r.cells.Meaning, r.cells['Personal data or class']].filter(Boolean).join('; ')})`), 60)];
+  const code = of('Code that uses the table'), rules = of('Rules about the table'); if (code.length) out.push('', '## Code that uses it', ...cap(code.map(line), 25)); if (rules.length) out.push('', '## Business rules', ...rules.map((r) => `- ${r.cells.Id} ${r.cells.Rule}`));
+  const far = readers(cat, t).map((r) => { const l = reportsOf(cat, r.cells['Read by'], t); return `- **${r.cells['Read by']}** reads the table directly: ${r.cells.Files}${l.length ? ` (${l.join(', ')})` : ''}`; });
+  out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found that reads the table directly'] : []), ...scope(cat, { short: true })])); return out;
 }
 
 // What is known about these files, and who outside this repo depends on them.
