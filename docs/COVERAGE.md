@@ -19,7 +19,7 @@ Every page is made from code and settings. "Partly" says what is still missing.
 | Integration architecture | `product.md`: System overview. `application.md`: Systems outside. `flows.md`: what happens over several applications | Code, flows: AI tool and person | |
 | API dependencies | `product.md`: calls between applications with the screens or endpoints that use them | Code | How often a call is made needs traffic data |
 | Events and messaging | `events.md` with picture. `product.md`: events between applications | Code | |
-| External systems | `application.md`: Systems outside | Code, settings | Their contracts |
+| External systems | `application.md`: Systems outside. `external/<service>.md`: how to use it, what its errors mean, endpoints, contact | Code, settings. The file: the team that owns the service, or an OpenAPI file | Changes of a service nobody tells you about |
 | Database schema | `data.md`: picture, procedures, functions, triggers, views. `data/<table>.md`: columns, keys, the methods that change it and what they leave out, its rules | SQL, Liquibase, JPA, Hibernate and OFBiz XML, Entity Framework, Cassandra, MongoDB, or an export of the database | SQL that is put together in code |
 | Data dictionary | `data/<table>.md`: type, field in code, meaning, personal data or class. Meanings are kept in `glossary.md` | Type: code. Meaning and class: person, the AI tool suggests | |
 | Master and reference data | `data.md`: Reference values. Which application is the master: `decisions.md` | Code, person | |

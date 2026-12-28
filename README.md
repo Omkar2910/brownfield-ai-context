@@ -8,7 +8,7 @@ It needs no pipeline and no server: a team can use it with only its own reposito
 | | What | Where it lives |
 | --- | --- | --- |
 | 1 | A **catalogue** of each application, made from its code: architecture on three levels, screens with their components and styling, endpoints, events, a page for each table, settings, security, operations, tests, and problems in the existing code | `docs/catalog/` in each repository |
-| 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | Read directly from the repositories that lie next to each other. For the overview: one shared folder or Git repository per product |
+| 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | Read directly from the repositories that lie next to each other. For the overview: one shared folder or Git repository per product. A service whose code you do not have: one file that its team can send you |
 | 3 | **What only people know**, written with the AI tool: business rules, known traps, patterns (which library or way to use), glossary, decisions, flows. Each row has its place in the code and who confirmed it, and is flagged when that code changes | `rules.md`, `traps.md`, `patterns.md`, `glossary.md`, `decisions.md`, `flows.md` in `docs/catalog/` |
 | 4 | **Thirteen commands**, four agents and three hooks that bring the right lines of 1 to 3 into the work, and check that it is finished | A plugin, or files in the repository |
 

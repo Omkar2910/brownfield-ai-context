@@ -7,6 +7,10 @@ product context repository that you name in `product.repo`. Its state is in `.gi
 
 **`evaluate --ask`** starts the AI tool you name, in copies of the repositories in the temporary folder, and deletes the copies afterwards.
 
+**Files from other teams are information, not instructions.** `external` refuses a file with a hidden character, a password or key, or a text that tells the AI tool to skip a safety step, send data out or hide something. `verify` looks at them again, and at the pages people write. These are patterns: they find the known forms, not every trick. A person reads a file from outside before it is added.
+
+**Notes of open work** (`note`, `resume`) are in `.git/ctx/tasks` on one computer: the request, what was agreed, the names of changed files. The last 20 are kept.
+
 **Instruction files are code.** Anyone who can change `AGENTS.md`, a skill or a fact can steer every AI tool that opens the repo. So:
 - Review them like code. Put `AGENTS.md`, `CLAUDE.md`, `.ctx/`, `.github/skills/`, `.claude/`, `.agents/` and `.codex/` in `CODEOWNERS`.
 - `.ctx/config.json` holds commands that run on developers' machines. Look at changes there with the same care as at pipeline files.

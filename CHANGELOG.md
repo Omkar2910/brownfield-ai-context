@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0-beta.6
+
+Wider: services of other teams, work over several days, safety.
+
+- **`share`** writes a file for the teams that call an application, made from its code: endpoints, events, how to use it, what its errors mean, who to ask. **`external`** adds such a file, or an OpenAPI or RAML file, to the applications that call it. It says what changed since the last copy and which calls no longer fit. The lookup then answers with it.
+- **`note` and `resume`:** what was agreed for a piece of work is kept on the computer, and a new chat goes on with it. In Claude Code the start hook reminds of it after the chat was shortened.
+- **`feature "POST /orders"`** shows one feature from the endpoint to the tables: steps, rules, events, tests and callers.
+- **Safety:** more forms of keys, passwords and hidden instructions are found, also in the pages people write and in files from other teams. A file from outside with one of them is refused.
+- **`evaluate`** writes its result into the readiness page. **`evaluate --ask`**: the copy without the kit no longer shows traces of the kit.
+- **Clearer answers:** `impact` on files without users still names the tables of the application that others read. `ctx-explain` looks for every cause, not only the first.
+
 ## 5.0.0-beta.5
 
 See and measure.

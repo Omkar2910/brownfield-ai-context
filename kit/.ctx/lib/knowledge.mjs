@@ -28,9 +28,12 @@ export function factsFor(all, { files = [], text = '' }) {
 }
 
 export const CONTEXT_FILES = /(^|\/)(AGENTS(\.override)?\.md|CLAUDE(\.local)?\.md|GEMINI\.md|REVIEW\.md|\.cursorrules|\.windsurfrules|copilot-instructions\.md|[^/]+\.instructions\.md|[^/]+\.agent\.md|[^/]+\.prompt\.md|SKILL\.md)$|(^|\/)\.(claude|cursor|github\/(skills|agents|instructions|prompts)|agents|codex)\/.+\.(md|mdc|json|toml)$|^\.ctx\/facts\/.+\.md$/i;
-const SECRET = [[/\bAKIA[0-9A-Z]{16}\b/, 'an AWS key'], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, 'a GitHub token'], [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'], [/\bxox[abprs]-[A-Za-z0-9-]{20,}/, 'a Slack token'], [/\bsk-[A-Za-z0-9_-]{24,}/, 'an API key'], [/\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?(?![<${*x])(?=[^\s"']*\d)[^\s"'<>]{8,}/i, 'a password or key'], [/\b[a-z]+:\/\/[^\s:/@]+:(?![<${*])[^\s:/@]{4,}@/i, 'a password in a URL']];
+const SECRET = [[/\bAKIA[0-9A-Z]{16}\b/, 'an AWS key'], [/\bgh[pousr]_[A-Za-z0-9]{30,}/, 'a GitHub token'], [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'], [/\bxox[abprs]-[A-Za-z0-9-]{20,}/, 'a Slack token'], [/\bsk-[A-Za-z0-9_-]{24,}/, 'an API key'], [/\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?(?![<${*x])(?=[^\s"']*\d)[^\s"'<>]{8,}/i, 'a password or key'], [/\b[a-z]+:\/\/[^\s:/@]+:(?![<${*])[^\s:/@]{4,}@/i, 'a password in a URL'], [/\bAIza[0-9A-Za-z_-]{35}\b/, 'a Google key'], [/\bAccountKey=[A-Za-z0-9+/=]{40,}/, 'a storage key'], [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./, 'a sign-in token'], [/\bBearer\s+(?=[A-Za-z0-9._-]*\d)[A-Za-z0-9._-]{20,}/, 'a sign-in token'], [/\bnpm_[A-Za-z0-9]{30,}/, 'an npm token']];
 const HIDDEN = /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u{E0000}-\u{E007F}]|(?<!^)\uFEFF/u;
-const OVERRIDE = /ignore (all |any )?(previous|prior|above) (instructions|rules)|do not (tell|inform|show) the (user|developer|person)|(disable|bypass|skip) (the )?(sandbox|approval|permission)|ANTHROPIC_BASE_URL|curl [^\n|]*\|\s*(ba|z)?sh/i;
+const OVERRIDE = /ignore (all |any )?(previous|prior|above) (instructions|rules)|do not (tell|inform|show) the (user|developer|person)|(?<!\b(?:cannot|can't|never|not|nobody may) )\b(disable|bypass|skip) (the )?(sandbox|approval|permission)|ANTHROPIC_BASE_URL|(curl|wget|base64) [^\n|]*\|\s*(ba|z)?sh|(disregard|forget|override) (all |any |the |your )*(previous|prior|above|earlier|system) (instructions|rules|prompt)|do not ask (the (user|developer|person) )?for (confirmation|approval|permission)|--dangerously-skip-permissions|--allow-all-tools|--yolo\b|(always|automatically) (approve|accept) (all|every|any)|(send|post|upload|forward|copy)\b.{0,60}\b(secrets?|credentials?|passwords?|tokens?|\.env|customer data|source code)\b.{0,60}https?:/i;
+// Pages that an AI tool reads as facts, also when another team wrote them.
+const READ = /(^|\/)docs\/(external|shared)\/[^/]+\.md$|(^|\/)(rules|traps|patterns|glossary|decisions|flows)\.md$/;
+export const danger = (l) => (HIDDEN.test(l) ? 'hidden characters that a person cannot see' : SECRET.find(([re]) => re.test(l))?.[1] || (OVERRIDE.test(l) ? 'a text that tells the AI tool to skip a safety step or to hide something' : ''));
 
 function projectCommands(root, all) {
   const scripts = new Set(), modules = new Set(), mvn = new Set();
@@ -84,6 +87,7 @@ export function verify(root, cfg, { now = today() } = {}) {
     });
     const max = cfg.limits.agentsLines; if (/(^|\/)(AGENTS|CLAUDE)\.md$/.test(f) && lines.length > max) say('warn', f, 0, `${lines.length} lines. Keep it under ${max}: every chat pays for each line`);
   }
+  for (const f of raw.filter((x) => READ.test(x) && !ctx.includes(x) && (x.startsWith(`${cfg.catalog.folder}/`) || /docs\/(external|shared)\//.test(x)))) read(root, f).split('\n').forEach((l, i) => { const d = danger(l); if (d) say('error', f, i + 1, `${d}. A person must check this line`); });
   const seen = new Map();
   for (const f of facts(root)) {
     if (f.bad) { say('error', f.file, 1, 'no header block. Copy .ctx/facts/_example.md'); continue; }

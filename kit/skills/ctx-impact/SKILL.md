@@ -12,8 +12,8 @@ No `.ctx` folder in the repository? Then it does not use the kit yet. Search the
 
    | What changes | Command |
    |---|---|
-   | A table | `node .ctx/ctx.mjs impact <table>`: columns, methods that change it, rules, other readers |
-   | A column | `impact <table.column>`: code, API, database logic, reports, other applications |
+   | A table | Always by its name, not only by its files: `node .ctx/ctx.mjs impact <table>`: columns, methods that change it, rules, other readers |
+   | A column | The same for its table, and `impact <table.column>`: code, API, database logic, reports, other applications |
    | A class, endpoint or event | `impact <file>` of the class that holds it |
    | A library or framework | `docs/catalog/application.md`, "Libraries", then `find <name>` in all applications |
 

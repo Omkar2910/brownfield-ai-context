@@ -5,7 +5,7 @@ import path from 'node:path';
 import * as R from './lib/repo.mjs';
 import { buildIndex, history } from './lib/index.mjs';
 import { impact, fold } from './lib/impact.mjs';
-import { endpointsReaching } from './lib/map.mjs';
+import { endpointsReaching, pathMatch } from './lib/map.mjs';
 import { scan, libraries } from './lib/scan.mjs';
 import { pages, MADE, RULES, WRITTEN } from './lib/pages.mjs';
 import { product, putInto, publish, create, sources } from './lib/shared.mjs';
@@ -19,6 +19,9 @@ import * as L from './lib/lookup.mjs';
 import * as K from './lib/knowledge.mjs';
 import * as G from './lib/gate.mjs';
 import * as B from './lib/rules.mjs';
+import * as E from './lib/external.mjs';
+import * as T from './lib/task.mjs';
+import { choose, feature } from './lib/feature.mjs';
 import * as M from './lib/measure.mjs';
 import * as D from './lib/daily.mjs';
 import { ways, draft, draftTable, added, techs } from './lib/ways.mjs';
@@ -29,12 +32,15 @@ While you work
   start <file|-|"text">   rules, likely files, catalogue lines and other applications for a piece of work
   start ... --bug         the same, with the last changes of the likely files
   find <words>            search the catalogue of all applications, the rules and the code on this computer
+  feature <endpoint>      one feature from the endpoint to the tables: steps, rules, events, tests, who calls it. Words also work
   impact [files]          what else is involved, and what to retest (no files: your current change)
   impact <table>          its columns, the code that changes it, the rules, and who else reads it
   impact <table.column>   where a column ends up: code, API, database logic, reports, other applications
   check [--full]          run the checks and related tests for your change, update the catalogue, record the result
   check -- <command>      run your own command and record the result
   check --before -- <c>   bug: does your new test fail on the old code? Runs it on the starting commit
+  note <text>             remember for this piece of work: an answer, a decision, a finished step
+  resume [title]          go on in a new chat: the request, what was agreed, the changed files
   names <kind> "<text>"   branch and title of the pull request, as the team has agreed (feature, bug, hotfix, refactoring)
   done <file|->           is it finished? Needs AC lines with proof, and says what is missing
 
@@ -48,6 +54,8 @@ The context itself
   verify                  is the context still true? Fails when it does not fit the code
   rules                   business rules: how many are confirmed, and where the code decides something no rule cites
   rules <file|folder>     the places there that refuse, check, calculate or change a state
+  share                   write docs/shared/<application>.md: what teams that call this application need to know
+  external [file|folder]  add or renew the shared file of another team's service, or an OpenAPI file. Without a name: list and renew all
   patterns                which library or technique the code uses for each purpose, as a draft for patterns.md
   report [--days <n>]     what was used on this computer: lookups, skills, pages, hooks, errors, finished work
   evaluate [n]            the last n finished changes again: does the lookup name the files that were changed?
@@ -65,7 +73,7 @@ With a pipeline (optional)
 
 const argv = process.argv.slice(2), dd0 = argv.shift(), cmd = dd0 === 'save' ? 'rules' : dd0; if (dd0 === 'save') argv.unshift('--save'); const dd = argv.indexOf('--');
 const custom = dd >= 0 ? argv.splice(dd).slice(1).join(' ') : '';
-const take = (n) => (argv.indexOf(n) >= 0 ? argv.splice(argv.indexOf(n), 2)[1] : null), into = take('--into'), fresh = take('--new'), by = take('--by'), ask_ = take('--ask'), days_ = take('--days'), join_ = argv.includes('--join');
+const take = (n) => (argv.indexOf(n) >= 0 ? argv.splice(argv.indexOf(n), 2)[1] : null), into = take('--into'), fresh = take('--new'), by = take('--by'), ask_ = take('--ask'), take_name = take('--name'), days_ = take('--days'), join_ = argv.includes('--join');
 const flags = new Set(argv.filter((a) => a.startsWith('--'))), args = argv.filter((a) => !a.startsWith('--'));
 const say = (...a) => console.log(...a);
 const text = () => { const a = args.join(' '); if (a === '-') return fs.readFileSync(0, 'utf8'); if (args.length === 1 && fs.existsSync(a) && fs.statSync(a).isFile()) return fs.readFileSync(a, 'utf8'); return a; };
@@ -112,6 +120,7 @@ function main() {
     if (cfg.plans && r.ask) r.out.push(`Plans are kept in ${cfg.plans === 'openspec' ? 'openspec/, as an OpenSpec change' : cfg.plans}`);
     if (older) p.note = `${p.note ? `${p.note} ` : ''}${older}`;
     if (old.length) p.note = `${p.note ? `${p.note} ` : ''}The saved pages ${old.join(', ')} are behind the code. The lines above are from the code as it is now. "check" or "catalog" saves them.`;
+    const kept_ = T.begin(root, t, R.baseCommit(root, cfg, {}) || head, r.out); if (kept_) r.out.push('', `This work was begun before, with ${kept_} notes. Read them: node .ctx/ctx.mjs resume`);
     const src = p.dir ? sources(p.dir) : {}, far = L.neighbours(cat), stale = Object.entries(src).filter(([a, v]) => !p.live[a] && a !== cfg.application.name && Date.now() - Date.parse(v.date) > 30 * 864e5 && [...far.uses, ...far.usedBy].some((l) => l.startsWith(`${a} `))).map(([a, v]) => `${a} (${v.date})`); if (stale.length) p.note = `${p.note ? `${p.note} ` : ''}Copied more than 30 days ago: ${stale.join(', ')}. Check the code there, or run "refresh" with those repositories open.`;
     return print([`# Context for: ${title}`, '', ...r.out, ...(saved('application.md') ? [] : ['', 'This repository has no catalogue yet. Make it with: node .ctx/ctx.mjs catalog']), ...(p.note ? ['', `Note: ${p.note}`] : []), '', 'These are pointers. Read the code itself. More: node .ctx/ctx.mjs find <words>, or impact <files>'], { title, files: r.files, weak: r.out.some((l) => l.startsWith('WEAK MATCH')) || undefined, missing: r.out.some((l) => l.startsWith('MISSING')) || undefined });
   }
@@ -119,7 +128,7 @@ function main() {
   if (cmd === 'impact') {
     const x = ix(), h = history(root, cfg), p = shared(), cat = L.catalogue(root, cfg, p, now()), out = [], w = mine();
     const reach = (files) => { const e = endpointsReaching(x, files).filter((o) => !files.includes(o.file)); if (e.length) out.push('', '## Endpoints that can lead here (possible, not proven)', ...e.slice(0, 5).map((o) => { const s = x.files[o.file].serves; return `- ${o.file}  ${s[0][0]} ${s[0][1]}${s.length > 1 ? ` and ${s.length - 1} more` : ''}`; })); };
-    const known = (files) => { const a = L.about(root, x, cat, files, cfg); if (a.rules.length) out.push('', '## Business rules in these files', ...a.rules); const n = W.forFiles(w, files, (f) => x.files[f]?.decl || []).filter((e) => !/^done/i.test(e.status)); if (n.length) out.push('', '## Known traps, decisions and flows for these files', ...n.slice(0, 12).map((e) => W.entryLine(e))); if (a.lines.length) out.push('', '## Catalogue', ...a.lines); reach(files); out.push('', '## Other applications', ...(a.out.length ? a.out : cat.links.length ? ['- no user of these files found'] : []), ...L.scope(cat, { short: true }), ...(p.note ? [`Note: ${p.note}`] : [])); if (a.again.length) out.push('', '## Retest there', ...a.again); };
+    const known = (files) => { const a = L.about(root, x, cat, files, cfg); if (a.rules.length) out.push('', '## Business rules in these files', ...a.rules); const n = W.forFiles(w, files, (f) => x.files[f]?.decl || []).filter((e) => !/^done/i.test(e.status)); if (n.length) out.push('', '## Known traps, decisions and flows for these files', ...n.slice(0, 12).map((e) => W.entryLine(e))); if (a.lines.length) out.push('', '## Catalogue', ...a.lines); reach(files); out.push('', '## Other applications', ...(a.out.length ? a.out : cat.links.length ? ['- no user of these files found', ...L.readHere(cat)] : []), ...L.scope(cat, { short: true }), ...(p.note ? [`Note: ${p.note}`] : [])); if (a.again.length) out.push('', '## Retest there', ...a.again); };
     const col = args.length === 1 && !R.exists(root, args[0]) && args[0].toLowerCase().match(/^(\w+)\.(\w+)$/), trace = col && L.column(root, x, cat, col[1], col[2]); if (trace) return print(trace, { files: 1 }); const one = args.length === 1 && !R.exists(root, args[0]) && L.table(cat, args[0].toLowerCase()); if (one) return print(one, { files: 1 });
     if (args.length) {
       const files = args.map((f) => path.relative(root, path.resolve(f)).split(path.sep).join('/')); for (const f of files) if (!x.all.includes(f)) out.push(`(not a known file: ${f})`);
@@ -149,12 +158,37 @@ function main() {
   if (cmd === 'done') {
     const pg = made(), r = G.done(root, cfg, ix(), history(root, cfg), cross(pg), text()); log({ ready: r.ready, refused: r.no.length });
     if (!r.ready) { say(`NOT FINISHED. ${r.no.length} to fix:`); r.no.forEach((n) => say(`- ${n}`)); if (r.rv.look?.length) { say('Also worth a look:'); r.rv.look.slice(0, 6).forEach((i) => say(`- ${i.file}  (${i.why[0]})`)); } process.exitCode = 1; return; }
-    const nm = D.names(cfg, r.rep.kind, G.loadState(root).ticket || ''), bn = D.branchNote(root, cfg, r.rep.kind); if (bn) r.notes.push(bn);
+    T.close(root); const nm = D.names(cfg, r.rep.kind, G.loadState(root).ticket || ''), bn = D.branchNote(root, cfg, r.rep.kind); if (bn) r.notes.push(bn);
     say(`READY FOR REVIEW${r.notTested ? ', BUT NOT TESTED. Tell the person first' : ''}. Text for the pull request:\n${nm ? `\nTitle: ${nm.title}\n` : ''}\n### Checks`);
     r.rep.ac.forEach((a) => say(`- ${a.text}: ${a.proof}`)); r.checks.forEach((c) => say(`- ${c.ok ? 'Passed' : 'Not passing'}: \`${c.run.slice(0, 160)}\`${c.tests != null ? ` (${c.tests} tests)` : ''}`));
     if (r.rep.assumed.length) { say('\n### Please confirm'); r.rep.assumed.forEach((a) => say(`- ${a}`)); }
     if (r.notes.length || r.rep.approved) { say('\n### Look at this first'); r.notes.forEach((n) => say(`- ${n}`)); if (r.rep.approved) say(`- Agreed before the change: ${r.rep.approved}`); if (r.rep.reviewed) say(`- Fresh review: ${r.rep.reviewed}`); }
     return;
+  }
+  if (cmd === 'note') { const s = text(); if (!s.trim()) throw new Error('Give the text of the note.'); const t = T.note(root, s); return say(`Noted for "${t.title}" (${t.notes.length}).`); }
+  if (cmd === 'resume') return print(T.resume(root, args.join(' ')));
+  if (cmd === 'share') {
+    const r = E.share(root, cfg, now(), { now: K.today() }), f = path.relative(root, r.file).split(path.sep).join('/'); say(`${r.changed ? 'Written' : 'Already up to date'}: ${f}`);
+    if (r.open.length) say(`Still open, a person of this team fills it in: ${r.open.join(', ')}.`); return say('Read it before you give it to others. It has the endpoints, events, types and access rights, and what people wrote. It has no tables, no classes and no weak places.');
+  }
+  if (cmd === 'external') {
+    const p = shared(), have = E.externals(root, p); if (!args.length && !Object.keys(have).length) return say(`No services of other teams yet. Add one: external <file or folder of the owner>. They are kept in ${path.relative(root, E.place(root, p)) || '.'}.`);
+    const todo = args.length ? args.map((a) => [a, take_name]) : Object.entries(have).filter(([, e]) => e.from && fs.existsSync(path.resolve(root, e.from))).map(([n, e]) => [path.resolve(root, e.from), n]);
+    if (!args.length) for (const [n, e] of Object.entries(have)) say(`${E.stateOf(n, e)}, owner ${e.owner || 'not known'}${e.from && fs.existsSync(path.resolve(root, e.from)) ? '' : '. Its source is not on this computer: ask the owner for a new file'}`);
+    for (const [src, name] of todo) {
+      const r = E.add(root, p, src, { name, now: K.today() }); if (r.isNew || r.changes.length) say(`${r.isNew ? 'Added' : 'Renewed'} ${r.id}: ${path.relative(root, r.file).split(path.sep).join('/')}`); else if (args.length) say(`${r.id} is already up to date.`);
+      const cat = L.catalogue(root, cfg, p, now()), calls = cat.links.filter((l) => l.section === 'Calls between applications' && l.cells.Of === r.id && l.cells['Called by'] === cfg.application.name), mineCalls = cat.rows.filter((x) => x.app === cfg.application.name && x.section === 'Calls it makes');
+      if (r.isNew && calls.length) say(`Called from here: ${[...new Set(calls.map((l) => l.cells.Endpoint))].slice(0, 8).join(', ')}`);
+      for (const c of r.changes) { const [v, u] = c.name.split(' '), at = c.section === 'Endpoints' && c.kind !== 'new' ? mineCalls.filter((x) => { const [a, b] = x.cells.Call.split(' '); return (a === v || a === 'ANY') && pathMatch(b, u || '') > 0; }).map((x) => x.cells.File) : []; say(`- ${c.kind} ${c.section}: ${c.name}${c.kind === 'CHANGED' ? ` (before: ${c.was || '-'}; now: ${c.now || '-'})` : ''}${at.length ? `. CALLED HERE: ${[...new Set(at)].join(', ')}` : ''}`); }
+    }
+    return;
+  }
+  if (cmd === 'feature') {
+    const q = args.join(' '); if (!q) throw new Error('Give an endpoint, such as "POST /orders/{id}/cancel", or words of its name.'); const o = look(), l = choose(o, q); if (!l.length) return say(`No endpoint fits "${q}". See ${cfg.catalog.folder}/api.md, or "start" with the words.`);
+    if (l.length > 1) return say([`Several fit. Name one:`, ...l.slice(0, 15).map((e) => `- ${e.verb} ${e.path}  (${e.name}, ${e.file.split('/').pop()})`), ...(l.length > 15 ? [`and ${l.length - 15} more`] : [])].join('\n'));
+    const e = l[0], p = shared(), cat = L.catalogue(root, cfg, p, now()), r = feature(o, e, (f) => R.read(root, f), { rules: B.load(root, cfg).rules, tests: ix().all.filter(R.isTest) }), who = L.callers(cat, `${e.verb} ${e.path}`);
+    return print([`# ${e.verb} ${e.path}`, '', ...(e.takes ? [`Takes: ${e.takes}`] : []), ...(e.returns ? [`Returns: ${e.returns}`] : []), ...(e.access ? [`Access: ${e.access}`] : []), '', '## Way through the code', ...(r.found ? r.steps.map((s) => `${'  '.repeat(s.depth)}- ${s.f}:${s.m.from} ${s.m.name}`) : [`- ${e.file}, ${e.name}. The steps after it could not be read`]),
+      '', '## What it changes', ...(r.tables.length ? r.tables.map((t) => `- ${t}`) : ['- no change of a table found on this way']), ...(r.events.length ? [`- sends ${r.events.join(', ')}`] : []), '', '## Rules on the way', ...(r.rules.length ? r.rules.map(L.ruleLine) : ['- none is written down for these methods']), '', '## Tests', ...(r.tests.length ? r.tests.map((t) => `- ${t}`) : ['- no test names this endpoint']), '', '## Called by', ...(who.length ? who.map((c) => `- **${c.cells['Called by']}**: ${c.cells.File || c.cells.Files || ''}${c.cells['Used in'] ? `, used in ${c.cells['Used in']}` : ''}`) : ['- no caller found']), ...L.scope(cat, { short: true }), '', 'Read from names and calls in the code. A step through an interface, a queue or a setting can be missing. Open the files.'], { q });
   }
   if (cmd === 'names') { const [k, ...t] = args, n = D.names(cfg, k, t.join(' ')); if (!k) throw new Error('Give the kind of work: names feature "4711 Export the list"'); return say(n ? `Branch: ${n.branch}\nTitle:  ${n.title}` : 'No names are agreed in this repository. Look at the last merged branches and do the same. To agree on names: "names" in .ctx/config.json, for example "standard".'); }
   if (cmd === 'health') { const x = ix(), l = D.hot(root, x.all); return print(l.length ? ['Large files that were changed often in the last year of work, the most expensive first:', '', '| File | Lines | Changes | Named in a test |', '|---|---|---|---|', ...l.map((h) => `| ${h.f} | ${h.lines} | ${h.n} | ${h.test ? 'yes' : 'no'} |`), '', `More: ${cfg.catalog.folder}/health.md, security.md and testing.md.`] : ['No large file changes often, or the history of this copy is cut short. Use the lists in health.md.'], { files: l.length }); }
@@ -198,7 +232,7 @@ function main() {
   if (cmd === 'readiness') {
     const o = look(); o.linked = !!(shared().dir || Object.keys(shared().live).length); const v = verifyAll(), list = V.topics(o, v.w, v.b, cfg, root, { ...v.pg, ...Object.fromEntries(WRITTEN.filter((f) => saved(f)).map((f) => [f, saved(f)])) }, v);
     if (flags.has('--numbers')) return say(list.map((t) => `${t.name}\t${t.rating}`).join('\n'));
-    const s = V.readyPage(root, cfg, o, list, v.b, v.w, v.pg, v, K.today()); fs.mkdirSync(path.join(root, cfg.catalog.folder), { recursive: true }); fs.writeFileSync(path.join(root, cfg.catalog.folder, 'readiness.md'), s);
+    const ev = M.readLog(root).filter((x) => x.cmd === 'evaluate' && x.n >= 10).at(-1), found = ev ? `Lookup test of ${ev.at.slice(0, 10)}: at least one right file for ${ev.hit} of the last ${ev.n} finished changes.` : 'Lookup test: not run yet. `node .ctx/ctx.mjs evaluate` counts how often the lookup names the files that were really changed.', s = V.readyPage(root, cfg, o, list, v.b, v.w, v.pg, v, K.today()).replace(/^(\*\*.*\n)/m, `$1\n${found}\n`); fs.mkdirSync(path.join(root, cfg.catalog.folder), { recursive: true }); fs.writeFileSync(path.join(root, cfg.catalog.folder, 'readiness.md'), s);
     say(s.split('\n').find((l) => l.startsWith('**')).replace(/\*\*/g, '')); list.forEach((t) => say(`${t.rating}  ${t.name.padEnd(24)}${t.ev.filter((e) => !e[1]).map((e) => e[0]).join(', ') || (t.seen ? '' : 'a person has to check the pages')}`)); return say(`Written: ${cfg.catalog.folder}/readiness.md`);
   }
   if (cmd === 'review') {
@@ -225,6 +259,7 @@ function main() {
 function hook(root, cfg) {
   try {
     const i = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'), session = i.session_id || i.sessionId || 'none', st = G.loadState(root), seen = st.hooks?.session === session ? st.hooks : { session };
+    if (args[0] === 'compact') { const t = T.current(root); if (t && Date.now() - Date.parse(t.last) < 2 * 864e5) { M.note(root, { cmd: 'hook', what: 'compact', spoke: true }); say(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `The chat was shortened. Open work here: "${t.title}". What was agreed and done: node .ctx/ctx.mjs resume` } })); } return; }
     if (args[0] === 'edit') {
       const tool = i.tool_name || i.toolName || ''; let a = i.tool_input || i.toolArgs || {}; if (typeof a === 'string') try { a = JSON.parse(a); } catch { a = {}; }
       if (!/edit|write|create|replace|insert|patch/i.test(tool)) return; const f = a.file_path || a.filePath || a.path || ''; if (f && !R.isCode(f)) return;

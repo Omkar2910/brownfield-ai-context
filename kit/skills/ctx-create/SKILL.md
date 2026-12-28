@@ -62,6 +62,20 @@ with what it offers, uses and owns. It is not a copy of the pages.
 - The patterns list and the words of the business belong there: one list for the whole product. Each repository keeps only what is different in it.
 - Traps, decisions and flows that belong to several applications go into files with the same names in that folder.
 
+## Services of other teams
+A service that the applications call, but whose code nobody here has, gets one file: what it offers, how to use it, what its errors mean, who to ask.
+
+**You own the service.** `node .ctx/ctx.mjs share` writes `docs/shared/<application>.md` from the code. The endpoints and events are filled in. Go through "How to use it" and "When it fails" with the person: suggest rows from the sign-in, the limits and the errors in the code, with choices.
+Ask for the contact. "Checked by the owner" gets the name and date of the person who read it, never yours. Then the person sends the file or its link. `share` again after a change keeps what people wrote.
+
+**You call the service.** `node .ctx/ctx.mjs external <file or folder>` takes over a shared file, or an OpenAPI or RAML file. It refuses a file with a hidden instruction or a password: tell the person which line.
+It says what changed since the last copy, and which of your calls no longer fit. `external` alone lists all, with their age, and renews those whose source can still be reached.
+
+**There is only a PDF, a wiki page or a mail.** Write the file yourself in the same form, from this text only: copy `docs/shared/` of any application as the pattern, or make these: `# <service>: for teams that use it`, a table (Field, Value) with What it is for, Owner, Contact, Version, Made from, Date and "Checked by the owner" = no, then `## How to use it` (Topic, What to do, Status), `## When it fails` (Sign, What it means, What the caller does, Status), `## Endpoints` (Endpoint, Takes, Returns, Access).
+Status is where it stands in the text, such as "guide, page 4". What the text does not say stays empty. Show it to the person, then add it with `external`.
+
+The files are kept once: in `external/` of the product context when there is one, else in `docs/external/` of the application that calls the service.
+
 ## From an older kit
 `docs/context` and `.ai-kit` come from version 4. Nothing is thrown away:
 1. Read the pages in `docs/context`. What the generated pages already say: leave it out. A rule goes to `rules.md`, a trap to `traps.md`, a word to `glossary.md`, a reason to `decisions.md`, a sequence to `flows.md`. Each with its place in the code. Status `confirmed` only when the old page names who said so.

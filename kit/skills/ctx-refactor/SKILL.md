@@ -15,7 +15,7 @@ Follow the seven steps in `../ctx-story/SKILL.md`: read it now. This is differen
 3. **Cut it into steps.** Each step leaves a working application, can be merged alone, and is small enough to review in one sitting. Show the list and ask for a yes when there is more than one.
    An upgrade: the ecosystem's own migration tool first, such as OpenRewrite, `ng update` or the .NET Upgrade Assistant. Read the official notes for each version you pass. One large version at a time.
    A replacement: new way beside the old one, move the callers one group after another, remove the old one last.
-4. **One step**, then `check`. The recorded tests pass unchanged. A test had to be changed? Then the behaviour changed: stop and ask.
+4. **One step**, then `check`, then `node .ctx/ctx.mjs note "Step 2 of 5 is done: …"`. In a new chat `resume` shows where it stands. The recorded tests pass unchanged. A test had to be changed? Then the behaviour changed: stop and ask.
 5. **Hand over** with `KIND refactoring`, `KIND upgrade` or `KIND security`. List the remaining steps. The item is only `done` in `traps.md` when its "Done when" is true. Otherwise write how far it is.
 
 A new way that everybody should follow from now on is a row in `patterns.md`, with the old way under `Not`.

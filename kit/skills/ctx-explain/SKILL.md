@@ -11,6 +11,8 @@ No `.ctx` folder in the repository? Then it does not use the kit yet. Answer fro
 2. Follow the code from where it enters (screen, endpoint, event, job) to where it ends (table, event, answer). Open each file. Do not stop at the first
    match, and do not use the catalogue as proof: it only shows where to look.
    For a screen, `docs/catalog/screens.md` has its files, fields and calls. A flow in `flows.md` gives you the order of steps, not the proof.
+   One endpoint, screen or event from start to end: `node .ctx/ctx.mjs feature "POST /orders"` prints its steps, tables, rules, events and tests.
+   **"Why does this happen" can have more than one cause.** Go through every rule and trap that the lookup printed, and through each place on the path that refuses or stops. Say which of them can cause it, not only the first that fits.
 3. Other applications in the path: use the lines under "Other applications". If their code is not on this computer, say that this part was not read.
 
 Answer in this order:

@@ -1,5 +1,6 @@
 // The lookups. They read the Markdown catalogue, the confirmed rules and the code, and print a few lines instead of whole files.
 import fs from 'node:fs';
+import { externals, stateOf, HOW } from './external.mjs';
 import path from 'node:path';
 import { git, read, isTest, isCode, matchAny } from './repo.mjs';
 import { functionAt } from './scan.mjs';
@@ -33,19 +34,20 @@ export function catalogue(root, cfg, product, fresh) {
   for (const f of PAGE_FILES) { const s = fresh && MADE.includes(f) ? fresh[f] : wholeIn(dir, f); if (s) for (const [at, x] of Object.entries(cut(f, s))) for (const r of rows(name, f, x)) if (r.section !== 'More of this page') out.push(at === f ? r : { ...r, at }); }
   const own = out.length, live = Object.entries(product?.live || {}); if (own) apps[name] = [...out];
   if (product?.dir) { Object.assign(apps, { ...readApps(path.join(product.dir, 'catalog')), ...apps }); for (const f of WRITTEN) { const p = path.join(product.dir, f); if (fs.existsSync(p)) out.push(...rows('product', f, fs.readFileSync(p, 'utf8'))); } }
+  const ext = externals(root, product); for (const [a, x] of Object.entries(ext)) if (!apps[a]) apps[a] = x.rows;
   for (const [a, x] of live) apps[a] = readApp(a, x.folder);
   for (const [a, r] of Object.entries(apps)) if (a !== name) out.push(...r);
-  if (live.length || (product?.dir && fresh)) links = rows('product', 'product.md', productPage('product', apps)); else if (product?.dir && fs.existsSync(path.join(product.dir, 'product.md'))) links = rows('product', 'product.md', wholeIn(product.dir, 'product.md'));
+  if (live.length || Object.keys(ext).length || (product?.dir && fresh)) links = rows('product', 'product.md', productPage('product', apps)); else if (product?.dir && fs.existsSync(path.join(product.dir, 'product.md'))) links = rows('product', 'product.md', wholeIn(product.dir, 'product.md'));
   for (const r of out) r.t = [...words(r.sub), ...words(r.line)];
-  const open = live.map(([a]) => a), copied = Object.keys(apps).filter((a) => a !== name && !open.includes(a)), missing = (cfg.product?.applications || []).filter((a) => a !== name && !apps[a]);
-  return { name, rows: out, own, links, open, copied, missing };
+  const open = live.map(([a]) => a), services = Object.entries(ext).filter(([a]) => !open.includes(a)).map(([a, x]) => stateOf(a, x)), copied = Object.keys(apps).filter((a) => a !== name && !open.includes(a) && !ext[a]), missing = (cfg.product?.applications || []).filter((a) => a !== name && !apps[a]);
+  return { name, rows: out, own, links, open, copied, missing, services };
 }
 // Which applications an answer covers. Without this, "nothing found" is read as "nobody uses it".
 export function scope(cat, { short = false } = {}) {
-  const n = cat.open.length + cat.copied.length, few = (l) => (l.length > 12 ? `${l.slice(0, 12).join(', ')} and ${l.length - 12} more` : l.join(', ')), out = [];
+  const own = cat.services || [], n = cat.open.length + cat.copied.length + own.length, few = (l) => (l.length > 12 ? `${l.slice(0, 12).join(', ')} and ${l.length - 12} more` : l.join(', ')), out = [];
   if (!n) out.push('No other application is known here: none is open next to this one, and there is no product context. Who else uses this is NOT known. Open the other repositories next to this one, or ask the person which applications use it.');
-  else if (short) out.push(`Looked at ${n} other application${n > 1 ? 's' : ''}: ${few([...cat.open, ...cat.copied])}. An application that is not in this list was not looked at.`);
-  else { if (cat.open.length) out.push(`Open on this computer: ${few(cat.open)}.`); if (cat.copied.length) out.push(`Known only by their connections, their code is not on this computer: ${few(cat.copied)}.`); }
+  else if (short) out.push(`Looked at ${n} other application${n > 1 ? 's' : ''}: ${few([...cat.open, ...cat.copied, ...own])}. An application that is not in this list was not looked at.`);
+  else { if (cat.open.length) out.push(`Open on this computer: ${few(cat.open)}.`); if (cat.copied.length) out.push(`Known only by their connections, their code is not on this computer: ${few(cat.copied)}.`); if (own.length) out.push(`Services of other teams, known by their shared file: ${few(own)}.`); }
   if (cat.missing.length) out.push(`MISSING here, nothing is known about them: ${few(cat.missing)}. Ask the person before you say that nobody else is affected.`);
   return out;
 }
@@ -63,6 +65,8 @@ export function neighbours(cat) {
 }
 export const readers = (cat, table) => cat.links.filter((r) => r.section === 'Tables read by another application' && r.cells['Owned by'] === cat.name && r.cells.Table === table);
 export const callers = (cat, endpoint) => cat.links.filter((r) => r.section === 'Calls between applications' && r.cells.Of === cat.name && r.cells.Endpoint === endpoint);
+// Said when the asked files have no user: the table can still have readers, and its class was perhaps not among the files.
+export const readHere = (cat) => { const t = [...new Set(cat.links.filter((r) => r.section === 'Tables read by another application' && r.cells['Owned by'] === cat.name).map((r) => r.cells.Table))]; return t.length ? [`  But other applications read these tables of this one directly: ${t.slice(0, 8).join(', ')}${t.length > 8 ? ` and ${t.length - 8} more` : ''}. Is your change about one of them? Ask for it by name: impact <table>`] : []; };
 const readerLine = (r) => `- table ${r.cells.Table} is read directly by **${r.cells['Read by']}**: ${r.cells.Files}`;
 
 // From the words of the request to code in this repo, through the contract of another application:
@@ -168,7 +172,7 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
   const via = throughContracts(root, ix, cat, all), terms = termsIn([...mineW.entries.map((e) => ({ e })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], q, cat.name), files = likelyFiles(root, ix, text, 8, cfg, before, namesOf(terms, cat.name));
   const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
   // At most four lines of one page, so that a long page does not hide a setting or an event. The best line of a page may be weaker.
-  const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || WRITTEN.includes(r.file)) return false; const n = seen.get(r.file) || 0; if (n > 3 || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(r.file, n + 1); return true; }).slice(0, 9), theirs = all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), other = [...theirs, ...all.filter((r) => r.app !== cat.name && !WRITTEN.includes(r.file) && r.score > best * 0.6).slice(0, 5)];
+  const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || WRITTEN.includes(r.file)) return false; const n = seen.get(r.file) || 0; if (n > 3 || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(r.file, n + 1); return true; }).slice(0, 9), theirs = [...all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), ...all.filter((r) => HOW.includes(r.section) && r.file === 'external.md').slice(0, 3)], other = [...theirs, ...all.filter((r) => r.app !== cat.name && !WRITTEN.includes(r.file) && !HOW.includes(r.section) && r.score > best * 0.6).slice(0, 5)];
   const tables = new Set(own.filter((r) => r.file === 'data.md' && r.sub).map((r) => r.sub)), mine = [...new Set(cat.rows.filter((r) => r.app === cat.name && r.section === 'Tables').map((r) => r.sub))];
   for (const x of files) { const s = read(root, x.file); for (const t of mine) if (s.includes(t)) tables.add(t); }
   const near = files.slice(0, 5).map((x) => x.file), page = load(root, cfg), hits = rank(page.rules.map((r) => ({ r, at: r.places.some((p) => near.includes(p.file)), t: words(r.rule) })), q), most = hits[0]?.score || 0;

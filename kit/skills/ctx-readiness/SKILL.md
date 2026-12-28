@@ -24,7 +24,7 @@ Questions of this application with answers the team agreed on. They show whether
    |---|---|---|---|
    | Q-01 | Who may cancel an order that is paid? | OrderService; paid; supervisor or team lead | Ana Silva 2027-01-31 |
 
-4. Ask before you run them: each question is two AI runs and costs money. `node .ctx/ctx.mjs evaluate --ask "claude -p"`, or `--ask "copilot -p {question}"`. Name one or two questions first to try it. It works in copies of the last commit, and nobody can read the answers there.
+4. Ask before you run them: each question is two AI runs and costs money. `node .ctx/ctx.mjs evaluate --ask "claude -p"`, or `--ask "copilot -p {question}"`. The tool must be allowed to read files and to run the kit without asking, and nothing more: for example `claude -p --allowedTools "Read Grep Glob Bash(node .ctx/ctx.mjs:*)"`. Name one or two questions first to try it. It works in copies of the last commit, and nobody can read the answers there. The copy without the kit also has no Git history, because the pages of the kit are in it.
 5. Read the answers with the person. A point can be right in other words, and a wrong sentence can stand next to a right word. Repeat it after a new version of the kit, or when the pages changed a lot.
 
 ## A wrong answer

@@ -73,7 +73,7 @@ sequenceDiagram
 
 | Hook | Does | Speaks |
 | --- | --- | --- |
-| Start of a chat | In a folder above several repositories, tells the AI that they use the kit and which command fits what | Only there. Inside a repository `AGENTS.md` does this |
+| Start of a chat | In a folder above several repositories, tells the AI that they use the kit and which command fits what | There. Inside a repository `AGENTS.md` does this. In Claude Code also after a long chat was shortened: it names the open work and the command that brings back what was agreed |
 | Before the first change | Reminds the AI to look up the context | Once per chat |
 | At the end | Reminds it when code changed and `done` has not passed | Once per state of the files |
 
@@ -114,6 +114,10 @@ The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
 | `doctor` | Is the kit set up correctly here? What to fix, and how |
 | `workspace` | Several repositories in one folder: writes `AGENTS.md` there |
 | `impact <table>` | One table: columns, the methods that change it and what they leave out, its rules, who else reads it |
+| `feature <endpoint or words>` | One feature from the endpoint to the tables: steps, rules, events, tests, who calls it |
+| `note <text>`, `resume [title]` | Remember what was agreed for this piece of work, and go on with it in a new chat. Kept on this computer |
+| `share` | Write the file for teams that call this application: `docs/shared/<application>.md` |
+| `external [file or folder]` | Add or renew the file of another team's service. Alone: list them, with age and what no longer fits |
 | `start --bug` | The same as `start`, with the last changes of the likely files |
 | `names <kind> "<text>"` | Branch and title of the pull request, as the team has agreed |
 | `health` | Files that are large and change often, and whether a test names them |

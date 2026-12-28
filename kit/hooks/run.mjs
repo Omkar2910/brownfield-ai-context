@@ -20,7 +20,11 @@ function below(cwd) { return fs.readdirSync(cwd, { withFileTypes: true }).filter
 
 try {
   const input = fs.readFileSync(0, 'utf8'), i = JSON.parse(input || '{}'), cwd = i.cwd || process.cwd(), what = process.argv[2];
-  if (what === 'open') { opened(cwd); process.exit(0); }
+  if (what === 'open') {
+    // After a long chat was shortened: the notes of the open work.
+    const d = kitRepo(cwd); if (d && i.source === 'compact') process.stdout.write(spawnSync(process.execPath, ['.ctx/ctx.mjs', 'hook', 'compact'], { cwd: d, input, encoding: 'utf8' }).stdout || ''); else opened(cwd);
+    process.exit(0);
+  }
   let a = i.tool_input || i.toolArgs || {}; if (typeof a === 'string') a = JSON.parse(a); const file = a.file_path || a.filePath || a.path || '';
   // The repositories changed in this chat, so the finish check also covers one that is not the opened folder.
   const list = path.join(os.tmpdir(), `ctx-${String(i.session_id || i.sessionId || 'none').replace(/\W/g, '')}.json`), seen = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : [];

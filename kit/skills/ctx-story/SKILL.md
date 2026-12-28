@@ -23,12 +23,15 @@ repository you change.
    **`WEAK MATCH`** means the program does not know what the request is about. Then do not plan on its list. A word that the glossary explains: use that meaning, and say so in your first message ("I read blocked as LOCKED"). Look for the thing under another name (`find` with the names on a screen or in a message). Still not clear? Ask the person with choices:
    which screen, which message, which step. A bug that you cannot show is not repaired on a guess. When the person says what the word means, offer a row in `glossary.md`, so that the next lookup finds it.
    It also says which applications it looked at. `MISSING`, or an application whose code is not on this computer, goes into your plan and into the last message.
+   One feature that exists already: `node .ctx/ctx.mjs feature "POST /orders"` shows its steps, tables, rules, events and tests in one answer.
+   **Going on with work that was begun in another chat?** `node .ctx/ctx.mjs resume` first. It has the request, what was agreed and which files changed. Do not ask again.
 3. **Agree.** List what the request and the code leave open: exact result, empty or wrong input, existing data, who is allowed, other applications.
    Settle each from the code if you can. Ask the person only what would change the result: at most four questions in one message, each with two to four
    options, your suggestion first, "I don't know" last, and what the code does today. Use the choices of your tool: `AskUserQuestion` in Claude Code, `askQuestions` in Copilot in VS Code. No such tool: a numbered list, and wait for the answer. If nobody can answer, take the safest
    reading and record it as `ASSUMED`.
    **Write a one-page plan and ask for a yes, again with choices (go ahead, change something, stop),** when `start` says a person must agree, when a business rule changes, or when another application has to change
    too. Follow `references/plan.md`. Otherwise go on.
+   Save each answer and decision in one line, so that a new or shortened chat still knows it: `node .ctx/ctx.mjs note "Agreed: empty means unknown"`. The same after each finished step of a longer plan.
 4. **Change.** On the main branch? Make a branch first. `node .ctx/ctx.mjs names feature "<number and title>"` prints the name, when the team has agreed on names. Follow the code next to your change. Before you change a table, endpoint, event or shared class, run
    `node .ctx/ctx.mjs impact <files>`. For a table: `impact <table>` shows the methods that change it, what each of them leaves out, its rules and who else reads it. A new column belongs in most of those methods. `impact <table.column>` shows where a column ends up.
    "How this team does it" in the lookup says which library or way to use. Use it. It says nothing, and you need a library or see two ways in the code? Use what the code next to yours uses, or ask with choices. Never add a second library for the same purpose without a yes: `impact` and `done` stop at it.

@@ -63,6 +63,9 @@ Installed as files instead of the plugin, the names are without `ctx:`. Do not c
 | I corrected the AI | Say "save this as a rule". It shows you the text and asks before it writes |
 | Links to other applications are missing | Open their repositories next to yours: they are read directly. Or ask for the product context of your product. `node .ctx/ctx.mjs sync` says whether it can be reached |
 | The pages are behind the code | `start` says so, and uses the code as it is now. `node .ctx/ctx.mjs refresh` makes the pages of all open repositories new |
+| My chat is full, or I go on tomorrow | Open a new chat and say "go on with the order story". What was agreed is kept on your computer: `node .ctx/ctx.mjs resume` |
+| How do I call the sign-in service, or another service of another team? | Ask. When its file was added, the answer has the steps, the errors and the contact. No file: say "add the file of the sign-in service" and give a file or a page |
+| Another team wants to use our service | Say "write the file for teams that call us". It is made from the code, and asks you for what is not there |
 | Who checked this page? | It says so at the top, with what is different since then. `node .ctx/ctx.mjs review` lists all pages |
 | Where can I look around myself? | `docs/catalog/architecture.md`, with pictures from the outside to the inside. One table: `docs/catalog/data/<table>.md`. Screens: `components.md` and `styling.md`. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
 | What did it look up? | `node .ctx/ctx.mjs report` |
