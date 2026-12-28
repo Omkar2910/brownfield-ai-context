@@ -48,6 +48,18 @@ From then on the tables come from this file. Run `node .ctx/ctx.mjs catalog` aga
 
 Ask the owner of the database whether the names of its tables and columns may be in the repository.
 
+## Is it working?
+
+| You want to know | How | Cost |
+| --- | --- | --- |
+| Is it set up correctly? | `node .ctx/ctx.mjs doctor` | Seconds |
+| Is it used, and where does it stop? | `report` on each computer. For the team: each person runs `doctor --share` and sends the file, then `doctor --join <folder>` makes one page | Two minutes per person |
+| Does the lookup name the right files? | `evaluate` replays the last 40 finished changes | Up to a minute, no AI |
+| Are the answers right, and better than without the kit? | Say "write our ten questions", then `evaluate --ask` | An hour of the team, once, then 20 AI runs each time |
+| Does the team get faster and better? | Compare the team with itself, four weeks before and four weeks after: days from the first commit to the merge, rounds of review, bugs after a release | From Git, the pull requests and the ticket system |
+
+Ask one question every Friday: what did it get wrong this week? Each answer becomes a rule, a trap, a word in the glossary or a wish for the kit.
+
 ## Many repositories at once
 
 With a clone of the kit, in a terminal, on a branch in each repository:

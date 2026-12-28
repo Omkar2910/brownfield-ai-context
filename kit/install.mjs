@@ -54,7 +54,7 @@ for (const [f, src] of own) {
   next[f] = h; if (cur !== null && sha(cur) === h) continue;
   log.push(`${cur === null ? 'added  ' : 'updated'} ${f}`); write(f, s);
 }
-for (const f of Object.keys(man.files)) if (!next[f] && !(f in next) && readR(f) !== null) { if (sha(readR(f)) === man.files[f]) { log.push(`removed ${f}`); if (!dry) fs.rmSync(R(f)); } else log.push(`kept    ${f} (no longer part of the kit, but edited here)`); }
+for (const f of Object.keys(man.files)) if (!next[f] && !(f in next) && readR(f) !== null) { if (sha(readR(f)) === man.files[f]) { log.push(`removed ${f}`); if (!dry) { fs.rmSync(R(f)); for (let d = path.dirname(R(f)); d !== root && /skills|agents|lib/.test(d) && !fs.readdirSync(d).length; d = path.dirname(d)) fs.rmdirSync(d); } } else log.push(`kept    ${f} (no longer part of the kit, but edited here)`); }
 
 // Kit 3 and 4: both kits together would give every skill twice.
 const old = ['.ai-kit', '.githooks/graph-refresh', '.githooks/post-checkout', '.githooks/post-commit', '.githooks/post-merge', '.githooks/pre-commit', '.github/hooks/ai-context.json', ...['.github', '.claude', '.agents'].flatMap((d) => ['create', 'deep', 'health', 'learn', 'setup', 'story', 'story-start', 'product', 'cross-repo-story', 'update', 'assess'].map((x) => `${d}/skills/ctx-${x}`)), ...['context', 'dev', 'researcher', 'reviewer', 'security', 'ui-mapper', 'lead', 'health', 'setup'].flatMap((x) => [`.github/agents/ctx-${x}.agent.md`, `.claude/agents/ctx-${x}.md`])].flatMap((f) => (Object.keys(next).some((n) => n.startsWith(`${f}/`)) && fs.existsSync(R(f)) ? walk(R(f)).map((x) => path.relative(root, x).split(path.sep).join('/')) : [f])).filter((f) => !next[f] && fs.existsSync(R(f)) && fs.existsSync(R('.ai-kit')));

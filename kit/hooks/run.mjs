@@ -15,13 +15,16 @@ function opened(cwd) {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
 }
 
+// Opened above several repositories: the ones that were looked at in the last hours.
+function below(cwd) { return fs.readdirSync(cwd, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(cwd, e.name)).filter((d) => { try { return fs.existsSync(path.join(d, '.ctx/ctx.mjs')) && Date.now() - fs.statSync(path.join(d, '.git/ctx/log.jsonl')).mtimeMs < 12 * 36e5; } catch { return false; } }); }
+
 try {
   const input = fs.readFileSync(0, 'utf8'), i = JSON.parse(input || '{}'), cwd = i.cwd || process.cwd(), what = process.argv[2];
   if (what === 'open') { opened(cwd); process.exit(0); }
   let a = i.tool_input || i.toolArgs || {}; if (typeof a === 'string') a = JSON.parse(a); const file = a.file_path || a.filePath || a.path || '';
   // The repositories changed in this chat, so the finish check also covers one that is not the opened folder.
   const list = path.join(os.tmpdir(), `ctx-${String(i.session_id || i.sessionId || 'none').replace(/\W/g, '')}.json`), seen = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list, 'utf8')) : [];
-  const here = kitRepo(file ? path.dirname(path.resolve(cwd, file)) : cwd), repos = what === 'finish' ? [...new Set([here, ...seen])] : [here];
+  const here = kitRepo(file ? path.dirname(path.resolve(cwd, file)) : cwd), repos = what === 'finish' ? [...new Set([here, ...seen, ...(here ? [] : below(cwd))])] : [here];
   if (what === 'edit' && here && !seen.includes(here)) fs.writeFileSync(list, JSON.stringify([...seen, here]));
   for (const d of repos) if (d && fs.existsSync(path.join(d, '.ctx/ctx.mjs'))) {
     const r = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'hook', what], { cwd: d, input, encoding: 'utf8' });

@@ -117,6 +117,9 @@ The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
 | `start --bug` | The same as `start`, with the last changes of the likely files |
 | `names <kind> "<text>"` | Branch and title of the pull request, as the team has agreed |
 | `health` | Files that are large and change often, and whether a test names them |
+| `doctor`, `doctor --share`, `doctor --join <folder>` | Is the set-up right? Write counts of this computer to a file. Read the files of a team as one page |
+| `report [--days <n>]` | What was used on this computer: lookups, skills, pages, hooks, errors, finished work |
+| `evaluate [n]`, `evaluate --ask "<command>"` | Finished changes looked up again. Questions with agreed answers, with and without the kit |
 | `patterns` | A draft of the patterns list from all open repositories: which library or way the code uses for each purpose |
 | `rules [folder]`, `save [ids]` | Places where the code decides something. Check the written pages and remember their code |
 | `review [page] [--by <name>]` | Which pages a person checked, or record that one was checked |

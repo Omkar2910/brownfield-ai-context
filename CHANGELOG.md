@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0-beta.5
+
+See and measure.
+
+- **`report`** also shows weak matches, missing applications, errors, how often the hooks ran, and, in Claude Code, which skills started and which pages were opened. `--days 7` for the last week.
+- **`doctor --share`** writes a file with counts to send to the tech lead: no code, no requests, no names. **`doctor --join <folder>`** reads the files of a team as one page, with what stands out.
+- **`evaluate`** looks up the last finished changes again and counts how often the files that were really changed are named. It lists pages that never gave a line, and changes that were not found.
+- **Ten questions** with agreed answers in `.ctx/questions.md`. `evaluate --ask "<command of your AI tool>"` asks them with and without the kit, in copies where nobody can read the answers.
+- **`ctx-readiness`** helps to write the ten questions, and to find out why an answer was wrong.
+- **Corrected:** "can we drop this column?" is a question and starts `ctx-impact`. The installer no longer leaves empty folders of old commands.
+
 ## 5.0.0-beta.4
 
 Daily work: thirteen commands in place of four, and each one suggests one next step.

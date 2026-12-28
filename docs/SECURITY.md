@@ -3,6 +3,10 @@
 **What runs.** The helper is plain JavaScript without dependencies. It reads the repo and Git history, and runs only the commands in `.ctx/config.json`. It makes no network calls, except Git calls to the
 product context repository that you name in `product.repo`. Its state is in `.git/ctx` and is never committed.
 
+**What is recorded.** On each computer, in `.git/ctx/log.jsonl`: which command ran when, the first line of the request, how long it took. At the end of an answer in Claude Code the hook also reads the record of that chat on the same computer, and takes only the names of the skills of this kit and of the pages in `docs/catalog` that were opened. Nothing is sent. `doctor --share` writes a file with counts per week, the name of the application and the versions. It has no code, no request, no file name and no name of a person. The person sends it, or does not. Do not use it to judge single people.
+
+**`evaluate --ask`** starts the AI tool you name, in copies of the repositories in the temporary folder, and deletes the copies afterwards.
+
 **Instruction files are code.** Anyone who can change `AGENTS.md`, a skill or a fact can steer every AI tool that opens the repo. So:
 - Review them like code. Put `AGENTS.md`, `CLAUDE.md`, `.ctx/`, `.github/skills/`, `.claude/`, `.agents/` and `.codex/` in `CODEOWNERS`.
 - `.ctx/config.json` holds commands that run on developers' machines. Look at changes there with the same care as at pipeline files.

@@ -12,13 +12,14 @@ import { product, putInto, publish, create, sources } from './lib/shared.mjs';
 import * as W from './lib/written.mjs';
 import * as V from './lib/ready.mjs';
 import * as P from './lib/parts.mjs';
-import { workspace, above } from './lib/workspace.mjs';
+import { workspace, above, kitRepos } from './lib/workspace.mjs';
 import { doctor, report as doctorText } from './lib/doctor.mjs';
 import { refresh } from './lib/refresh.mjs';
 import * as L from './lib/lookup.mjs';
 import * as K from './lib/knowledge.mjs';
 import * as G from './lib/gate.mjs';
 import * as B from './lib/rules.mjs';
+import * as M from './lib/measure.mjs';
 import * as D from './lib/daily.mjs';
 import { ways, draft, draftTable, added, techs } from './lib/ways.mjs';
 
@@ -48,6 +49,11 @@ The context itself
   rules                   business rules: how many are confirmed, and where the code decides something no rule cites
   rules <file|folder>     the places there that refuse, check, calculate or change a state
   patterns                which library or technique the code uses for each purpose, as a draft for patterns.md
+  report [--days <n>]     what was used on this computer: lookups, skills, pages, hooks, errors, finished work
+  evaluate [n]            the last n finished changes again: does the lookup name the files that were changed?
+  evaluate --ask "<c>"    the questions in .ctx/questions.md, asked with and without the kit. <c> starts your AI tool, such as "claude -p"
+  doctor --share          write a file with counts of this computer, to send to the tech lead. No code, no names, no requests
+  doctor --join <folder>  read the files of the team as one page
   doctor                  is the kit set up correctly here? What to fix, and how
   workspace               several repositories in one folder: write AGENTS.md there, so that an AI tool that opens the folder knows them
   save [ids]              check the pages that people write and remember the code behind each row. Name a row to accept its changed code
@@ -55,12 +61,11 @@ The context itself
 With a pipeline (optional)
   publish                 after a merge: send the pages to the product context repository
   catalog --into <dir>    put the pages into a product context folder
-  sync                    fetch the product context now
-  report                  what was started, finished and refused on this computer`;
+  sync                    fetch the product context now`;
 
 const argv = process.argv.slice(2), dd0 = argv.shift(), cmd = dd0 === 'save' ? 'rules' : dd0; if (dd0 === 'save') argv.unshift('--save'); const dd = argv.indexOf('--');
 const custom = dd >= 0 ? argv.splice(dd).slice(1).join(' ') : '';
-const take = (n) => (argv.indexOf(n) >= 0 ? argv.splice(argv.indexOf(n), 2)[1] : null), into = take('--into'), fresh = take('--new'), by = take('--by');
+const take = (n) => (argv.indexOf(n) >= 0 ? argv.splice(argv.indexOf(n), 2)[1] : null), into = take('--into'), fresh = take('--new'), by = take('--by'), ask_ = take('--ask'), days_ = take('--days'), join_ = argv.includes('--join');
 const flags = new Set(argv.filter((a) => a.startsWith('--'))), args = argv.filter((a) => !a.startsWith('--'));
 const say = (...a) => console.log(...a);
 const text = () => { const a = args.join(' '); if (a === '-') return fs.readFileSync(0, 'utf8'); if (args.length === 1 && fs.existsSync(a) && fs.statSync(a).isFile()) return fs.readFileSync(a, 'utf8'); return a; };
@@ -70,6 +75,7 @@ function main() {
   if (cmd === 'hook') { let r; try { r = R.findRoot(); hook(r, R.loadConfig(r)); } catch { /* no repository, or settings that cannot be read: say nothing */ } return; }
   if (cmd === 'refresh') { const r = refresh({ into, fresh, any: flags.has('--any-branch') }); say(r.out.join('\n')); if (r.bad) process.exitCode = 1; return; }
   if (cmd === 'workspace') return say(workspace(args[0] ? path.resolve(args[0]) : above(process.cwd())).join('\n'));
+  if (cmd === 'doctor' && join_) return say(M.join(args.length ? args : ['.']).join('\n'));
   const root = R.findRoot(), cfg = R.loadConfig(root); cfg.application.name ||= path.basename(root);
   const ix = () => buildIndex(root, cfg), late = (f) => K.isExpired(f, K.today()), t0 = Date.now();
   const log = (o) => { try { fs.appendFileSync(path.join(R.stateDir(root), 'log.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), cmd, ms: Date.now() - t0, ...o })}\n`); } catch { /* the log is optional */ } };
@@ -107,7 +113,7 @@ function main() {
     if (older) p.note = `${p.note ? `${p.note} ` : ''}${older}`;
     if (old.length) p.note = `${p.note ? `${p.note} ` : ''}The saved pages ${old.join(', ')} are behind the code. The lines above are from the code as it is now. "check" or "catalog" saves them.`;
     const src = p.dir ? sources(p.dir) : {}, far = L.neighbours(cat), stale = Object.entries(src).filter(([a, v]) => !p.live[a] && a !== cfg.application.name && Date.now() - Date.parse(v.date) > 30 * 864e5 && [...far.uses, ...far.usedBy].some((l) => l.startsWith(`${a} `))).map(([a, v]) => `${a} (${v.date})`); if (stale.length) p.note = `${p.note ? `${p.note} ` : ''}Copied more than 30 days ago: ${stale.join(', ')}. Check the code there, or run "refresh" with those repositories open.`;
-    return print([`# Context for: ${title}`, '', ...r.out, ...(saved('application.md') ? [] : ['', 'This repository has no catalogue yet. Make it with: node .ctx/ctx.mjs catalog']), ...(p.note ? ['', `Note: ${p.note}`] : []), '', 'These are pointers. Read the code itself. More: node .ctx/ctx.mjs find <words>, or impact <files>'], { title, files: r.files });
+    return print([`# Context for: ${title}`, '', ...r.out, ...(saved('application.md') ? [] : ['', 'This repository has no catalogue yet. Make it with: node .ctx/ctx.mjs catalog']), ...(p.note ? ['', `Note: ${p.note}`] : []), '', 'These are pointers. Read the code itself. More: node .ctx/ctx.mjs find <words>, or impact <files>'], { title, files: r.files, weak: r.out.some((l) => l.startsWith('WEAK MATCH')) || undefined, missing: r.out.some((l) => l.startsWith('MISSING')) || undefined });
   }
   if (cmd === 'find') { const q = args.join(' '); if (!q) throw new Error('Give one or more words.'); const p = shared(); return print([...L.find(root, L.catalogue(root, cfg, p, now()), rules(p), late, q, { own: mine(), shared: common(p) }), ...(older || p.note ? ['', `Note: ${[p.note, older].filter(Boolean).join(' ')}`] : [])], { q }); }
   if (cmd === 'impact') {
@@ -152,7 +158,7 @@ function main() {
   }
   if (cmd === 'names') { const [k, ...t] = args, n = D.names(cfg, k, t.join(' ')); if (!k) throw new Error('Give the kind of work: names feature "4711 Export the list"'); return say(n ? `Branch: ${n.branch}\nTitle:  ${n.title}` : 'No names are agreed in this repository. Look at the last merged branches and do the same. To agree on names: "names" in .ctx/config.json, for example "standard".'); }
   if (cmd === 'health') { const x = ix(), l = D.hot(root, x.all); return print(l.length ? ['Large files that were changed often in the last year of work, the most expensive first:', '', '| File | Lines | Changes | Named in a test |', '|---|---|---|---|', ...l.map((h) => `| ${h.f} | ${h.lines} | ${h.n} | ${h.test ? 'yes' : 'no'} |`), '', `More: ${cfg.catalog.folder}/health.md, security.md and testing.md.`] : ['No large file changes often, or the history of this copy is cut short. Use the lists in health.md.'], { files: l.length }); }
-  if (cmd === 'doctor') { const p = shared(), pg = made(), l = doctor(root, cfg, { behind: saved('application.md') ? behind(pg) : [], written: mine(), scope: L.scope(L.catalogue(root, cfg, p, pg)), note: p.note, unread: look().unread.filter(([a]) => /not read|no page/.test(a)) }); say(doctorText(l)); log({ fix: l.filter((x) => x[0] === 'fix').length }); if (l.some((x) => x[0] === 'fix')) process.exitCode = 1; return; }
+  if (cmd === 'doctor') { const p = shared(), pg = made(), l = doctor(root, cfg, { behind: saved('application.md') ? behind(pg) : [], written: mine(), scope: L.scope(L.catalogue(root, cfg, p, pg)), note: p.note, unread: look().unread.filter(([a]) => /not read|no page/.test(a)) }); if (flags.has('--share')) { const s = M.share(root, cfg, l, (R.readJson(path.join(root, '.ctx/manifest.json')) || {}).version); return say(`Written: ${s.file}\nIt holds only counts per week, the name of the application, and the versions of the kit, Node and the system. Read it, then send it yourself.`); } say(doctorText(l)); log({ fix: l.filter((x) => x[0] === 'fix').length }); if (l.some((x) => x[0] === 'fix')) process.exitCode = 1; return; }
   if (cmd === 'catalog') {
     const p = keep(), o = look(), ch = write(p); if (into) putInto(path.resolve(into), cfg, shareable(p), root);
     say(`${cfg.application.name}: ${o.endpoints.length} endpoints, ${o.calls.length} calls, ${Object.keys(o.tables).length} tables, ${new Set(o.sends.map(([t, e]) => e || t)).size} events sent, ${o.listens.length} listened to.`); say(ch.length ? `Written in ${cfg.catalog.folder}: ${ch.join(', ')}` : 'The catalogue was already up to date.');
@@ -207,10 +213,10 @@ function main() {
   }
   if (cmd === 'publish') return say(publish(root, cfg, shareable(made())));
   if (cmd === 'sync') { const p = product(root, cfg, { force: true }); if (p.note) { say(p.note); process.exitCode = 1; } else say(`Product context is up to date: ${path.relative(root, p.dir) || p.dir}`); return; }
-  if (cmd === 'report') {
-    const f = path.join(R.stateDir(root), 'log.jsonl'), l = (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '').split('\n').filter(Boolean).map((x) => JSON.parse(x)), n = (c, q = () => true) => l.filter((x) => x.cmd === c && q(x)).length;
-    say(`Started: ${n('start')}\nLookups: ${n('find') + n('impact')}, about ${l.reduce((a, x) => a + (x.tokens || 0), 0)} tokens in total\nChecks run: ${n('check')} (${n('check', (x) => !x.ok)} failed)\nFinished: ${n('done', (x) => x.ready)}\nFinish refused: ${n('done', (x) => !x.ready)}\n\nLast 15:`);
-    l.slice(-15).forEach((x) => say(`${x.at.slice(0, 16).replace('T', ' ')}  ${x.cmd.padEnd(7)} ${x.title || x.q || (x.files ? `${x.files} files` : '')}${x.tokens ? ` (${x.tokens} tokens)` : ''}`)); return say('This stays on your computer.');
+  if (cmd === 'report') return say(M.report(root, Number(days_) || 0).join('\n'));
+  if (cmd === 'evaluate') {
+    if (ask_) { const near = kitRepos(path.dirname(root)).filter((d) => path.resolve(d) !== path.resolve(root)); return say(M.ask(root, ask_, { near, only: args, log: (r) => say(`${r.id} ${r.kind.padEnd(7)} ${r.right} of ${r.of}, ${r.sec} s`) }).join('\n')); }
+    const p = shared(), n = Number(args[0]) || 40, r = M.replay(root, cfg, ix(), L.catalogue(root, cfg, p, now()), n), qs = M.questions(root).length; say(M.replayText(r, MADE.filter((f) => saved(f))).join('\n')); say(`\n${qs ? `${qs} questions are in ${M.QUESTIONS}. Ask them with and without the kit: evaluate --ask "<command of your AI tool>". Each question is two AI runs.` : `No questions yet. Ten questions with agreed answers show more: say "write our ten questions".`}`); log({ n: r.n, hit: r.hit }); return;
   }
   throw new Error(`Unknown command "${cmd}". Run: node .ctx/ctx.mjs help`);
 }
@@ -223,18 +229,19 @@ function hook(root, cfg) {
       const tool = i.tool_name || i.toolName || ''; let a = i.tool_input || i.toolArgs || {}; if (typeof a === 'string') try { a = JSON.parse(a); } catch { a = {}; }
       if (!/edit|write|create|replace|insert|patch/i.test(tool)) return; const f = a.file_path || a.filePath || a.path || ''; if (f && !R.isCode(f)) return;
       const first = !seen.edited, fresh = st.at && Date.now() - Date.parse(st.at) < 12 * 36e5; G.saveState(root, { ...st, hooks: { ...seen, edited: true } });
-      if (!first || fresh) return; const why = 'Before the first change, look up the context: run "node .ctx/ctx.mjs start -" with the request on standard input, read what it lists, then make this change again. This reminder comes only once.';
+      if (!first || fresh) return M.note(root, { cmd: 'hook', what: 'edit' }); M.note(root, { cmd: 'hook', what: 'edit', spoke: true }); const why = 'Before the first change, look up the context: run "node .ctx/ctx.mjs start -" with the request on standard input, read what it lists, then make this change again. This reminder comes only once.';
       return say(JSON.stringify({ permissionDecision: 'deny', permissionDecisionReason: why, hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why } }));
     }
     if (args[0] === 'finish') {
       // Only for work done in this chat: a chat that edits nothing and looked nothing up, such as a review, is left alone.
       const log = i.transcript_path || i.transcriptPath, born = log && fs.existsSync(log) ? fs.statSync(log).birthtimeMs || 0 : 0, here = st.ticket && !(born && Date.parse(st.at) < born);
+      const chat = log && M.fromChat(root, cfg, log, seen.chat || 0); if (chat) { if (chat.skills?.length || chat.pages?.length) M.note(root, { cmd: 'chat', skills: chat.skills, pages: chat.pages }); if (chat.seen !== seen.chat) { seen.chat = chat.seen; st.hooks = { ...seen }; G.saveState(root, st); } } M.note(root, { cmd: 'hook', what: 'finish' });
       if (i.stop_hook_active || (!here && !seen.edited)) return;
       const ch = [...R.changedFiles(root, R.baseCommit(root, cfg, st)).keys()].filter((f) => R.isCode(f) && !/^\.(ctx|claude|github)\//.test(f)); if (!ch.length) return;
-      const tree = R.treeId(root); if (st.tree && !R.git(root, ['diff', '--name-only', st.tree, tree]).split('\n').some((f) => ch.includes(f))) return; if (st.done?.tree === tree || st.nagged === tree) return; G.saveState(root, { ...st, nagged: tree });
+      const tree = R.treeId(root); if (st.tree && !R.git(root, ['diff', '--name-only', st.tree, tree]).split('\n').some((f) => ch.includes(f))) return; if (st.done?.tree === tree || st.nagged === tree) return; G.saveState(root, { ...st, nagged: tree }); M.note(root, { cmd: 'hook', what: 'finish', spoke: true });
       say(JSON.stringify({ decision: 'block', reason: `Code changed in ${path.basename(root)}, but "node .ctx/ctx.mjs done -" has not passed on these files. Run "check" and then "done", or tell the person what is still open.` }));
     }
-  } catch { /* a hook must never stop the work */ }
+  } catch (e) { M.note(root, { cmd: 'hook', what: args[0], error: e.message.slice(0, 200) }); /* a hook must never stop the work */ }
 }
 
-try { main(); } catch (e) { console.error(`ctx: ${process.env.CTX_DEBUG ? e.stack : e.message}`); process.exitCode = 2; }
+try { main(); } catch (e) { try { if (cmd !== 'hook') M.note(R.findRoot(), { cmd, error: e.message.slice(0, 200) }); } catch { /* no repository */ } console.error(`ctx: ${process.env.CTX_DEBUG ? e.stack : e.message}`); process.exitCode = 2; }

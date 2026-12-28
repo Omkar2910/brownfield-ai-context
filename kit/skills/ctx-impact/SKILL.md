@@ -1,6 +1,6 @@
 ---
 name: ctx-impact
-description: Say what a planned change to a table, column, endpoint, event, class or library would touch, in this application and in the others, and what to test there. Use it before the change, for "what breaks if I change this table", "who uses this endpoint", "can we delete this column", "which applications need this service". Changes nothing. Not for how something works (ctx-explain).
+description: Say what a planned change to a table, column, endpoint, event, class or library would touch, in this application and in the others, and what to test there. Use it for every question about a change that is not decided yet - "can we drop this column", "can we delete this", "what breaks if I change this table", "who uses this endpoint", "which applications need this service". Changes nothing. Not for how something works (ctx-explain).
 ---
 
 # Impact

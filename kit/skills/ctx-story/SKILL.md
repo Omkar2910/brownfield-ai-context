@@ -1,6 +1,6 @@
 ---
 name: ctx-story
-description: Build or change something in this codebase, from the request to a change that is ready for review - a user story, a ticket number, a new field, a new feature, a changed text or rule, a small daily task, a missing test. Use it first, before reading code, whenever the application should do something it does not do today, also when the request is short or vague ("we need a new field here", "users should be able to export this", "do 4711"). Finds the right files, confirmed rules and other applications affected. Not for something that is broken or too slow (ctx-bug), a clean-up without new behaviour (ctx-refactor), or mainly a screen from a design or picture (ctx-screen).
+description: Build or change something in this codebase, from the request to a change that is ready for review - a user story, a ticket number, a new field, a new feature, a changed text or rule, a small daily task, a missing test. Use it first, before reading code, whenever the application should do something it does not do today, also when the request is short or vague ("we need a new field here", "users should be able to export this", "do 4711"). Finds the right files, confirmed rules and other applications affected. Not for something that is broken or too slow (ctx-bug), a clean-up without new behaviour (ctx-refactor), mainly a screen from a design or picture (ctx-screen), or a question whether something can be changed or removed (ctx-impact).
 ---
 
 # Story

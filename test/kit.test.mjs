@@ -96,7 +96,7 @@ test('product: two pipelines at once, and a product context that cannot be reach
 });
 test('start shows rules, find reads the catalogue and the code', () => {
   const d = repo(SHOP); put(d, { '.ctx/facts/fee.md': FACT }); ctx(d, ['catalog']); const o = ctx(d, ['start', '-'], 'The customer sees a wrong late fee').out; assert.match(o, /never above 25\. \(confirmed by Ana/); assert.match(o, /src\/late\/late-fee\.ts/);
-  assert.match(ctx(d, ['find', 'MAX_FEE']).out, /Exact text[\s\S]*late-fee\.ts/); assert.match(ctx(d, ['find', 'cancel']).out, /POST \/v1\/orders\/\{\}\/cancel/); assert.match(ctx(d, ['report']).out, /Started: 1/);
+  assert.match(ctx(d, ['find', 'MAX_FEE']).out, /Exact text[\s\S]*late-fee\.ts/); assert.match(ctx(d, ['find', 'cancel']).out, /POST \/v1\/orders\/\{\}\/cancel/); assert.match(ctx(d, ['report']).out, /Work started +1 lookups/);
 });
 test('hooks: one reminder before the first change, one at the end, silent on trouble', () => {
   const d = repo(SHOP), e = JSON.stringify({ session_id: 's', tool_name: 'Edit', tool_input: { file_path: 'src/late/late-fee.ts' } }), f = JSON.stringify({ session_id: 's' });
@@ -377,4 +377,18 @@ test('daily work: names of branches, last changes for a bug, the newest migratio
   const s = ctx(d, ['start', '--bug', 'cancel order shop_order is wrong']).out; assert.match(s, /## Last changes of these files\n- \w+ \d{4}-/); assert.match(s, /Newest migration: db\/V10__b\.sql/); assert.doesNotMatch(ctx(d, ['start', 'cancel order']).out, /Last changes/);
   for (let i = 0; i < 7; i++) { put(d, { 'src/main/java/a/core/OrderService.java': `package a.core;\npublic class OrderService { int x = ${i}; }\n` }); g(d, 'add', '-A'); g(d, 'commit', '-qm', `c${i}`); }
   assert.match(ctx(d, ['health']).out, /\| src\/main\/java\/a\/core\/OrderService\.java \| 3 \| [78] \| yes \|/);
+});
+test('measuring: skills and pages from a chat, counts to share and to join, finished changes again, questions with and without the kit', () => {
+  const d = repo(API), up = path.dirname(d), chat = path.join(d, '.git/chat.jsonl'), use = (name, input) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } });
+  ctx(d, ['start', 'cancel an order secret-words']); ctx(d, ['start', 'zzzqqq']);
+  fs.writeFileSync(chat, `${use('Skill', { skill: 'ctx:ctx-story' })}\n${use('Read', { file_path: path.join(d, 'docs/catalog/data/shop_order.md') })}\n${use('Skill', { skill: 'private-skill' })}\n`);
+  const stop = () => ctx(d, ['hook', 'finish'], JSON.stringify({ session_id: 's1', transcript_path: chat })); stop(); stop();
+  const r = ctx(d, ['report', '--days', '7']).out; assert.match(r, /2 lookups\. 1 of them WEAK MATCH/); assert.match(r, /Skills +ctx-story 1\n/); assert.match(r, /Pages opened +data\/<table>\.md 1\n/); assert.match(r, /finish 2/); assert.doesNotMatch(r, /private-skill/);
+  assert.match(ctx(d, ['impact', '--nope', 'x']).out + ctx(d, ['find']).out, /Give one or more words/); assert.match(ctx(d, ['report']).out, /Errors +1, the last one: Give one or more words/);
+  const s = ctx(d, ['doctor', '--share']); const f = s.out.match(/Written: (.*)/)[1], j = fs.readFileSync(f, 'utf8'); assert.doesNotMatch(j, /secret|cancel|OrderService|private/); assert.match(j, /"start": 2/); assert.match(j, /ctx-story/);
+  put(up, { 'team/ctx-share-b.json': j.replace(/"who": "\w+"/, '"who": "other"') }); fs.copyFileSync(f, path.join(up, 'team/ctx-share-a.json')); const t = ctx(d, ['doctor', '--join', path.join(up, 'team')]).out; assert.match(t, /1 applications, 2 computers/); assert.match(t, /\| 2 \| 4 \| 50% \|/); assert.match(t, /More than one lookup in five was a weak match/); fs.rmSync(f);
+  assert.match(ctx(d, ['evaluate']).out, /too few for a number/); for (let i = 0; i < 11; i++) { put(d, { 'src/main/java/a/core/OrderService.java': `package a.core;\npublic class OrderService { int x = ${i}; }\n` }); g(d, 'add', '-A'); g(d, 'commit', '-qm', `Cancel the order in OrderService again, part ${i}`); }
+  assert.match(ctx(d, ['evaluate']).out, /At least one right file named +11 of 11/);
+  ctx(d, ['catalog']); put(d, { '.ctx/questions.md': '# Questions\n\n| Id | Question | Must be in the answer | Status |\n|---|---|---|---|\n| Q-01 | Who cancels? | catalog here; questions hidden; supervisor or lead | x |\n', 'ai.mjs': "import fs from 'node:fs'; const q = fs.readFileSync(0, 'utf8'); console.log(q.includes('Who cancels') ? 'The LEAD.' : '', fs.existsSync('docs/catalog') ? 'catalog here' : '', fs.existsSync('.ctx/questions.md') ? '' : 'questions hidden');" }); g(d, 'add', '-A'); g(d, 'commit', '-qm', 'q');
+  const a = ctx(d, ['evaluate', '--ask', `"${process.execPath}" ai.mjs`]).out; assert.match(a, /\| Q-01 \| 3 of 3 \| 2 of 3 \| - \|/); assert.ok(fs.existsSync(path.join(d, '.git/ctx/answers/Q-01-without.txt')));
 });
