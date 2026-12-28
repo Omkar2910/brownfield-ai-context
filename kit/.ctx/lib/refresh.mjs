@@ -17,7 +17,7 @@ export function refresh({ into, fresh, any } = {}) {
     // Only a clean copy of the main branch goes into the product context: others should not see unfinished work.
     const branch = git(d, ['rev-parse', '--abbrev-ref', 'HEAD']).trim(), main = cfg.baseBranch ? [cfg.baseBranch] : [git(d, ['rev-parse', '--abbrev-ref', 'origin/HEAD']).trim().replace(/^origin\//, ''), 'main', 'master', 'develop'], dirty = git(d, ['status', '--porcelain', '--', '.', `:(exclude)${cfg.catalog.folder}`, ':(exclude).ctx']).trim(), ok = dir && (any || (main.includes(branch) && !dirty));
     const r = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'catalog', ...(ok ? ['--into', dir] : [])], { cwd: d, encoding: 'utf8' }); if (r.status) { out.push(`${n}: ${(r.stderr || r.stdout).trim().split('\n')[0]}`); bad++; continue; }
-    const w = r.stdout.split('\n').find((l) => /^Written|^The catalogue was/.test(l)) || ''; out.push(`${n}: ${w.replace(/^Written in \S+: /, 'updated ').replace('The catalogue was already up to date.', 'up to date')}`);
+    const w = r.stdout.split('\n').find((l) => /^Written|^The catalogue was/.test(l)) || ''; out.push(`${n}: ${w.replace(/^Written in \S+: /, 'updated ').replace('The catalogue was already up to date.', 'pages were up to date')}${ok ? '; copied into the product context' : ''}`);
     if (dir && !ok) skipped.push(`${n} (${dirty ? 'changes that are not committed' : `on branch ${branch}`})`);
     if (dir && !cfg.product.folder && !cfg.product.repo) { const f = path.join(d, '.ctx/config.json'), j = JSON.parse(fs.readFileSync(f, 'utf8')); (j.product ||= {}).folder = path.relative(d, dir).split(path.sep).join('/'); fs.writeFileSync(f, `${JSON.stringify(j, null, 2)}\n`); }
   }
