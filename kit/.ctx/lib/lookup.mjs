@@ -189,7 +189,7 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
   out.push(...scope(cat)); const lost = unmatched(cat).filter((r) => words(`${r.cells.What} ${r.cells.File}`).some((w) => q.includes(w))).slice(0, 4); if (lost.length) out.push(`The other side is not known: ${lost.map((r) => `${r.cells.What} (${r.cells.File})`).join('; ')}.`);
   const ask = files.map((x) => x.file).filter((f) => matchAny(f, cfg.ask)), old = files.map((x) => x.file).filter((f) => matchAny(f, cfg.legacy));
   if (ask.length) out.push('', `A person must agree to the plan before you change: ${ask.join(', ')}`); if (old.length) out.push('', `Old code, do not copy its style: ${old.join(', ')}`);
-  return { out, files: files.length, own: own.length };
+  return { out, files: files.length, own: own.length, likely: files.map((x) => x.file), schema: tables.size > 0, ask: ask.length > 0 };
 }
 
 // The glossary of this application and of the product, checked against the rules and against itself.

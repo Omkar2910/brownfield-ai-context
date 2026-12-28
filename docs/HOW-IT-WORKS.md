@@ -11,7 +11,7 @@ graph LR
   pc --> ctx
   cat --> ctx["ctx start, find, impact<br/>only the matching lines"]
   man --> ctx
-  ctx --> ai["Claude Code or Copilot<br/>/ctx-work and three more"]
+  ctx --> ai["Claude Code or Copilot<br/>thirteen skills"]
   ai -->|change| code
   ai --> gate["ctx check, ctx done"]
   cat --> rd["ctx readiness<br/>stamp and twelve topics"]
@@ -22,7 +22,7 @@ graph LR
 
 | Place | Holds | Who changes it |
 | --- | --- | --- |
-| Kit repository | Program, installer, plugin with four skills, three agents and hooks | Central team |
+| Kit repository | Program, installer, plugin with thirteen skills, four agents and hooks | Central team |
 | Application repository | `docs/catalog/`: thirteen pages made from the code, and one for each table in `data/`. A page without content is not written | The program, in the same change as the code |
 | | `docs/catalog/`: `rules.md`, `traps.md`, `patterns.md`, `glossary.md`, `decisions.md`, `flows.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each row |
 | | `docs/catalog/readiness.md` | `ctx readiness`, on request |
@@ -46,7 +46,7 @@ sequenceDiagram
   actor Dev as Developer
   participant AI as AI tool
   participant K as ctx
-  Dev->>AI: /ctx-work and the request
+  Dev->>AI: the request, such as a story
   AI->>K: start
   K-->>AI: rules, traps, decisions, flows, likely files, catalogue lines, other applications
   AI->>Dev: open questions with options, for risky work a one-page plan
@@ -62,8 +62,8 @@ sequenceDiagram
 
 | When | What | Size |
 | --- | --- | --- |
-| Always | Names and descriptions of four skills, five lines in `AGENTS.md` | Small |
-| `/ctx-work` is used | That skill | One page |
+| Always | Names and descriptions of thirteen skills, five lines in `AGENTS.md` | Small |
+| A skill starts | That skill. `ctx-bug`, `ctx-refactor` and `ctx-screen` also read the steps in `ctx-story` | One or two pages |
 | `start`, `find`, `impact` | Matching lines only, at most 20 | A few hundred tokens |
 | Never by itself | Whole catalogue pages, `product.md` | People read these |
 
@@ -114,6 +114,9 @@ The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
 | `doctor` | Is the kit set up correctly here? What to fix, and how |
 | `workspace` | Several repositories in one folder: writes `AGENTS.md` there |
 | `impact <table>` | One table: columns, the methods that change it and what they leave out, its rules, who else reads it |
+| `start --bug` | The same as `start`, with the last changes of the likely files |
+| `names <kind> "<text>"` | Branch and title of the pull request, as the team has agreed |
+| `health` | Files that are large and change often, and whether a test names them |
 | `patterns` | A draft of the patterns list from all open repositories: which library or way the code uses for each purpose |
 | `rules [folder]`, `save [ids]` | Places where the code decides something. Check the written pages and remember their code |
 | `review [page] [--by <name>]` | Which pages a person checked, or record that one was checked |

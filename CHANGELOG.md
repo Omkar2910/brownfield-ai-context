@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.0.0-beta.4
+
+Daily work: thirteen commands in place of four, and each one suggests one next step.
+
+- **`ctx-work` is now four:** `ctx-story`, `ctx-bug`, `ctx-refactor` and `ctx-screen`. They share the same seven steps. A bug is shown by a test or a number before it is repaired, and a bug that cannot be shown is not repaired on a guess. A refactoring keeps the recorded tests unchanged. A screen is matched with the components, colours, texts and fields that exist.
+- **`ctx-discover` is now three:** `ctx-create`, `ctx-rules` and `ctx-readiness`. After the set-up it asks what is next: rules, a health check, another design, or nothing.
+- **New:** `ctx-impact` (what would break), `ctx-health` (what to repair first, at most ten items), `ctx-design` (as it is, options, decision) and `ctx-review`.
+- **A story with a screen and a service** has its own steps: one contract, service first, proof on both sides, two pull requests that name each other.
+- **New agent `ctx-context`** to choose for set-up and rules. `ctx-analyst` and `ctx-reviewer` are no longer offered in the agent list of Copilot, because only skills start them.
+- **Names of branches and pull requests** (`names`), and **where plans are kept** (`plans`), can be set. Set-up asks for both.
+- **The lookup** names the newest migration, and with `--bug` the last changes of the likely files. `health` lists files that are large and change often.
+- **Update:** run the installer again. The old commands are taken out where they were copied as files. In your own texts, replace `ctx-work` with `ctx-story` and `ctx-discover` with `ctx-create` or `ctx-rules`.
+
 ## 5.0.0-beta.3
 
 The missing context: architecture, tables, components, styling, patterns and the words of the business.

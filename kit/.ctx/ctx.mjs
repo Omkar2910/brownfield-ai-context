@@ -19,12 +19,14 @@ import * as L from './lib/lookup.mjs';
 import * as K from './lib/knowledge.mjs';
 import * as G from './lib/gate.mjs';
 import * as B from './lib/rules.mjs';
+import * as D from './lib/daily.mjs';
 import { ways, draft, draftTable, added, techs } from './lib/ways.mjs';
 
 const HELP = `ctx: context and checks for this repository
 
 While you work
   start <file|-|"text">   rules, likely files, catalogue lines and other applications for a piece of work
+  start ... --bug         the same, with the last changes of the likely files
   find <words>            search the catalogue of all applications, the rules and the code on this computer
   impact [files]          what else is involved, and what to retest (no files: your current change)
   impact <table>          its columns, the code that changes it, the rules, and who else reads it
@@ -32,12 +34,14 @@ While you work
   check [--full]          run the checks and related tests for your change, update the catalogue, record the result
   check -- <command>      run your own command and record the result
   check --before -- <c>   bug: does your new test fail on the old code? Runs it on the starting commit
+  names <kind> "<text>"   branch and title of the pull request, as the team has agreed (feature, bug, hotfix, refactoring)
   done <file|->           is it finished? Needs AC lines with proof, and says what is missing
 
 The context itself
   refresh                 every repository next to this one: write the pages again, and update the product context folder
   refresh --new <dir>     the same, and make a product context folder first
   catalog                 write the pages of this repository from the code
+  health                  files that are large and change often, and whether a test names them
   readiness               write docs/catalog/readiness.md: verified or not, a rating for each topic, what is missing. --numbers prints the ratings only
   review [page]           a person has checked this page: put their name on it. Without a page: what is not checked yet
   verify                  is the context still true? Fails when it does not fit the code
@@ -97,6 +101,9 @@ function main() {
     const p = shared(), x = ix(), f = now(), cat = L.catalogue(root, cfg, p, f), title = t.trim().split('\n')[0].slice(0, 120), head = R.git(root, ['rev-parse', 'HEAD']).trim();
     G.saveState(root, { base: R.baseCommit(root, cfg, {}) || head, ticket: title, at: new Date().toISOString(), tree: R.treeId(root), refused: 0 });
     const r = L.start(root, cfg, x, cat, rules(p), late, t, { own: mine(), shared: common(p) }), old = saved('application.md') && !older ? behind(f) : [];
+    if (flags.has('--bug') && r.likely.length) { const c = D.lastChanges(root, r.likely.slice(0, 5)); if (c.length) r.out.push('', '## Last changes of these files', ...c); }
+    if (r.schema) { const m = D.newestMigration(x.all); if (m.length) r.out.push('', `Newest migration: ${m.slice(0, 3).join(', ')}. A new one gets the next number.`); }
+    if (cfg.plans && r.ask) r.out.push(`Plans are kept in ${cfg.plans === 'openspec' ? 'openspec/, as an OpenSpec change' : cfg.plans}`);
     if (older) p.note = `${p.note ? `${p.note} ` : ''}${older}`;
     if (old.length) p.note = `${p.note ? `${p.note} ` : ''}The saved pages ${old.join(', ')} are behind the code. The lines above are from the code as it is now. "check" or "catalog" saves them.`;
     const src = p.dir ? sources(p.dir) : {}, far = L.neighbours(cat), stale = Object.entries(src).filter(([a, v]) => !p.live[a] && a !== cfg.application.name && Date.now() - Date.parse(v.date) > 30 * 864e5 && [...far.uses, ...far.usedBy].some((l) => l.startsWith(`${a} `))).map(([a, v]) => `${a} (${v.date})`); if (stale.length) p.note = `${p.note ? `${p.note} ` : ''}Copied more than 30 days ago: ${stale.join(', ')}. Check the code there, or run "refresh" with those repositories open.`;
@@ -136,12 +143,15 @@ function main() {
   if (cmd === 'done') {
     const pg = made(), r = G.done(root, cfg, ix(), history(root, cfg), cross(pg), text()); log({ ready: r.ready, refused: r.no.length });
     if (!r.ready) { say(`NOT FINISHED. ${r.no.length} to fix:`); r.no.forEach((n) => say(`- ${n}`)); if (r.rv.look?.length) { say('Also worth a look:'); r.rv.look.slice(0, 6).forEach((i) => say(`- ${i.file}  (${i.why[0]})`)); } process.exitCode = 1; return; }
-    say(`READY FOR REVIEW${r.notTested ? ', BUT NOT TESTED. Tell the person first' : ''}. Text for the pull request:\n\n### Checks`);
+    const nm = D.names(cfg, r.rep.kind, G.loadState(root).ticket || ''), bn = D.branchNote(root, cfg, r.rep.kind); if (bn) r.notes.push(bn);
+    say(`READY FOR REVIEW${r.notTested ? ', BUT NOT TESTED. Tell the person first' : ''}. Text for the pull request:\n${nm ? `\nTitle: ${nm.title}\n` : ''}\n### Checks`);
     r.rep.ac.forEach((a) => say(`- ${a.text}: ${a.proof}`)); r.checks.forEach((c) => say(`- ${c.ok ? 'Passed' : 'Not passing'}: \`${c.run.slice(0, 160)}\`${c.tests != null ? ` (${c.tests} tests)` : ''}`));
     if (r.rep.assumed.length) { say('\n### Please confirm'); r.rep.assumed.forEach((a) => say(`- ${a}`)); }
     if (r.notes.length || r.rep.approved) { say('\n### Look at this first'); r.notes.forEach((n) => say(`- ${n}`)); if (r.rep.approved) say(`- Agreed before the change: ${r.rep.approved}`); if (r.rep.reviewed) say(`- Fresh review: ${r.rep.reviewed}`); }
     return;
   }
+  if (cmd === 'names') { const [k, ...t] = args, n = D.names(cfg, k, t.join(' ')); if (!k) throw new Error('Give the kind of work: names feature "4711 Export the list"'); return say(n ? `Branch: ${n.branch}\nTitle:  ${n.title}` : 'No names are agreed in this repository. Look at the last merged branches and do the same. To agree on names: "names" in .ctx/config.json, for example "standard".'); }
+  if (cmd === 'health') { const x = ix(), l = D.hot(root, x.all); return print(l.length ? ['Large files that were changed often in the last year of work, the most expensive first:', '', '| File | Lines | Changes | Named in a test |', '|---|---|---|---|', ...l.map((h) => `| ${h.f} | ${h.lines} | ${h.n} | ${h.test ? 'yes' : 'no'} |`), '', `More: ${cfg.catalog.folder}/health.md, security.md and testing.md.`] : ['No large file changes often, or the history of this copy is cut short. Use the lists in health.md.'], { files: l.length }); }
   if (cmd === 'doctor') { const p = shared(), pg = made(), l = doctor(root, cfg, { behind: saved('application.md') ? behind(pg) : [], written: mine(), scope: L.scope(L.catalogue(root, cfg, p, pg)), note: p.note, unread: look().unread.filter(([a]) => /not read|no page/.test(a)) }); say(doctorText(l)); log({ fix: l.filter((x) => x[0] === 'fix').length }); if (l.some((x) => x[0] === 'fix')) process.exitCode = 1; return; }
   if (cmd === 'catalog') {
     const p = keep(), o = look(), ch = write(p); if (into) putInto(path.resolve(into), cfg, shareable(p), root);

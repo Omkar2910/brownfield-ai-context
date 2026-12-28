@@ -1,6 +1,6 @@
 ---
 name: ctx-architecture
-description: Show and judge the architecture as it is built today - big picture, building blocks, data model, dependencies, cycles, hidden couplings, problems in the existing code - for one application or the whole product. Use it for "show me the big picture", any request for a diagram or drawing, questions like "what breaks if we split or replace X" or "what is wrong with this code", and before a large refactoring.
+description: Show and judge the architecture as it is built today - big picture, building blocks, data model, dependencies, cycles, hidden couplings - for one application or the whole product. Use it for "show me the big picture", any request for a diagram or drawing and for "how do the applications connect" or "what is wrong with the structure". Not for choosing a new structure (ctx-design) or a list of what to repair (ctx-health).
 ---
 
 # Architecture
@@ -30,9 +30,11 @@ The pictures and tables are made from the code. Your part is to choose the right
    - Applications that read tables of others directly. They break without a compile error.
    - One application that many others depend on.
    - The most important risk for what the person wants to do, and the smallest step that lowers it.
-4. Problems in the existing code: name the three that hurt most and why, not the whole list. Offer to write them under "To be repaired" in `traps.md` (`ctx-discover`).
+4. Problems in the existing code: name the three that hurt most and why, not the whole list. Offer to write them under "To be repaired" in `traps.md` (`ctx-health`).
 5. For a rule that must hold ("rest never uses the repository directly"), propose a test in a tool the team can run in its build, such as ArchUnit, Dependency-Cruiser
    or NetArchTest. A written rule alone is soon broken.
 
 Show the Mermaid picture in your answer, cut to the part that matters, with at most 15 boxes. Keep "as it is" and "as it could be" in two pictures. Change no files
 unless asked. The files in `docs/catalog` are overwritten by the scripts, so a decision goes into `docs/catalog/decisions.md`, after the person agreed.
+
+**Then suggest one next step, and wait:** a health check (`ctx-health`), or `ctx-design` when the person wants another structure.

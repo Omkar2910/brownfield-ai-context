@@ -52,4 +52,4 @@ Not a rule: null checks, address and format checks of a request, technical error
 ## After an answer
 Their choice is the yes: do not ask again. Set the status of every rule with this question, with the date and their name from `git config user.name`, and tell them which name you wrote. Then
 take the question out of the table. "I don't know" leaves both as they are. If they want something else than the code does, offer to start the change with
-`ctx-work`. What they add that the code cannot show, such as the reason, goes into `decisions.md` or `traps.md`.
+`ctx-story`. What they add that the code cannot show, such as the reason, goes into `decisions.md` or `traps.md`.

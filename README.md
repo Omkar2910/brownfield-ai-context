@@ -10,21 +10,32 @@ It needs no pipeline and no server: a team can use it with only its own reposito
 | 1 | A **catalogue** of each application, made from its code: architecture on three levels, screens with their components and styling, endpoints, events, a page for each table, settings, security, operations, tests, and problems in the existing code | `docs/catalog/` in each repository |
 | 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | Read directly from the repositories that lie next to each other. For the overview: one shared folder or Git repository per product |
 | 3 | **What only people know**, written with the AI tool: business rules, known traps, patterns (which library or way to use), glossary, decisions, flows. Each row has its place in the code and who confirmed it, and is flagged when that code changes | `rules.md`, `traps.md`, `patterns.md`, `glossary.md`, `decisions.md`, `flows.md` in `docs/catalog/` |
-| 4 | **Four commands**, three agents and three hooks that bring the right lines of 1 to 3 into the work, and check that it is finished | A plugin, or files in the repository |
+| 4 | **Thirteen commands**, four agents and three hooks that bring the right lines of 1 to 3 into the work, and check that it is finished | A plugin, or files in the repository |
 
 It is plain files in Git and one small program without dependencies. No server, no account, no AI inside the scripts. It needs Git and Node 20 or newer, and works with
 Claude Code and GitHub Copilot (command line and VS Code). Codex can use the files.
 
-## The four commands
+## The thirteen commands
 
-| Command | Use it to |
-| --- | --- |
-| `/ctx-work` | Do any piece of work: feature, bug, refactoring, small task, with or without a ticket |
-| `/ctx-discover` | Set up a repository, refresh its catalogue, write down rules, traps and flows, see how ready the application is for AI |
-| `/ctx-explain` | Understand how something works, with file and line for every statement |
-| `/ctx-architecture` | See and judge the architecture as it is built today |
+You do not have to know them. Say what you want, and the right one starts. Each one works alone, and suggests one next step at its end.
 
-As a plugin in Claude Code they are listed as `/ctx:ctx-work` and so on. Typing `/ctx-work` finds them.
+| | Command | You say, for example |
+| --- | --- | --- |
+| Daily work | `/ctx-story` | "Add a preferred language to the customer", a ticket number |
+| | `/ctx-bug` | "This total is wrong", "the page is slow" |
+| | `/ctx-screen` | "Build this screen", with a design link or a picture |
+| | `/ctx-review` | "Review this" |
+| Understand | `/ctx-explain` | "How does locking work?" |
+| | `/ctx-impact` | "What breaks if I change this table?" |
+| | `/ctx-architecture` | "Show me the big picture" |
+| Improve | `/ctx-health` | "What should we repair first?" |
+| | `/ctx-design` | "We want to split this service" |
+| | `/ctx-refactor` | "Repair item R-2", "upgrade Spring Boot" |
+| Context | `/ctx-create` | "Set this up", "refresh the context" |
+| | `/ctx-rules` | "Write down the business rules", "remember that we never delete orders" |
+| | `/ctx-readiness` | "How ready are we for AI?" |
+
+As a plugin in Claude Code they are listed as `/ctx:ctx-story` and so on. Typing `/ctx-story` finds them.
 
 ## Start
 

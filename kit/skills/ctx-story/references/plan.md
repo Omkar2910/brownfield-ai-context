@@ -1,7 +1,7 @@
 # A plan on one page
 
 Only for work where a person has to agree first. It is written for that person, in plain words, and says what will be different, not how clever the solution is. Show it in the chat.
-Keep it for others only if the team does so: does the repository have an `openspec/` folder, use OpenSpec's own change format there with the same content. Is there a folder for plans or decisions,
+Keep it for others only if the team does so: `plans` in `.ctx/config.json` says where. `openspec`, or an `openspec/` folder: write it as an OpenSpec change (proposal, requirements, tasks) with the same content, follow its tasks, and archive it after the merge. A folder: one file there for each plan. Nothing set, but there is a folder for plans or decisions:
 put it there. Otherwise the pull request text is enough.
 
 ```markdown

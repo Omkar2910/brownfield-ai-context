@@ -43,7 +43,7 @@ export const read = (root, f) => { try { return fs.readFileSync(path.join(root, 
 export const exists = (root, f) => fs.existsSync(path.join(root, f));
 
 export const DEFAULT_CONFIG = {
-  baseBranch: '', checks: [], tests: [], ask: [], legacy: [], ignore: [],
+  baseBranch: '', checks: [], tests: [], ask: [], legacy: [], ignore: [], names: '', plans: '',
   slowTests: ['**/{e2e,playwright,cypress}/**', '**/integration-{test,tests}/**', '**/integrationTest/**', '**/*IT.{java,kt}'],
   application: { name: '', id: '', purpose: '', owner: '', criticality: '', lifecycle: '' },
   product: { repo: '', branch: '', folder: '', applications: [] },

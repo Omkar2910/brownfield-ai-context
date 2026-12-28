@@ -117,10 +117,10 @@ test('a bug needs a test that fails on the old code', () => {
 });
 test('install: files or plugin, twice changes nothing, keeps edits and other settings, and can be removed', () => {
   const d = repo({ ...SHOP, 'AGENTS.md': '# Ours\nKeep me.\n', 'CLAUDE.md': '# Ours too\n', '.claude/settings.json': '{"model":"x"}' }, { install: ['--ci', 'github', '--tools', 'claude,copilot,codex'] });
-  assert.match(get(d, 'AGENTS.md'), /Keep me\.[\s\S]*ctx-work/); assert.match(get(d, 'CLAUDE.md'), /^@AGENTS\.md/); const j = JSON.parse(get(d, '.claude/settings.json')); assert.equal(j.model, 'x'); assert.equal(j.hooks.Stop.length, 1); inst(d, '--ci', 'github'); assert.equal(g(d, 'status', '--porcelain'), '');
-  for (const x of ['.claude/skills', '.github/skills', '.agents/skills']) assert.ok(fs.existsSync(path.join(d, x, 'ctx-work/SKILL.md')));
-  put(d, { '.claude/skills/ctx-work/SKILL.md': 'mine' }); assert.match(inst(d).out, /kept {4}\.claude\/skills\/ctx-work/); inst(d, '--force'); assert.notEqual(get(d, '.claude/skills/ctx-work/SKILL.md'), 'mine');
-  inst(d, '--plugin', 'https://dev.azure.com/o/p/_git/kit', '--tools', 'claude,copilot'); assert.ok(!fs.existsSync(path.join(d, '.claude/skills'))|| !fs.existsSync(path.join(d, '.claude/skills/ctx-work/SKILL.md'))); const k = JSON.parse(get(d, '.claude/settings.json')); assert.equal(k.hooks, undefined); assert.deepEqual(k.extraKnownMarketplaces['ctx-kit'].source, { source: 'git', url: 'https://dev.azure.com/o/p/_git/kit' }); assert.equal(k.enabledPlugins['ctx@ctx-kit'], true);
+  assert.match(get(d, 'AGENTS.md'), /Keep me\.[\s\S]*ctx-story/); assert.match(get(d, 'CLAUDE.md'), /^@AGENTS\.md/); const j = JSON.parse(get(d, '.claude/settings.json')); assert.equal(j.model, 'x'); assert.equal(j.hooks.Stop.length, 1); inst(d, '--ci', 'github'); assert.equal(g(d, 'status', '--porcelain'), '');
+  for (const x of ['.claude/skills', '.github/skills', '.agents/skills']) assert.ok(fs.existsSync(path.join(d, x, 'ctx-story/SKILL.md')));
+  put(d, { '.claude/skills/ctx-story/SKILL.md': 'mine' }); assert.match(inst(d).out, /kept {4}\.claude\/skills\/ctx-story/); inst(d, '--force'); assert.notEqual(get(d, '.claude/skills/ctx-story/SKILL.md'), 'mine');
+  inst(d, '--plugin', 'https://dev.azure.com/o/p/_git/kit', '--tools', 'claude,copilot'); assert.ok(!fs.existsSync(path.join(d, '.claude/skills'))|| !fs.existsSync(path.join(d, '.claude/skills/ctx-story/SKILL.md'))); const k = JSON.parse(get(d, '.claude/settings.json')); assert.equal(k.hooks, undefined); assert.deepEqual(k.extraKnownMarketplaces['ctx-kit'].source, { source: 'git', url: 'https://dev.azure.com/o/p/_git/kit' }); assert.equal(k.enabledPlugins['ctx@ctx-kit'], true);
   put(d, { '.ctx/facts/mine.md': FACT }); inst(d, '--remove'); assert.ok(!fs.existsSync(path.join(d, '.ctx/ctx.mjs'))); assert.ok(fs.existsSync(path.join(d, '.ctx/facts/mine.md'))); assert.deepEqual(JSON.parse(get(d, '.claude/settings.json')), { model: 'x' }); assert.doesNotMatch(get(d, 'AGENTS.md'), /ctx:start/);
 });
 
@@ -144,7 +144,7 @@ test('install finds out the rest: pipeline, kit address without a user name, pro
   // As a plugin the kit has no Git address of its own: it is where Claude Code got it from. Unknown: the files are copied.
   const cache = path.join(up, 'cache/ctx'); fs.cpSync(path.join(KIT, 'kit'), cache, { recursive: true }); const e = path.join(up, 'fourth'); g(up, 'clone', '-q', b, e);
   const viaPlugin = () => spawnSync(process.execPath, [path.join(cache, 'install.mjs'), e], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: home } }).stdout;
-  viaPlugin(); assert.ok(fs.existsSync(path.join(e, '.claude/skills/ctx-work/SKILL.md'))); fs.rmSync(path.join(e, '.ctx/manifest.json')); put(home, { 'plugins/known_marketplaces.json': '{"ctx-kit":{"source":{"source":"github","repo":"o/kit"}}}' }); viaPlugin(); assert.deepEqual(JSON.parse(get(e, '.claude/settings.json')).extraKnownMarketplaces['ctx-kit'].source, { source: 'github', repo: 'o/kit' });
+  viaPlugin(); assert.ok(fs.existsSync(path.join(e, '.claude/skills/ctx-story/SKILL.md'))); fs.rmSync(path.join(e, '.ctx/manifest.json')); put(home, { 'plugins/known_marketplaces.json': '{"ctx-kit":{"source":{"source":"github","repo":"o/kit"}}}' }); viaPlugin(); assert.deepEqual(JSON.parse(get(e, '.claude/settings.json')).extraKnownMarketplaces['ctx-kit'].source, { source: 'github', repo: 'o/kit' });
 });
 test('every skill says when to use it, in one plain line that all tools can read', () => {
   for (const n of fs.readdirSync(path.join(KIT, 'kit/skills'))) if (fs.existsSync(path.join(KIT, 'kit/skills', n, 'SKILL.md'))) { const t = get(KIT, `kit/skills/${n}/SKILL.md`), d = t.match(/^description: (.*)$/m)[1]; assert.ok(d.length < 1000 && !/: /.test(d), n); assert.match(d, /Use it|Use for/, n); assert.match(t, /no `?\.ctx`? folder/i, n); }
@@ -185,8 +185,8 @@ test('catalogue: what a message carries, and versions of our own libraries that 
   const e = repo({ 'build.gradle': "dependencies {\n  compile 'org.acme.orders:api:1.9.0'\n}\n", 'src/main/java/b/In.java': 'package b;\npublic class In {\n  @KafkaListener(topics = "order-paid")\n  public void on(@Header("k") String k, OrderPaid p) { }\n}\n' }); conf(e, { application: { name: 'mail' } }); ctx(e, ['catalog', '--into', pc]);
   const p = get(pc, 'product.md'); assert.match(p, /Versions of our own libraries that differ[\s\S]*\| org\.acme\.orders:api \| orders \| 2\.1\.0 \| 1\.9\.0: mail \|/); assert.match(p, /\| order-paid \| order-paid \| orders \| mail \| In\.java \| OrderPaid \| OrderPaid \|/);
 });
-test('agents: three, they point to skills that exist, and are copied for both tools', () => {
-  const d = repo(SHOP), names = fs.readdirSync(path.join(KIT, 'kit/agents')).sort(); assert.deepEqual(names, ['ctx-analyst.md', 'ctx-dev.md', 'ctx-reviewer.md']);
+test('agents: four, they point to skills that exist, and are copied for both tools', () => {
+  const d = repo(SHOP), names = fs.readdirSync(path.join(KIT, 'kit/agents')).sort(); assert.deepEqual(names, ['ctx-analyst.md', 'ctx-context.md', 'ctx-dev.md', 'ctx-reviewer.md']);
   for (const n of names) { assert.ok(fs.existsSync(path.join(d, '.claude/agents', n))); assert.ok(fs.existsSync(path.join(d, '.github/agents', n.replace('.md', '.agent.md')))); for (const m of get(KIT, `kit/agents/${n}`).matchAll(/`(ctx-[a-z]+)`/g)) assert.ok(names.includes(`${m[1]}.md`) || fs.existsSync(path.join(KIT, 'kit/skills', m[1], 'SKILL.md')), m[1]); }
 });
 test('reading: API paths from constants, contracts, tables without SQL, messages of .NET, and the API picture', () => {
@@ -271,9 +271,9 @@ test('install: a .gitattributes without a last line break keeps its last line', 
   const d = repo({ ...SHOP, '.gitattributes': '*.jar binary' }); assert.match(get(d, '.gitattributes'), /^\*\.jar binary\ndocs\/catalog\//);
 });
 test('install: an older kit is named, taken out on request, and its pages stay; a plugin folder on one computer is not written down', () => {
-  const d = repo({ ...SHOP, '.ai-kit/workflow.json': '{}', '.github/agents/ctx-security.agent.md': 'x', '.github/skills/ctx-story/SKILL.md': 'x', '.github/skills/mine/SKILL.md': 'x', 'docs/context/a.md': 'x' }, { install: null });
-  assert.match(inst(d).out, /older kit is here too/); assert.ok(fs.existsSync(path.join(d, '.ai-kit'))); inst(d, '--replace-old'); assert.ok(!fs.existsSync(path.join(d, '.ai-kit'))); assert.ok(!fs.existsSync(path.join(d, '.github/skills/ctx-story'))); assert.ok(fs.existsSync(path.join(d, '.github/skills/mine/SKILL.md'))); assert.ok(fs.existsSync(path.join(d, 'docs/context/a.md'))); assert.ok(fs.existsSync(path.join(d, '.github/agents/ctx-reviewer.agent.md')));
-  const e = repo(SHOP, { install: null }), r = inst(e, '--plugin', '/home/someone/kit'); assert.match(r.out, /folder on this computer/); assert.doesNotMatch(get(e, '.claude/settings.json'), /someone/); assert.ok(fs.existsSync(path.join(e, '.claude/skills/ctx-work/SKILL.md')));
+  const d = repo({ ...SHOP, '.ai-kit/workflow.json': '{}', '.github/agents/ctx-security.agent.md': 'x', '.github/skills/ctx-story/SKILL.md': 'x', '.github/skills/ctx-story/references/old.md': 'x', '.github/skills/ctx-learn/SKILL.md': 'x', '.github/skills/mine/SKILL.md': 'x', 'docs/context/a.md': 'x' }, { install: null });
+  assert.match(inst(d).out, /older kit is here too/); assert.ok(fs.existsSync(path.join(d, '.ai-kit'))); inst(d, '--replace-old'); assert.ok(!fs.existsSync(path.join(d, '.ai-kit'))); assert.match(get(d, '.github/skills/ctx-story/SKILL.md'), /# Story/); assert.ok(!fs.existsSync(path.join(d, '.github/skills/ctx-story/references/old.md'))); assert.ok(!fs.existsSync(path.join(d, '.github/skills/ctx-learn'))); assert.ok(fs.existsSync(path.join(d, '.github/skills/mine/SKILL.md'))); assert.ok(fs.existsSync(path.join(d, 'docs/context/a.md'))); assert.ok(fs.existsSync(path.join(d, '.github/agents/ctx-reviewer.agent.md')));
+  const e = repo(SHOP, { install: null }), r = inst(e, '--plugin', '/home/someone/kit'); assert.match(r.out, /folder on this computer/); assert.doesNotMatch(get(e, '.claude/settings.json'), /someone/); assert.ok(fs.existsSync(path.join(e, '.claude/skills/ctx-story/SKILL.md')));
 });
 
 test('screens of React and Next.js: addresses in constants, files loaded late, only real page folders', () => {
@@ -305,8 +305,8 @@ test('answers say which applications they cover: none, open, known by connection
 });
 test('the folder above: a note and the skills there, commands work from it, text of people stays', () => {
   const a = repo(API), up = path.dirname(a), run = (...x) => spawnSync(process.execPath, ['repo/.ctx/ctx.mjs', ...x], { cwd: up, encoding: 'utf8' }); ctx(a, ['catalog']); put(up, { 'AGENTS.md': 'Ours.\n' }); assert.equal(run('workspace').status, 0);
-  assert.match(get(up, 'AGENTS.md'), /^Ours\.\n\n[\s\S]*\| repo \| repo \| service/); assert.ok(fs.existsSync(path.join(up, '.claude/skills/ctx-work/SKILL.md'))); assert.match(run('workspace').stdout, /already up to date/); assert.match(run('start', 'cancel an order').stdout, /OrderController/);
-  put(up, { '.claude/skills/ctx-work/SKILL.md': 'mine' }); assert.match(run('workspace').stdout, /kept/); assert.equal(get(up, '.claude/skills/ctx-work/SKILL.md'), 'mine');
+  assert.match(get(up, 'AGENTS.md'), /^Ours\.\n\n[\s\S]*\| repo \| repo \| service/); assert.ok(fs.existsSync(path.join(up, '.claude/skills/ctx-story/SKILL.md'))); assert.match(run('workspace').stdout, /already up to date/); assert.match(run('start', 'cancel an order').stdout, /OrderController/);
+  put(up, { '.claude/skills/ctx-story/SKILL.md': 'mine' }); assert.match(run('workspace').stdout, /kept/); assert.equal(get(up, '.claude/skills/ctx-story/SKILL.md'), 'mine');
 });
 test('finish reminder: silent when this chat changed nothing, also with earlier commits on the branch', () => {
   const d = repo(API); ctx(d, ['catalog']); commit(d, 'pages'); g(d, 'checkout', '-qb', 'story'); put(d, { 'src/main/java/a/core/Early.java': 'package a.core;\npublic class Early {}\n' }); commit(d, 'earlier'); ctx(d, ['start', 'cancel an order']);
@@ -314,7 +314,7 @@ test('finish reminder: silent when this chat changed nothing, also with earlier 
 });
 test('doctor: names what is wrong and how to repair it, and changes nothing', () => {
   const d = repo(API); ctx(d, ['catalog']); commit(d, 'pages'); const ok = ctx(d, ['doctor']); assert.equal(ok.code, 0, ok.out); assert.match(ok.out, /OK {4}the hook runs and does not block[\s\S]*The kit works here/); assert.equal(g(d, 'status', '--porcelain'), '');
-  fs.rmSync(path.join(d, '.claude/skills/ctx-work/SKILL.md')); put(d, { 'AGENTS.md': 'x' }); const bad = ctx(d, ['doctor']); assert.equal(bad.code, 1); assert.match(bad.out, /FIX +1 files of the kit are missing/); assert.match(bad.out, /FIX +AGENTS\.md does not name the kit/); assert.match(bad.out, /-> run the installer again/);
+  fs.rmSync(path.join(d, '.claude/skills/ctx-story/SKILL.md')); put(d, { 'AGENTS.md': 'x' }); const bad = ctx(d, ['doctor']); assert.equal(bad.code, 1); assert.match(bad.out, /FIX +1 files of the kit are missing/); assert.match(bad.out, /FIX +AGENTS\.md does not name the kit/); assert.match(bad.out, /-> run the installer again/);
 });
 const JPA = {
   ...API, ...DB,
@@ -358,4 +358,23 @@ test('glossary: other words lead to the term, rules are shown with their text, a
   assert.match(s, /Held order: there is no rule O-09/); assert.match(s, /Look: Held order: rule O-02 says "A refund needs a receipt"/); assert.doesNotMatch(s, /rule O-01 says/); assert.match(s, /"block" stands for Held order and Blocked user/);
   G('| Held order | blocked, frozen | An order that waits | Blocked user | HoldCommand | O-01 | code |\n| Blocked user | blocked | Somebody who may not sign in | Held order | | | code |'); assert.doesNotMatch(ctx(d, ['save']).out, /stands for/); const o = ctx(d, ['start', 'the thing is blocked']).out;
   assert.match(o, /- Held order \(also: blocked, frozen\): An order that waits\. NOT the same as: Blocked user\. In the code: HoldCommand\. Not confirmed\.\n {2}- rule O-01: An order on hold is not sent/); assert.match(o, /"blocked" means more than one thing here: Held order or Blocked user/); assert.match(o, /## Likely files\n- \S+HoldCommand\.java/);
+});
+test('skills: thirteen, each ends with one next step, and every skill or file they name is there', () => {
+  const dir = path.join(KIT, 'kit/skills'), all = fs.readdirSync(dir), known = [...all, ...fs.readdirSync(path.join(KIT, 'kit/agents')).map((x) => x.replace('.md', ''))]; assert.equal(all.length, 13);
+  for (const n of all) {
+    const t = get(KIT, `kit/skills/${n}/SKILL.md`); assert.equal(t.match(/^name: (.*)$/m)[1], n); assert.match(t, /suggest one next step/, n); assert.ok(t.length < 10000, n);
+    for (const f of [t, ...(fs.existsSync(path.join(dir, n, 'references')) ? fs.readdirSync(path.join(dir, n, 'references')).map((x) => get(KIT, `kit/skills/${n}/references/${x}`)) : [])]) for (const m of f.matchAll(/`(ctx-[a-z]+)`/g)) assert.ok(known.includes(m[1]), `${n} names ${m[1]}`);
+    for (const m of t.matchAll(/`((?:\.\.\/ctx-[a-z]+\/|references\/)[\w./-]+\.md)`/g)) assert.ok(fs.existsSync(path.join(dir, n, m[1])), `${n}: ${m[1]}`);
+  }
+  for (const a of ['analyst', 'reviewer']) assert.match(get(KIT, `kit/agents/ctx-${a}.md`), /^user-invocable: false$/m);
+});
+test('daily work: names of branches, last changes for a bug, the newest migration, files that change often', () => {
+  const d = repo({ ...API, 'db/V9__a.sql': 'create table shop_order (id int);', 'db/V10__b.sql': 'alter table shop_order add note varchar(9);' });
+  assert.match(ctx(d, ['names', 'bug', '4711 Total is wrong']).out, /No names are agreed/);
+  const c = JSON.parse(get(d, '.ctx/config.json')); put(d, { '.ctx/config.json': JSON.stringify({ ...c, names: 'standard' }) });
+  assert.match(ctx(d, ['names', 'bug', 'Bug 4711: Total is wrong!']).out, /Branch: bugfix\/4711-total-is-wrong\nTitle:  fix: 4711 Total is wrong!/); assert.match(ctx(d, ['names', 'refactoring', 'split the order class']).out, /maint\/split-the-order-class\n/); assert.match(ctx(d, ['names', 'feature', 'AB-12 Export']).out, /feature\/AB-12-export/);
+  put(d, { '.ctx/config.json': JSON.stringify({ ...c, names: { feature: { branch: 'story/{id}', title: '{id} {text}' } } }) }); assert.match(ctx(d, ['names', 'feature', '#99 Export']).out, /story\/99\nTitle:  99 Export/);
+  const s = ctx(d, ['start', '--bug', 'cancel order shop_order is wrong']).out; assert.match(s, /## Last changes of these files\n- \w+ \d{4}-/); assert.match(s, /Newest migration: db\/V10__b\.sql/); assert.doesNotMatch(ctx(d, ['start', 'cancel order']).out, /Last changes/);
+  for (let i = 0; i < 7; i++) { put(d, { 'src/main/java/a/core/OrderService.java': `package a.core;\npublic class OrderService { int x = ${i}; }\n` }); g(d, 'add', '-A'); g(d, 'commit', '-qm', `c${i}`); }
+  assert.match(ctx(d, ['health']).out, /\| src\/main\/java\/a\/core\/OrderService\.java \| 3 \| [78] \| yes \|/);
 });

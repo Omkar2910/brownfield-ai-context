@@ -11,7 +11,7 @@ function kitRepo(d) { for (;;) { if (fs.existsSync(path.join(d, '.ctx/ctx.mjs'))
 function opened(cwd) {
   if (kitRepo(cwd)) return;
   const repos = fs.readdirSync(cwd, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(cwd, e.name, '.ctx/ctx.mjs'))).map((e) => e.name); if (!repos.length) return;
-  const text = `This folder holds repositories that use the context kit: ${repos.join(', ')}. Take what the person says as being about this software, unless it clearly is not. Before you search the code yourself, start the skill that fits: ctx-work to change something or to look into a problem, ctx-explain for a question, ctx-architecture for the big picture, ctx-discover to set up, to write down business rules or to remember a rule. Run its commands in the folder of the repository concerned.`;
+  const text = `This folder holds repositories that use the context kit: ${repos.join(', ')}. Take what the person says as being about this software, unless it clearly is not. Before you search the code yourself, start the skill that fits: ctx-story to build or change something, ctx-bug when something is wrong or slow, ctx-screen for a screen, ctx-refactor to clean up or upgrade, ctx-explain for a question, ctx-impact for what a change would break, ctx-architecture for the big picture, ctx-rules to write down business rules or to remember a rule, ctx-create to set up. Run its commands in the folder of the repository concerned.`;
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
 }
 

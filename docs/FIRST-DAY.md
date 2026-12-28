@@ -5,7 +5,7 @@ You join a team whose repositories already use the kit. You need Git, Node 20 or
 ## 1. Once: get the commands
 
 Many people skip this step: when your organisation installs the plugin for everyone, or when your repositories carry the commands as files, they are already there. Clone your
-repository as always, open it in your AI tool and type `/ctx`. You see four commands? Go to step 2.
+repository as always, open it in your AI tool and type `/ctx`. You see thirteen commands? Go to step 2.
 
 Otherwise, once per person. `<kit>` is the address of the kit repository. Your team tells you.
 
@@ -21,15 +21,21 @@ In your own words. You do not have to know the commands:
 
 | You write | What starts |
 | --- | --- |
-| "the order page is slow, fix it", "need a new field here", a ticket number | `ctx-work`: finds the right files and rules, asks what the code cannot answer, changes, tests, ends with `READY FOR REVIEW` |
-| "what does this repo do", "why does this fail", a pasted error | `ctx-explain`: an answer with file and line |
+| "need a new field here", "do 4711" | `ctx-story`: finds the right files and rules, asks what the code cannot answer, changes, tests, ends with `READY FOR REVIEW` |
+| "the order page is slow, fix it", "this total is wrong" | `ctx-bug`: first a test or a number that shows the fault, then the repair. If it cannot show it, it asks and does not guess |
+| "build this screen", with a link or a picture | `ctx-screen`: made from the components, colours and texts that are there |
+| "review this" | `ctx-review`: findings, the most serious first. Nothing is changed |
+| "what does this repo do", "how does locking work" | `ctx-explain`: an answer with file and line |
+| "what breaks if I change this table" | `ctx-impact`: this application and the others, and what to test there |
 | "show me the big picture", "draw the data model" | `ctx-architecture`: a picture made from the code |
-| "extract the business rules", "which rules does this app have" | `ctx-discover` writes them down with file and line, and asks you what the code cannot say. Later questions are answered from that page |
-| "write down the known traps", "write the glossary", "which libraries do we use", "write down the main flows" | `ctx-discover`: writes the rows with their place in the code, you confirm them |
-| "remember: we never delete orders", "refresh the context" | `ctx-discover`: saves the rule after your yes, or makes the pages new in all open repositories |
-| "how ready are we for AI" | `ctx-discover`: the readiness page, and the smallest next steps |
+| "what should we repair first" | `ctx-health`: at most ten items in an order, and what must not be copied |
+| "we want to split this service" | `ctx-design`: as it is, two or three options, a saved decision |
+| "clean this up", "upgrade Spring Boot" | `ctx-refactor`: small steps, each with tests that prove that nothing changed |
+| "extract the business rules", "which libraries do we use", "remember: we never delete orders" | `ctx-rules`: writes rows with their place in the code. You confirm them |
+| "set this up", "refresh the context" | `ctx-create`: the pages, for all open repositories |
+| "how ready are we for AI" | `ctx-readiness`: the readiness page, and the smallest next step |
 
-The tool chooses by itself, so it can also choose wrongly or not at all. Then type the command in front of your sentence: `/ctx-work the order page is slow`.
+The tool chooses by itself, so it can also choose wrongly or not at all. Then type the command in front of your sentence: `/ctx-bug the order page is slow`.
 
 You read the change and push it, as always. The catalogue files in the change are updated by the kit: commit them too.
 
@@ -38,11 +44,12 @@ A skill holds the steps. An agent is who carries them out. You can work with the
 
 | Agent | For | Claude Code | Copilot in VS Code |
 | --- | --- | --- | --- |
-| `ctx-dev` | A story from start to finish, following `ctx-work` | Start with `claude --agent ctx-dev` | Choose it in the agent list of the chat |
-| `ctx-analyst` | Reads a large application and returns rules and questions | The skill starts it. By hand: `@agent-ctx:ctx-analyst` | The skill starts it, or write "use the ctx-analyst agent" |
-| `ctx-reviewer` | Fresh review of a finished change | The skill asks for it on risky work. By hand: `@agent-ctx:ctx-reviewer` | The same, or choose it in the list |
+| `ctx-context` | Set-up, creating and refreshing the context, collecting rules. It asks you questions | Start with `claude --agent ctx-context` | Choose it in the agent list of the chat |
+| `ctx-dev` | Daily work: story, bug, screen, refactoring, questions | Start with `claude --agent ctx-dev` | Choose it in the agent list of the chat |
+| `ctx-analyst` | Reads a large application and returns rules and questions | The skill starts it. By hand: `@agent-ctx:ctx-analyst` | The skill starts it. It is not in the list |
+| `ctx-reviewer` | Fresh review of a finished change | The skill asks for it on risky work. By hand: `@agent-ctx:ctx-reviewer` | The skill starts it. Say "review this" |
 
-Installed as files instead of the plugin, the names are without `ctx:`. Do not call `ctx-dev` with `@`: it then works in the background of your chat and cannot ask you anything.
+Installed as files instead of the plugin, the names are without `ctx:`. Do not call `ctx-dev` or `ctx-context` with `@`: they then work in the background of your chat and cannot ask you anything.
 
 ## Good to know
 

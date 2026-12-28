@@ -6,8 +6,8 @@ One person does this once per application. After that the pages are only updated
 
 1. Put the repositories of the application next to each other in one folder. Two or three that call each other are a good start.
 2. Get the commands: install the plugin for yourself ([First day](FIRST-DAY.md), step 1), or use the copy of the kit you were given: `node <kit>/install.mjs <repository> <repository> --files`.
-3. Open a repository in your AI tool and say **"set this up"**. It shows what it adds, builds the catalogue, gets the test commands running, and asks two rounds of questions with options: owner, id in the
-   application list, criticality, plans, where a person must agree, what reviewers repeat.
+3. Open a repository in your AI tool and say **"set this up"**. It shows what it adds, builds the catalogue, gets the test commands running, and asks three rounds of questions with options: owner, id in the
+   application list, criticality, plans, where a person must agree, what reviewers repeat, how branches are named, where plans are kept.
 4. Say **"extract the business rules"**, then **"write down the known traps"**. The rest when you need it: patterns (which library or way to use), glossary, decisions, flows. It writes what it can show in the code. You confirm.
 5. All applications together: `node .ctx/ctx.mjs workspace` writes a short `AGENTS.md` in the folder above, for people who open that folder. No repository for the whole product is needed.
    When you have one, or a folder in a team repository: `node .ctx/ctx.mjs refresh --new ../product-context`. Later only `refresh`. It holds one short file per application, not copies of the pages.
@@ -18,9 +18,18 @@ One person does this once per application. After that the pages are only updated
 
 | Then, every day | |
 | --- | --- |
-| Someone changes code with `ctx-work` | The pages follow in the same change |
+| Someone changes code with the kit | The pages follow in the same change |
 | Someone changes code without the kit | `start` says that the pages are behind, and still answers from the code as it is now |
 | Once a week, or before a big piece of work | `node .ctx/ctx.mjs refresh` in any of the repositories. It does all that are open, and copies only clean main branches into the product context |
+
+## Names, and where plans are kept
+
+Two settings in `.ctx/config.json`. Both can stay empty.
+
+| Setting | Values |
+| --- | --- |
+| `names` | `"standard"` gives `feature/4711-export-list` with the title `feat: 4711 Export list`, and the same with `bugfix/` and `fix:`, `hotfix/` and `hotfix:`, `maint/` and `maint:` for refactoring, upgrades and security. Your own form: `{ "feature": { "branch": "story/{id}-{words}", "title": "{id} {text}" } }`, and the same for `bug`, `hotfix` and `maint`. `done` prints the title, and says when the branch has another name. It never stops the work |
+| `plans` | Empty: in the chat and the pull request. A folder: one file for each larger change. `"openspec"`: as an OpenSpec change |
 
 ## When the database is not described in the repository
 
