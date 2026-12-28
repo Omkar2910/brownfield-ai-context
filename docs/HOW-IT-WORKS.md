@@ -3,18 +3,19 @@
 ```mermaid
 graph LR
   subgraph app["Each application repository"]
-    code["Code"] -->|ctx catalog| cat["docs/catalog<br/>pages and pictures"]
-    facts[".ctx/facts<br/>rules people confirmed"]
-    code -->|"ctx rules: places,<br/>AI writes, people confirm"| rules["docs/catalog/rules.md<br/>business rules"]
+    code["Code"] -->|ctx catalog| cat["Made from the code<br/>application, api, screens, events, data,<br/>config, security, operations, testing, health"]
+    code -->|"AI tool writes,<br/>people confirm"| man["Written<br/>rules, traps, glossary,<br/>decisions, flows"]
   end
-  cat -->|pipeline after a merge| pc[("product context<br/>one Git repository<br/>links between applications")]
-  pc -->|fetched by the kit| ctx
-  cat --> ctx["ctx start, find, impact<br/>a few matching lines"]
-  facts --> ctx
-  rules --> ctx
+  nb["Repositories next to it"] -->|read directly| ctx
+  cat -->|ctx refresh, or a pipeline| pc[("product context<br/>overview of all applications")]
+  pc --> ctx
+  cat --> ctx["ctx start, find, impact<br/>only the matching lines"]
+  man --> ctx
   ctx --> ai["Claude Code or Copilot<br/>/ctx-work and three more"]
   ai -->|change| code
   ai --> gate["ctx check, ctx done"]
+  cat --> rd["ctx readiness<br/>stamp and twelve topics"]
+  man --> rd
 ```
 
 ## Where things live
@@ -22,13 +23,16 @@ graph LR
 | Place | Holds | Who changes it |
 | --- | --- | --- |
 | Kit repository | Program, installer, plugin with four skills, three agents and hooks | Central team |
-| Application repository | `docs/catalog/` | The program, in the same pull request as the code |
-| | `docs/catalog/rules.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each rule |
-| | `.ctx/facts/`, `.ctx/config.json`, `AGENTS.md` | The team |
-| | `.ctx/ctx.mjs`, `.ctx/lib/` | The installer. It is a copy, so pipelines and people without the plugin have it too |
-| Product context repository | `product.md` with links and pictures, `catalog/<application>/` copies. Optional `facts/` for rules of the whole product | Pipelines |
+| Application repository | `docs/catalog/`: ten pages made from the code. A page without content is not written | The program, in the same change as the code |
+| | `docs/catalog/`: `rules.md`, `traps.md`, `glossary.md`, `decisions.md`, `flows.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each row |
+| | `docs/catalog/readiness.md` | `ctx readiness`, on request |
+| | `.ctx/config.json`, `.ctx/reviews.json` (who checked which page), `AGENTS.md` | The team |
+| | `.ctx/facts/` | Optional: rules with a date when they must be looked at again |
+| | `.ctx/ctx.mjs`, `.ctx/lib/` | The installer. It is a copy, so people without the plugin have it too |
+| Product context, a folder or repository | `product.md` with links and pictures, `catalog/<application>/` with a copy, its commit and date. Traps, words, decisions and flows of the whole product | `ctx refresh` or a pipeline. The written pages: people |
 
-A copy of the product context is kept in `.git/ctx/product` and refreshed when it is older than four hours. When it cannot be reached, the kit says so and how old the copy is.
+Two repositories that lie next to each other read each other directly, also changes that are not committed yet. The copies in the product context are for the overview, and for people who opened only one repository.
+`start` says when a copy is older than 30 days. Nobody edits a copy: `refresh` replaces it.
 
 ## The path of a change
 
@@ -37,19 +41,16 @@ sequenceDiagram
   actor Dev as Developer
   participant AI as AI tool
   participant K as ctx
-  participant P as Pipeline
   Dev->>AI: /ctx-work and the request
   AI->>K: start
-  K-->>AI: rules, likely files, catalogue lines, other applications
+  K-->>AI: rules, traps, decisions, flows, likely files, catalogue lines, other applications
   AI->>Dev: open questions with options, for risky work a one-page plan
   Dev-->>AI: answers and a yes
   AI->>AI: change and test
   AI->>K: check (tests, catalogue updated)
   AI->>K: done (proof for each point)
   K-->>AI: NOT FINISHED with a list, or READY FOR REVIEW
-  Dev->>P: pull request
-  P->>P: verify: does the catalogue fit the code?
-  P->>P: after the merge: publish to the product context
+  Dev->>Dev: pull request, with the updated pages in it
 ```
 
 ## What loads when
@@ -71,7 +72,7 @@ sequenceDiagram
 | Before the first change | Reminds the AI to look up the context | Once per chat |
 | At the end | Reminds it when code changed and `done` has not passed | Once per state of the files |
 
-With files instead of the plugin, the first of these is missing: it is for a folder above the repositories, where files are not loaded. They never block when something goes wrong in a hook. In repositories without the kit the plugin's hooks say nothing. If a policy switches hooks off, the pipeline is the check that counts.
+With files instead of the plugin, the first of these is missing: it is for a folder above the repositories, where files are not loaded. They never block when something goes wrong in a hook. In repositories without the kit the plugin's hooks say nothing. They find the repository from the file that is changed, so it does not matter in which folder the tool was started. If a policy switches hooks off, the skills still ask for the same steps.
 
 ## `ctx done`
 
@@ -89,14 +90,28 @@ graph LR
   c -->|no| e["open question<br/>with options"]
   e -->|a person answers| f["confirmed, name and date"]
   d -->|a person says yes| f
-  f -->|the code there changes| g["flagged in impact, done<br/>and the pipeline"]
+  f -->|the code there changes| g["flagged in impact, done<br/>and verify"]
   g --> b
 ```
 
-The program finds the places and checks them, without AI. It never writes a rule. `ctx rules --save` remembers the cited line and the two code lines above it, because the condition usually stands there.
-When the code only moved, `check` corrects the line numbers. When it changed, someone has to read it and name the rule: `ctx rules --save O-02`. A rule nobody confirmed is always shown as such.
+The program finds the places and checks them, without AI. It never writes a rule. `ctx save` remembers the cited line and the two code lines above it, because the condition usually stands there.
+When the code only moved, `check` corrects the line numbers. When it changed, someone has to read it and name the rule: `ctx save O-02`. A rule nobody confirmed is always shown as such.
+Traps, glossary, decisions and flows work the same way.
 
-## A rule only people know
+## Commands of the program
+
+The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
+
+| Command | Does |
+| --- | --- |
+| `start <text>`, `find <words>`, `impact [files or table.column]` | Look up what fits the work |
+| `catalog`, `refresh [--new <folder>]` | Make the pages new: here, or in all open repositories |
+| `rules [folder]`, `save [ids]` | Places where the code decides something. Check the written pages and remember their code |
+| `review [page] [--by <name>]` | Which pages a person checked, or record that one was checked |
+| `verify`, `readiness [--numbers]` | Do pages and code fit? How ready is the application? |
+| `check`, `done -` | Run checks and tests, and prove that the work is finished |
+
+## A rule with a date
 
 ```
 ---

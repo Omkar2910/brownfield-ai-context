@@ -5,7 +5,8 @@ import path from 'node:path';
 import { read, listFiles, isTest, isCode, readJson, git } from './repo.mjs';
 import { rows, RULES } from './pages.mjs';
 
-const SAVED = '.ctx/rules.json', COMMENT = /^\s*(\/\/|\*|\/\*|#(?!\[)|--|<!--)/;
+export const SAVED = '.ctx/rules.json';
+const COMMENT = /^\s*(\/\/|\*|\/\*|#(?!\[)|--|<!--)/;
 const TECHNICAL = /\b(IllegalState|IllegalArgument|Runtime|IO|UncheckedIO|UnsupportedOperation|NotImplemented|NullPointer|ArgumentNull|Interrupted|Assertion|Json\w*|Parse|ClassCast)(Exception|Error)\b|not_?found|\b404\b/i;
 // Places where code usually decides something for the business. The first kind that fits a line counts.
 const KINDS = [
@@ -35,25 +36,37 @@ export function points(root, cfg, only = []) {
 const around = (lines, n) => { const w = [lines[n - 1]?.trim() || '']; for (let i = n - 2; i >= 0 && w.length < 3; i--) if (lines[i]?.trim() && !COMMENT.test(lines[i])) w.unshift(lines[i].trim()); return w.join(' ⏎ '); };
 // A range is remembered with all its lines.
 const span = (lines, n, end) => [around(lines, n), ...lines.slice(n, end).map((l) => l.trim()).filter(Boolean).slice(0, 40)].join(' ⏎ ');
-const PLACE = /([\w@./-]+\.\w+):(\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*)/g;
+export const PLACE = /([\w@./-]+\.\w+):(\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*)/g;
 export const statusText = (s) => { const m = (s || '').match(/^(confirmed|differs)\s+(.+)$/i); return m ? (/^c/i.test(m[1]) ? `confirmed by ${m[2]}` : `the code differs from what ${m[2]} wants`) : /^ask/i.test(s) ? `open question ${s.slice(3).trim()}` : 'seen in the code, not confirmed'; };
 
+// Finds the places a row names, and says for each if the code there is the same, moved or changed since it was saved.
+export function placer(root, cfg) {
+  const all = listFiles(root, cfg), lines = new Map(), at = (f) => lines.get(f) || lines.set(f, read(root, f).split('\n')).get(f), find = (n) => (all.includes(n) ? [n] : all.filter((f) => f.endsWith(`/${n.replace(/^\.?\//, '')}`))), saved = readJson(path.join(root, SAVED), {}) || {};
+  const places = (id, where, key = id) => {
+    const out = [], bad = [];
+    for (const m of where.matchAll(PLACE)) {
+      const hit = find(m[1]); if (hit.length !== 1) { bad.push(`${id}: ${hit.length ? `${m[1]} is the name of ${hit.length} files, write more of the path` : `there is no file ${m[1]}`}`); continue; }
+      for (const [n, last] of m[2].split(',').map((x) => x.split('-').map(Number))) { const end = last > n ? last : n;
+        const l = at(hit[0]), now = span(l, n, end), old = (saved[key] || []).find((s) => s.file === hit[0] && s.line === n)?.text, was = old === around(l, n) ? now : old, p = { name: m[1], file: hit[0], line: n, end, now, was, is: 'same' }; // kits before alpha.5 saved only the first line of a range
+        if (end > l.length || (l.slice(n - 1, end).join('').match(/\w/g) || []).length < 3) { if (was === undefined) { bad.push(`${id}: ${m[1]}:${n} is an empty line or past the end`); continue; } }
+        if (was === undefined) p.is = 'new'; else if (was !== now) { const c2 = l.map((_, i) => i + 1).filter((i) => was.includes(l[i - 1].trim()) && span(l, i, i + end - n) === was).sort((a, b) => Math.abs(a - n) - Math.abs(b - n)); if (c2.length) { p.is = 'moved'; p.to = c2[0]; } else p.is = 'changed'; }
+        out.push(p);
+      }
+    }
+    return { places: out, bad };
+  };
+  return { all, find, places };
+}
+// Puts the new line numbers into a row whose code only moved.
+export const moved = (line, places) => line.replace(PLACE, (all, n, nums) => `${n}:${nums.split(',').map((k) => { const [a, b] = k.trim().split('-').map(Number), p = places.find((q) => q.name === n && q.line === a), by = p?.to ? p.to - a : 0; return b ? `${a + by}-${b + by}` : a + by; }).join(', ')}`);
+export const writeSaved = (root, o) => fs.writeFileSync(path.join(root, SAVED), `{\n${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: [\n${v.map((x) => ` ${JSON.stringify(x)}`).join(',\n')}\n]`).join(',\n')}\n}\n`);
+
 export function load(root, cfg, src = read(root, `${cfg.catalog.folder}/${RULES}`)) {
-  const all = listFiles(root, cfg), r = { file: `${cfg.catalog.folder}/${RULES}`, exists: !!src, rules: [], questions: [], other: [], bad: [] }; if (!src) return r;
-  const lines = new Map(), at = (f) => lines.get(f) || lines.set(f, read(root, f).split('\n')).get(f), find = (n) => (all.includes(n) ? [n] : all.filter((f) => f.endsWith(`/${n.replace(/^\.?\//, '')}`)));
-  const saved = readJson(path.join(root, SAVED), {}) || {};
+  const r = { file: `${cfg.catalog.folder}/${RULES}`, exists: !!src, rules: [], questions: [], other: [], bad: [] }; if (!src) return r; const { find, places } = placer(root, cfg);
   for (const x of rows(cfg.application.name, RULES, src)) {
     const c = x.cells; if (c.Question) { r.questions.push({ id: c.Id, text: c.Question, options: c.Options || '', today: c.Today || '' }); continue; }
     if (!c.Where) continue; const o = { id: c.Id || 'Not a rule', rule: c.Rule || c.Why || '', where: c.Where, test: c.Test || '', status: c.Status || '', places: [], line: x.line };
-    for (const m of c.Where.matchAll(PLACE)) {
-      const hit = find(m[1]); if (hit.length !== 1) { r.bad.push(`${o.id}: ${hit.length ? `${m[1]} is the name of ${hit.length} files, write more of the path` : `there is no file ${m[1]}`}`); continue; }
-      for (const [n, last] of m[2].split(',').map((x) => x.split('-').map(Number))) { const end = last > n ? last : n;
-        const l = at(hit[0]), now = span(l, n, end), was = (saved[o.id] || []).find((s) => s.file === hit[0] && s.line === n)?.text, p = { name: m[1], file: hit[0], line: n, end, now, was, is: 'same' };
-        if (end > l.length || (l.slice(n - 1, end).join('').match(/\w/g) || []).length < 3) { if (was === undefined) { r.bad.push(`${o.id}: ${m[1]}:${n} is an empty line or past the end`); continue; } }
-        if (was === undefined) p.is = 'new'; else if (was !== now) { const c2 = l.map((_, i) => i + 1).filter((i) => was.includes(l[i - 1].trim()) && span(l, i, i + end - n) === was).sort((a, b) => Math.abs(a - n) - Math.abs(b - n)); if (c2.length) { p.is = 'moved'; p.to = c2[0]; } else p.is = 'changed'; }
-        o.places.push(p);
-      }
-    }
+    const got = places(o.id, c.Where); o.places = got.places; r.bad.push(...got.bad);
     if (!c.Id) { r.other.push(o); continue; }
     r.rules.push(o); if (!o.places.length && !r.bad.some((b) => b.startsWith(`${o.id}:`))) r.bad.push(`${o.id}: "Where" names no place like File.java:12`);
     if (!/^(code|ask Q\w+|(confirmed|differs) .+ \d{4}-\d\d-\d\d)$/i.test(o.status)) r.bad.push(`${o.id}: status must be "code", "ask Q1", "confirmed <name> <2027-01-31>" or "differs <name> <2027-01-31>", without brackets or commas. Example: confirmed Ana Silva 2027-01-31`);
@@ -73,7 +86,7 @@ export const uncovered = (pts, r) => { const c = new Set(r.rules.concat(r.other)
 export function save(root, cfg, ids = []) {
   const r = follow(root, cfg), out = {}, held = [];
   for (const x of [...r.rules, ...r.other]) for (const p of x.places) { const ok = p.is !== 'changed' || ids.includes(x.id); if (!ok && !held.includes(x.id)) held.push(x.id); (out[x.id] ||= []).push({ file: p.file, line: p.line, text: ok ? p.now : p.was }); }
-  if (r.exists) fs.writeFileSync(path.join(root, SAVED), `{\n${Object.entries(out).map(([k, v]) => `${JSON.stringify(k)}: [\n${v.map((o) => ` ${JSON.stringify(o)}`).join(',\n')}\n]`).join(',\n')}\n}\n`);
+  if (r.exists) writeSaved(root, { ...out, ...Object.fromEntries(Object.entries(readJson(path.join(root, SAVED), {}) || {}).filter(([k]) => /\.md /.test(k))) });
   return { ...r, held };
 }
 // Code that only moved: the line numbers in the page and in the saved copy follow it.
@@ -81,11 +94,11 @@ export function follow(root, cfg) {
   const r = load(root, cfg), mv = r.rules.concat(r.other).filter((x) => x.places.some((p) => p.is === 'moved')); if (!mv.length) return { ...r, moved: 0 };
   const saved = readJson(path.join(root, SAVED), {}) || {}, file = path.join(root, r.file); let src = fs.readFileSync(file, 'utf8');
   for (const x of mv) {
-    src = src.split('\n').map((l) => (l === x.line ? l.replace(PLACE, (all, n, nums) => `${n}:${nums.split(',').map((k) => { const [a, b] = k.trim().split('-').map(Number), p = x.places.find((q) => q.name === n && q.line === a), by = p?.to ? p.to - a : 0; return b ? `${a + by}-${b + by}` : a + by; }).join(', ')}`) : l)).join('\n');
+    src = src.split('\n').map((l) => (l === x.line ? moved(l, x.places) : l)).join('\n');
     for (const p of x.places) if (p.to) for (const s of saved[x.id] || []) if (s.file === p.file && s.line === p.line && !s.new) { s.line = p.to; s.new = true; break; }
   }
   for (const l of Object.values(saved)) for (const s of l) delete s.new;
-  fs.writeFileSync(file, src); fs.writeFileSync(path.join(root, SAVED), `{\n${Object.entries(saved).map(([k, v]) => `${JSON.stringify(k)}: [\n${v.map((o) => ` ${JSON.stringify(o)}`).join(',\n')}\n]`).join(',\n')}\n}\n`);
+  fs.writeFileSync(file, src); writeSaved(root, saved);
   return { ...load(root, cfg), moved: mv.length };
 }
 

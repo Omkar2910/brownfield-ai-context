@@ -42,7 +42,7 @@ export const exists = (root, f) => fs.existsSync(path.join(root, f));
 export const DEFAULT_CONFIG = {
   baseBranch: '', checks: [], tests: [], ask: [], legacy: [], ignore: [],
   slowTests: ['**/{e2e,playwright,cypress}/**', '**/integration-{test,tests}/**', '**/integrationTest/**', '**/*IT.{java,kt}'],
-  application: { name: '', purpose: '', owner: '', criticality: '', lifecycle: '' },
+  application: { name: '', id: '', purpose: '', owner: '', criticality: '', lifecycle: '' },
   product: { repo: '', branch: '', folder: '' },
   catalog: { folder: 'docs/catalog', events: [], reports: [], access: [] },
   limits: { agentsLines: 100, factLines: 25, historyCommits: 3000 },

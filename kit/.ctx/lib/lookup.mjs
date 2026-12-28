@@ -4,8 +4,9 @@ import path from 'node:path';
 import { git, read, isTest, isCode, matchAny } from './repo.mjs';
 import { functionAt } from './scan.mjs';
 import { past } from './index.mjs';
-import { rows, PAGE_FILES } from './pages.mjs';
-import { readApps } from './product.mjs';
+import { rows, PAGE_FILES, MADE, WRITTEN } from './pages.mjs';
+import { readApps, readApp, productPage } from './product.mjs';
+import * as W from './written.mjs';
 import { load, statusText } from './rules.mjs';
 
 const STOP = new Set(`a about above add added after all also an and any are as at be because been before being but by can cannot change changed could create currently did do does doing done each edit error expected feature field file fix for form from get has have how if in into is it its just let like list make may more must need new no not now of on one only open or other our out page please problem remove same save see select set should show so some still such than that the their them then there these they this those to try two type under up update use used user users using value values view want was way we were what when where which while who will with without work wrong would you your`.split(' '));
@@ -21,15 +22,19 @@ export function rank(docs, query, b = 0.6, k = 1.4) {
   return docs.filter((d) => d.score > 0).sort((a, b2) => b2.score - a.score);
 }
 
-export function catalogue(root, cfg, product) {
-  const name = cfg.application.name, dir = path.join(root, cfg.catalog.folder), out = [];
-  for (const f of PAGE_FILES) if (fs.existsSync(path.join(dir, f))) out.push(...rows(name, f, fs.readFileSync(path.join(dir, f), 'utf8')));
-  const own = out.length; let links = [];
-  if (product?.dir) { for (const [a, r] of Object.entries(readApps(path.join(product.dir, 'catalog')))) if (a !== name) out.push(...r); const p = path.join(product.dir, 'product.md'); if (fs.existsSync(p)) links = rows('product', 'product.md', fs.readFileSync(p, 'utf8')); }
+// fresh: this application's generated pages as the code is now. Without them the saved pages are read.
+export function catalogue(root, cfg, product, fresh) {
+  const name = cfg.application.name, dir = path.join(root, cfg.catalog.folder), out = [], apps = {}; let links = [];
+  for (const f of PAGE_FILES) { const s = fresh && MADE.includes(f) ? fresh[f] : fs.existsSync(path.join(dir, f)) && fs.readFileSync(path.join(dir, f), 'utf8'); if (s) out.push(...rows(name, f, s)); }
+  const own = out.length, live = Object.entries(product?.live || {}); if (own) apps[name] = [...out];
+  if (product?.dir) { Object.assign(apps, { ...readApps(path.join(product.dir, 'catalog')), ...apps }); for (const f of WRITTEN) { const p = path.join(product.dir, f); if (fs.existsSync(p)) out.push(...rows('product', f, fs.readFileSync(p, 'utf8'))); } }
+  for (const [a, x] of live) apps[a] = readApp(a, x.folder);
+  for (const [a, r] of Object.entries(apps)) if (a !== name) out.push(...r);
+  if (live.length || (product?.dir && fresh)) links = rows('product', 'product.md', productPage('product', apps)); else if (product?.dir && fs.existsSync(path.join(product.dir, 'product.md'))) links = rows('product', 'product.md', fs.readFileSync(path.join(product.dir, 'product.md'), 'utf8'));
   for (const r of out) r.t = [...words(r.sub), ...words(r.line)];
   return { name, rows: out, own, links };
 }
-const show = (r, own) => { const c = Object.entries(r.cells).filter(([, v]) => v); return `- ${r.app === own || r.app === 'product' ? '' : `**${r.app}** `}[${r.file} > ${r.sub || r.section}] ${c[0]?.[1] || ''}${c.length > 1 ? ` (${c.slice(1).map(([k, v]) => `${k.toLowerCase()}: ${v.length > 260 ? `${v.slice(0, 260)}...` : v}`).join('; ')})` : ''}`; };
+const show = (r, own) => { const c = Object.entries(r.cells).filter(([, v]) => v); return `- ${r.app === own || r.file === 'product.md' ? '' : r.app === 'product' ? '**all applications** ' : `**${r.app}** `}[${r.file} > ${r.sub || r.section}] ${c[0]?.[1] || ''}${c.length > 1 ? ` (${c.slice(1).map(([k, v]) => `${k.toLowerCase()}: ${v.length > 260 ? `${v.slice(0, 260)}...` : v}`).join('; ')})` : ''}`; };
 const cap = (l, n) => (l.length > n ? [...l.slice(0, n), `  and ${l.length - n} more`] : l);
 export const ruleLine = (r) => `- ${r.id} ${r.rule} (${r.where}; ${statusText(r.status)}${/^none/i.test(r.test) || !r.test ? '; no test' : `; test ${r.test}`})`;
 export const factLine = (f, late) => `- ${f.rule} (confirmed by ${f.owner || 'nobody'}${late ? ', REVIEW OVERDUE: check it' : ''}; ${f.file})`;
@@ -96,13 +101,24 @@ function likelyFiles(root, ix, text, limit, cfg, before) {
   return [...one.values()];
 }
 
-export function start(root, cfg, ix, cat, facts, late, text, { before } = {}) {
+// What people wrote down that fits the request or the likely files: traps and decisions, flows, words.
+function noted(ix, own, shared, q, files) {
+  const near = files.slice(0, 6).map((x) => x.file), decl = (f) => ix.files[f]?.decl || [], here = new Set(W.forFiles(own, near, decl)), all = [...own.entries.map((e) => ({ e, app: '' })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], out = [];
+  const pick = (l, words_, least) => rank(l.map((x) => ({ x, boost: here.has(x.e) ? 2 : 0, t: words_(x.e) })), q).filter((d) => here.has(d.x.e) || d.hit.length >= least || d.hit.length === new Set(q).size);
+  const traps = pick(all.filter((x) => /^(traps|decisions)/.test(x.e.page) && !/^done/i.test(x.e.status)), (e) => words(`${e.text} ${e.why} ${e.where} ${e.cells['Instead of'] || ''}`), 2).slice(0, 5).map((d) => W.entryLine(d.x.e, d.x.app)); if (traps.length) out.push('## Known traps and decisions', ...traps, '');
+  const flows = new Map(); for (const x of all) if (x.e.page === 'flows.md') { const k = `${x.app}|${x.e.title}`; (flows.get(k) || flows.set(k, { ...x, steps: [], t: words(x.e.title) }).get(k)).steps.push(x.e); } for (const f of flows.values()) f.t.push(...f.t, ...f.steps.flatMap((e) => words(`${e.text} ${e.where}`)));
+  const hit = rank([...flows.values()], q).filter((f) => f.hit.length > 1).slice(0, 2); if (hit.length) out.push('## Flows', ...hit.map((f) => `- ${f.app ? `**${f.app}** ` : ''}${f.e.title}: ${f.steps.map((e) => `${e.cells.Step}. ${e.cells.Application ? `[${e.cells.Application}] ` : ''}${e.text}${e.where ? ` (${e.where})` : ''}`).join(' ')}${f.e.by ? '' : ' Not confirmed.'}`), '');
+  const terms = all.filter((x) => x.e.page === 'glossary.md' && words(x.e.id).length && words(x.e.id).every((w) => q.includes(w))).slice(0, 5); if (terms.length) out.push('## Words', ...terms.map((x) => `- ${x.e.id}: ${x.e.text}${x.e.where ? ` (in the code: ${x.e.where})` : ''}${x.e.by ? '' : '. Not confirmed'}`), '');
+  return out;
+}
+
+export function start(root, cfg, ix, cat, facts, late, text, { before, own: mineW = { entries: [] }, shared = { entries: [] } } = {}) {
   const q = words(text), out = [];
-  const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Known debt', 'Values in the repository', 'Settings the code reads'].includes(r.section); }), q), best = all[0]?.score || 0;
+  const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return r.app === cat.name || !['Libraries', 'Technology', 'Building blocks', 'Notes in the code', 'Same code in two places', 'Large files', 'Places to look at', 'Boundaries', 'Tests for each block', 'Test data and helpers', 'Largest classes that no test names or uses', 'Values in the repository', 'Settings the code reads'].includes(r.section); }), q), best = all[0]?.score || 0;
   const via = throughContracts(root, ix, cat, all), files = likelyFiles(root, ix, text, 8, cfg, before);
   const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
   // At most four lines of one page, so that a long page does not hide a setting or an event. The best line of a page may be weaker.
-  const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || r.file === 'rules.md') return false; const n = seen.get(r.file) || 0; if (n > 3 || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(r.file, n + 1); return true; }).slice(0, 9), theirs = all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), other = [...theirs, ...all.filter((r) => r.app !== cat.name && r.file !== 'rules.md' && r.score > best * 0.6).slice(0, 5)];
+  const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || WRITTEN.includes(r.file)) return false; const n = seen.get(r.file) || 0; if (n > 3 || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(r.file, n + 1); return true; }).slice(0, 9), theirs = all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), other = [...theirs, ...all.filter((r) => r.app !== cat.name && !WRITTEN.includes(r.file) && r.score > best * 0.6).slice(0, 5)];
   const tables = new Set(own.filter((r) => r.file === 'data.md' && r.sub).map((r) => r.sub)), mine = [...new Set(cat.rows.filter((r) => r.app === cat.name && r.section === 'Tables').map((r) => r.sub))];
   for (const x of files) { const s = read(root, x.file); for (const t of mine) if (s.includes(t)) tables.add(t); }
   const near = files.slice(0, 5).map((x) => x.file), page = load(root, cfg), hits = rank(page.rules.map((r) => ({ r, at: r.places.some((p) => near.includes(p.file)), t: words(r.rule) })), q), most = hits[0]?.score || 0;
@@ -112,6 +128,7 @@ export function start(root, cfg, ix, cat, facts, late, text, { before } = {}) {
   const biz = [...match, ...beside].map(ruleLine), asks = page.questions.filter((x) => biz.some((l) => l.includes(`open question ${x.id})`) || l.includes(`open question ${x.id};`))).map((x) => `- ${x.id}: ${x.text}${x.options ? ` Options: ${x.options}` : ''}`);
   if (rules.length) out.push('## Rules that people confirmed', ...cap(rules, 8), '');
   if (biz.length) out.push('## Business rules in the code', ...biz, ...(asks.length ? ['Open questions for a person:', ...asks] : []), '');
+  out.push(...noted(ix, mineW, shared, q, files));
   out.push('## Likely files', ...(files.length ? files.map((x) => `- ${x.file}${x.also ? ` and ${x.also.join(', ')}` : ''}  (${x.why})`) : ['- no match: search the code yourself']), '');
   if (own.length) out.push('## Catalogue', ...own.map((r) => show(r, cat.name)), '');
   const n = neighbours(cat), direct = [...tables].flatMap((t) => readers(cat, t)).map(readerLine);

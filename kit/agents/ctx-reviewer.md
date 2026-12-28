@@ -10,7 +10,7 @@ You get the request, the assumptions and the base commit. Read the diff, then th
 1. Take each acceptance point. Follow the code with a real value, including empty, wrong and not allowed. Does it hold?
 2. Would its test fail without the change? A test that passes either way proves nothing.
 3. Run `node .ctx/ctx.mjs impact`. Is there another place that needs the same change, or a caller that now breaks?
-4. Open `docs/catalog/rules.md` for the files of the change. Does a row now say something the code no longer does?
+4. `impact` also lists business rules, traps, decisions and flows of the changed files. Does a row now say something the code no longer does? Does the change walk into a known trap?
 5. Access, personal data, money, existing rows and old clients, and two requests at the same moment: what can go wrong here?
 
 Report only problems you can show. For each: file and line, the input that breaks it, what happens, and how sure you are.

@@ -5,6 +5,7 @@ import { read, listFiles, isTest, isCode } from './repo.mjs';
 import { buildIndex, cleanPath } from './index.mjs';
 import { schema } from './schema.mjs';
 import { pathMatch } from './map.mjs';
+import { more } from './more.mjs';
 
 const uniq = (a, key = JSON.stringify) => [...new Map(a.map((x) => [key(x), x])).values()];
 const SECRET = /passw|pwd|secret|token|api[-_.]?key|credential|private|connection-?string|sid$/i;
@@ -18,6 +19,8 @@ const KINDS = [
   ['screen', /(Component|Page|View|Screen)$/], ['mapper', /(Mapper|Converter|Assembler)$/], ['command', /Command$/], ['event', /Event$/], ['job', /(Job|Task|Scheduler|Tasklet)$/],
   ['guard', /(Guard|Filter|Interceptor|Middleware)$/], ['settings', /(Config|Configuration|Properties|Module)$/], ['state', /(Reducer|Effects|Actions|Selectors)$/],
 ];
+// A TypeScript class called CustomerPage can be a list of customers: only a component is a screen.
+const noScreen = (f, src) => /\.ts$/.test(f) && !/@Component\b|LitElement|HTMLElement/.test(src);
 const kindOf = (n, f) => (KINDS.find(([k, re]) => re.test(n) && (k !== 'screen' || /\.(tsx?|jsx?|vue|svelte)$/.test(f))) || ['other'])[0];
 
 const SYSTEMS = [
@@ -41,7 +44,7 @@ export function scan(root, cfg) {
   const consts = constants(code.filter((f) => /\.(java|kt|scala)$/.test(f)), text, ix);
   Object.assign(o, inventory(root, main, text), { stack: stack(main, text), libs: libraries(main, text) });
   o.modules = modules(main, text);
-  o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => ({ name, file: f, kind: kindOf(name, f) })));
+  o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => { const kind = kindOf(name, f); return { name, file: f, kind: kind === 'screen' && noScreen(f, text(f)) ? 'other' : kind }; }));
   Object.assign(o, api(code, ix, text, cat, main));
   o.uses = inHouse(code, ix, text);
   Object.assign(o, events(code, ix, text, cat, consts, o));
@@ -54,6 +57,8 @@ export function scan(root, cfg) {
   Object.assign(o, groups(o));
   o.patterns = patterns(o);
   o.unread.push(...counts(o, text, cat));
+  o.adr = all.filter((f) => /(^|\/)(adrs?|decisions?|architecture-decisions)\/.*\.(md|adoc)$/i.test(f)).length;
+  Object.assign(o, more(o, cfg, text)); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
   return o;
 }
 
@@ -116,7 +121,7 @@ function modules(main, text) {
   for (const f of builds) {
     const dir = path.posix.dirname(f), files = main.filter((x) => isCode(x) && (dir === '.' || x.startsWith(`${dir}/`)));
     let id = '';
-    if (/pom\.xml$/.test(f)) { const s = text(f).replace(/<parent>[\s\S]*?<\/parent>/, ''), g = (s.match(/<groupId>([^<]+)/) || text(f).match(/<groupId>([^<]+)/) || [])[1]; id = `${g}:${(s.match(/<artifactId>([^<]+)/) || [])[1]}`; } else if (/gradle/.test(f)) { const g = groupIn(f); id = g ? `${g}:${dir === '.' ? rootName : path.posix.basename(dir)}` : ''; } else if (/package\.json$/.test(f)) try { id = JSON.parse(text(f)).name || ''; } catch { /* not valid JSON */ }
+    if (/pom\.xml$/.test(f)) { const s = text(f).replace(/<parent>[\s\S]*?<\/parent>/, ''), g = (s.match(/<groupId>([^<]+)/) || text(f).match(/<groupId>([^<]+)/) || [])[1]; const a = (s.match(/<artifactId>([^<]+)/) || [])[1]; id = g && a ? `${g}:${a}` : a || ''; } else if (/gradle/.test(f)) { const g = groupIn(f); id = g ? `${g}:${dir === '.' ? rootName : path.posix.basename(dir)}` : ''; } else if (/package\.json$/.test(f)) try { id = JSON.parse(text(f)).name || ''; } catch { /* not valid JSON */ }
     if (files.length) out.push([dir === '.' ? '(root)' : dir, id.replace(/:$/, ''), files.length, f, versionIn(f)]);
   }
   return out.length > 1 ? out.filter((m) => m[0] !== '(root)' || !/gradle|pom/.test(m[3])) : out;
@@ -152,7 +157,7 @@ function api(code, ix, text, cat, main) {
     const e = ix.files[f], s = text(f), who = targetName(s); notRead += e.unknown || 0;
     for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access) });
     const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(s);
-    for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else calls.push({ verb: v, path: p, target: who, file: f, usedIn: usedIn(f, functionAt(s, l), code, ix, text) }); }
+    for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else { const fn = functionAt(s, l); calls.push({ verb: v, path: p, target: who, file: f, fn, usedIn: usedIn(f, fn, code, ix, text) }); } }
   }
   // Contracts say what the application offers when the code is generated from them. A contract that no endpoint here fits may be the one of another application.
   const plain = (p) => p.replace(/\{[^}]*\}/g, '{}').replace(/\/$/, '') || '/', have = new Set(endpoints.map((e) => `${e.verb} ${plain(e.path)}`)), contracts = main.filter((f) => /\.(raml|ya?ml|json)$/.test(f) && !/(^|\/)(node_modules|raml-util|target|build|dist)\//.test(f) && isContract(text(f)));

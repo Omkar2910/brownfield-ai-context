@@ -1,6 +1,6 @@
 ---
 name: ctx-architecture
-description: Show and judge the architecture as it is built today - big picture, building blocks, data model, dependencies, cycles, hidden couplings - for one application or the whole product. Use it for "show me the big picture", any request for a diagram or drawing, questions like "what breaks if we split or replace X", and before a large refactoring.
+description: Show and judge the architecture as it is built today - big picture, building blocks, data model, dependencies, cycles, hidden couplings, problems in the existing code - for one application or the whole product. Use it for "show me the big picture", any request for a diagram or drawing, questions like "what breaks if we split or replace X" or "what is wrong with this code", and before a large refactoring.
 ---
 
 # Architecture
@@ -14,8 +14,11 @@ The pictures and tables are made from the code. Your part is to choose the right
    | Question | Where |
    |---|---|
    | How do the applications connect? | `product.md` in the product context: "System overview", "Around each application". `node .ctx/ctx.mjs sync` prints the folder |
-   | How is this application built? | `docs/catalog/application.md`: "Architecture", "Patterns found", "Building blocks" |
+   | How is this application built? | `docs/catalog/application.md`: "Architecture", "Patterns found", "Building blocks", "Boundaries" |
    | How does the data fit together? | `docs/catalog/data.md`: "Data model" |
+   | What is wrong or old in the code? | `docs/catalog/health.md`, `security.md`, and "To be repaired" in `traps.md` |
+   | Which screens are there, and what do they call? | `docs/catalog/screens.md` |
+   | Where does it run? | `docs/catalog/operations.md` |
    | Who sends and hears which event? | `docs/catalog/events.md`, and "Events between applications" in `product.md` |
 
 2. Check it. Open the code behind the two or three links that matter most for the question. A number on an arrow counts files, not importance. Read
@@ -25,8 +28,9 @@ The pictures and tables are made from the code. Your part is to choose the right
    - Applications that read tables of others directly. They break without a compile error.
    - One application that many others depend on.
    - The most important risk for what the person wants to do, and the smallest step that lowers it.
-4. For a rule that must hold ("rest never uses the repository directly"), propose a test in a tool the team can run in its build, such as ArchUnit, Dependency-Cruiser
+4. Problems in the existing code: name the three that hurt most and why, not the whole list. Offer to write them under "To be repaired" in `traps.md` (`ctx-discover`).
+5. For a rule that must hold ("rest never uses the repository directly"), propose a test in a tool the team can run in its build, such as ArchUnit, Dependency-Cruiser
    or NetArchTest. A written rule alone is soon broken.
 
 Show the Mermaid picture in your answer, cut to the part that matters, with at most 15 boxes. Keep "as it is" and "as it could be" in two pictures. Change no files
-unless asked. The files in `docs/catalog` are overwritten by the scripts, so decisions go into the team's own place for them.
+unless asked. The files in `docs/catalog` are overwritten by the scripts, so a decision goes into `docs/catalog/decisions.md`, after the person agreed.

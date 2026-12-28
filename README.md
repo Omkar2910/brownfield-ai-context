@@ -3,13 +3,13 @@
 AI coding tools write good code. In a codebase that has been running for years they go wrong in the same ways: they do not see who else depends on a table or
 an endpoint, they guess a rule that only people know, they trust a note that is no longer true, and they say "done" without proof.
 
-This kit gives them, and the people who use them, four things:
+It needs no pipeline and no server: a team can use it with only its own repositories open. It gives the AI tool, and the people, four things:
 
 | | What | Where it lives |
 | --- | --- | --- |
-| 1 | A **catalogue** of each application, made from its code: architecture picture, building blocks, endpoints, events, tables, settings | `docs/catalog/` in each repository |
-| 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | One shared Git repository per product, filled by the pipelines |
-| 3 | **Business rules** with their place in the code, who confirmed them, and the open questions. Rules only people know, each with an owner and a review date | `docs/catalog/rules.md` and `.ctx/facts/` in each repository |
+| 1 | A **catalogue** of each application, made from its code: architecture picture, building blocks, screens, endpoints, events, tables, settings, security, operations, tests, and problems in the existing code | `docs/catalog/` in each repository |
+| 2 | **Links between applications**: who calls what, who hears which event, who reads whose tables | Read directly from the repositories that lie next to each other. For the overview: one shared folder or Git repository per product |
+| 3 | **What only people know**, written with the AI tool: business rules, known traps, glossary, decisions, flows. Each row has its place in the code and who confirmed it, and is flagged when that code changes | `rules.md`, `traps.md`, `glossary.md`, `decisions.md`, `flows.md` in `docs/catalog/` |
 | 4 | **Four commands**, three agents and three hooks that bring the right lines of 1 to 3 into the work, and check that it is finished | A plugin, or files in the repository |
 
 It is plain files in Git and one small program without dependencies. No server, no account, no AI inside the scripts. It needs Git and Node 20 or newer, and works with
@@ -20,7 +20,7 @@ Claude Code and GitHub Copilot (command line and VS Code). Codex can use the fil
 | Command | Use it to |
 | --- | --- |
 | `/ctx-work` | Do any piece of work: feature, bug, refactoring, small task, with or without a ticket |
-| `/ctx-discover` | Set up a repository, refresh its catalogue, save a rule |
+| `/ctx-discover` | Set up a repository, refresh its catalogue, write down rules, traps and flows, see how ready the application is for AI |
 | `/ctx-explain` | Understand how something works, with file and line for every statement |
 | `/ctx-architecture` | See and judge the architecture as it is built today |
 

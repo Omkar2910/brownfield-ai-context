@@ -60,7 +60,7 @@ export function verify(root, cfg, { now = today() } = {}) {
   const ctx = raw.filter((f) => CONTEXT_FILES.test(f)), pc = projectCommands(root, all), out = [];
   const say = (level, file, line, msg) => out.push({ level, file, line, msg });
   const nameCache = new Map();
-  const nameExists = (n) => { if (!nameCache.has(n)) nameCache.set(n, !!git(root, ['grep', '-lwF', '--untracked', '-e', n, '--', '.', ...ctx.map((f) => `:(exclude)${f}`)]).trim()); return nameCache.get(n); };
+  const nameExists = (n) => { if (!nameCache.has(n)) nameCache.set(n, !!git(root, ['grep', '-lwF', '--untracked', '-e', n, '--', '.', `:(exclude)${cfg.catalog.folder}`, ...ctx.map((f) => `:(exclude)${f}`)]).trim()); return nameCache.get(n); };
   for (const f of ctx) {
     const src = read(root, f), lines = src.split('\n'); const kit = /(^|\/)(skills|agents)\/ctx-/.test(f), prose = /\.(md|mdc)$|rules$/.test(f);
     let fence = false;

@@ -7,8 +7,11 @@ import { buildIndex, history } from './lib/index.mjs';
 import { impact, fold } from './lib/impact.mjs';
 import { endpointsReaching } from './lib/map.mjs';
 import { scan } from './lib/scan.mjs';
-import { pages, MADE, RULES } from './lib/pages.mjs';
-import { product, putInto, publish } from './lib/shared.mjs';
+import { pages, MADE, RULES, WRITTEN } from './lib/pages.mjs';
+import { product, putInto, publish, create, sources } from './lib/shared.mjs';
+import * as W from './lib/written.mjs';
+import * as V from './lib/ready.mjs';
+import { refresh } from './lib/refresh.mjs';
 import * as L from './lib/lookup.mjs';
 import * as K from './lib/knowledge.mjs';
 import * as G from './lib/gate.mjs';
@@ -26,49 +29,62 @@ While you work
   check --before -- <c>   bug: does your new test fail on the old code? Runs it on the starting commit
   done <file|->           is it finished? Needs AC lines with proof, and says what is missing
 
-Setup and pipeline
-  catalog                 write docs/catalog from the code
+The context itself
+  refresh                 every repository next to this one: write the pages again, and update the product context folder
+  refresh --new <dir>     the same, and make a product context folder first
+  catalog                 write the pages of this repository from the code
+  readiness               write docs/catalog/readiness.md: verified or not, a rating for each topic, what is missing. --numbers prints the ratings only
+  review [page]           a person has checked this page: put their name on it. Without a page: what is not checked yet
+  verify                  is the context still true? Fails when it does not fit the code
   rules                   business rules: how many are confirmed, and where the code decides something no rule cites
   rules <file|folder>     the places there that refuse, check, calculate or change a state
-  rules --save [ids]      check docs/catalog/rules.md and remember the code behind each rule. Name a rule to accept its changed code
-  catalog --into <dir>    also put it into a product context folder and rebuild product.md
-  verify                  is the context still true? Fails when the catalogue does not fit the code
-  publish                 pipeline, after a merge: send the catalogue to the product context repository
+  save [ids]              check the pages that people write and remember the code behind each row. Name a row to accept its changed code
+
+With a pipeline (optional)
+  publish                 after a merge: send the pages to the product context repository
+  catalog --into <dir>    put the pages into a product context folder
   sync                    fetch the product context now
   report                  what was started, finished and refused on this computer`;
 
-const argv = process.argv.slice(2), cmd = argv.shift(), dd = argv.indexOf('--');
+const argv = process.argv.slice(2), dd0 = argv.shift(), cmd = dd0 === 'save' ? 'rules' : dd0; if (dd0 === 'save') argv.unshift('--save'); const dd = argv.indexOf('--');
 const custom = dd >= 0 ? argv.splice(dd).slice(1).join(' ') : '';
-const into = argv.indexOf('--into') >= 0 ? argv.splice(argv.indexOf('--into'), 2)[1] : null;
+const take = (n) => (argv.indexOf(n) >= 0 ? argv.splice(argv.indexOf(n), 2)[1] : null), into = take('--into'), fresh = take('--new'), by = take('--by');
 const flags = new Set(argv.filter((a) => a.startsWith('--'))), args = argv.filter((a) => !a.startsWith('--'));
 const say = (...a) => console.log(...a);
 const text = () => { const a = args.join(' '); if (a === '-') return fs.readFileSync(0, 'utf8'); if (args.length === 1 && fs.existsSync(a) && fs.statSync(a).isFile()) return fs.readFileSync(a, 'utf8'); return a; };
 
 function main() {
   if (!cmd || cmd === 'help' || flags.has('--help')) return say(HELP);
+  if (cmd === 'hook') { let r; try { r = R.findRoot(); hook(r, R.loadConfig(r)); } catch { /* no repository, or settings that cannot be read: say nothing */ } return; }
+  if (cmd === 'refresh') { const r = refresh({ into, fresh, any: flags.has('--any-branch') }); say(r.out.join('\n')); if (r.bad) process.exitCode = 1; return; }
   const root = R.findRoot(), cfg = R.loadConfig(root); cfg.application.name ||= path.basename(root);
-  if (cmd === 'hook') return hook(root, cfg);
   const ix = () => buildIndex(root, cfg), late = (f) => K.isExpired(f, K.today()), t0 = Date.now();
   const log = (o) => { try { fs.appendFileSync(path.join(R.stateDir(root), 'log.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), cmd, ms: Date.now() - t0, ...o })}\n`); } catch { /* the log is optional */ } };
   const shared = () => product(root, cfg), rules = (p) => [...K.facts(root), ...(p.dir ? K.facts(p.dir, 'facts') : [])].filter((f) => f.rule);
   const print = (out, o = {}) => { const s = out.join('\n'); say(s); log({ ...o, tokens: Math.round(s.length / 4) }); };
-  const made = () => pages(scan(root, cfg)), saved = (f) => R.read(root, `${cfg.catalog.folder}/${f}`), shareable = (p) => ({ ...p, ...(saved(RULES) ? { [RULES]: saved(RULES) } : {}) });
+  let facts_; const look = () => (facts_ ||= Object.assign(scan(root, cfg), { meanings: W.meanings(root, cfg), dataClass: W.classes(root, cfg) })), made = () => V.stamped(root, pages(look()));
+  // The pages as the code is now. Kept for the same files, because reading a large repository takes a few seconds.
+  const now = () => { const f = path.join(R.stateDir(root), 'pages.json'), k = `${R.treeId(root)} ${JSON.stringify(cfg)} ${(R.readJson(path.join(root, '.ctx/manifest.json')) || {}).version}`, c = R.readJson(f); if (c?.k === k) return c.p; const p = made(); R.writeJson(f, { k, p }); return p; };
+  const behind = (p) => MADE.filter((f) => (p[f] || '') !== saved(f).replace(/\r\n/g, '\n')), mine = () => W.load(root, cfg), common = (p) => (p.dir ? W.load(root, cfg, { folder: p.dir, check: false }) : { entries: [] });
+  const saved = (f) => R.read(root, `${cfg.catalog.folder}/${f}`), shareable = (p) => ({ ...p, ...Object.fromEntries([...WRITTEN, 'readiness.md'].filter((f) => saved(f)).map((f) => [f, saved(f)])) });
   const write = (p) => { const d = path.join(root, cfg.catalog.folder), ch = []; fs.mkdirSync(d, { recursive: true }); for (const f of MADE) { const old = saved(f); if (p[f] === undefined) { if (old) { fs.rmSync(path.join(d, f)); ch.push(`${f} (removed)`); } } else if (old !== p[f]) { fs.writeFileSync(path.join(d, f), p[f]); ch.push(f); } } return ch; };
   // What this change takes away from other applications.
-  const cross = (p) => { const base = R.baseCommit(root, cfg, G.loadState(root)), c = L.broken(root, cfg, base, p, L.catalogue(root, cfg, shared())), t = B.touched(root, cfg, base); return { must: [...c.must, ...t.must], notes: [...c.notes, ...t.edits.map((e) => e.msg)], confirmed: t.edits.filter((e) => e.by) }; };
+  const cross = (p) => { const base = R.baseCommit(root, cfg, G.loadState(root)), c = L.broken(root, cfg, base, p, L.catalogue(root, cfg, shared())), t = B.touched(root, cfg, base), n = W.changed(mine()); return { must: [...c.must, ...t.must], notes: [...c.notes, ...t.edits.map((e) => e.msg), ...n.map((e) => `The code behind ${e.id} in ${e.page} changed. Read the row, correct it if needed, then: node .ctx/ctx.mjs save "${e.id}"`)], confirmed: t.edits.filter((e) => e.by) }; };
 
   if (cmd === 'start') {
     const t = text(); if (!t.trim()) throw new Error('Give the text of the work, a file, or - to read it from standard input.');
-    const p = shared(), x = ix(), cat = L.catalogue(root, cfg, p), title = t.trim().split('\n')[0].slice(0, 120), head = R.git(root, ['rev-parse', 'HEAD']).trim();
+    const p = shared(), x = ix(), f = now(), cat = L.catalogue(root, cfg, p, f), title = t.trim().split('\n')[0].slice(0, 120), head = R.git(root, ['rev-parse', 'HEAD']).trim();
     G.saveState(root, { base: R.baseCommit(root, cfg, {}) || head, ticket: title, at: new Date().toISOString(), refused: 0 });
-    const r = L.start(root, cfg, x, cat, rules(p), late, t);
-    return print([`# Context for: ${title}`, '', ...r.out, ...(cat.own ? [] : ['', 'This repository has no catalogue yet. Make it with: node .ctx/ctx.mjs catalog']), ...(p.note ? ['', `Note: ${p.note}`] : []), '', 'These are pointers. Read the code itself. More: node .ctx/ctx.mjs find <words>, or impact <files>'], { title, files: r.files });
+    const r = L.start(root, cfg, x, cat, rules(p), late, t, { own: mine(), shared: common(p) }), old = saved('application.md') ? behind(f) : [];
+    if (old.length) p.note = `${p.note ? `${p.note} ` : ''}The saved pages ${old.join(', ')} are behind the code. The lines above are from the code as it is now. "check" or "catalog" saves them.`;
+    const src = p.dir ? sources(p.dir) : {}, far = L.neighbours(cat), stale = Object.entries(src).filter(([a, v]) => !p.live[a] && a !== cfg.application.name && Date.now() - Date.parse(v.date) > 30 * 864e5 && [...far.uses, ...far.usedBy].some((l) => l.startsWith(`${a} `))).map(([a, v]) => `${a} (${v.date})`); if (stale.length) p.note = `${p.note ? `${p.note} ` : ''}Copied more than 30 days ago: ${stale.join(', ')}. Check the code there, or run "refresh" with those repositories open.`;
+    return print([`# Context for: ${title}`, '', ...r.out, ...(saved('application.md') ? [] : ['', 'This repository has no catalogue yet. Make it with: node .ctx/ctx.mjs catalog']), ...(p.note ? ['', `Note: ${p.note}`] : []), '', 'These are pointers. Read the code itself. More: node .ctx/ctx.mjs find <words>, or impact <files>'], { title, files: r.files });
   }
-  if (cmd === 'find') { const q = args.join(' '); if (!q) throw new Error('Give one or more words.'); const p = shared(); return print([...L.find(root, L.catalogue(root, cfg, p), rules(p), late, q), ...(p.note ? ['', `Note: ${p.note}`] : [])], { q }); }
+  if (cmd === 'find') { const q = args.join(' '); if (!q) throw new Error('Give one or more words.'); const p = shared(); return print([...L.find(root, L.catalogue(root, cfg, p, now()), rules(p), late, q), ...(p.note ? ['', `Note: ${p.note}`] : [])], { q }); }
   if (cmd === 'impact') {
-    const x = ix(), h = history(root, cfg), p = shared(), cat = L.catalogue(root, cfg, p), out = [];
+    const x = ix(), h = history(root, cfg), p = shared(), cat = L.catalogue(root, cfg, p, now()), out = [], w = mine();
     const reach = (files) => { const e = endpointsReaching(x, files).filter((o) => !files.includes(o.file)); if (e.length) out.push('', '## Endpoints that can lead here (possible, not proven)', ...e.slice(0, 5).map((o) => { const s = x.files[o.file].serves; return `- ${o.file}  ${s[0][0]} ${s[0][1]}${s.length > 1 ? ` and ${s.length - 1} more` : ''}`; })); };
-    const known = (files) => { const a = L.about(root, x, cat, files, cfg); if (a.rules.length) out.push('', '## Business rules in these files', ...a.rules); if (a.lines.length) out.push('', '## Catalogue', ...a.lines); reach(files); out.push('', '## Other applications', ...(a.out.length ? a.out : [cat.links.length ? '- no user of these files found' : `- ${p.note || 'not known'}`])); if (a.again.length) out.push('', '## Retest there', ...a.again); };
+    const known = (files) => { const a = L.about(root, x, cat, files, cfg); if (a.rules.length) out.push('', '## Business rules in these files', ...a.rules); const n = W.forFiles(w, files, (f) => x.files[f]?.decl || []).filter((e) => !/^done/i.test(e.status)); if (n.length) out.push('', '## Known traps, decisions and flows for these files', ...n.slice(0, 12).map((e) => W.entryLine(e))); if (a.lines.length) out.push('', '## Catalogue', ...a.lines); reach(files); out.push('', '## Other applications', ...(a.out.length ? a.out : [cat.links.length ? '- no user of these files found' : `- ${p.note || 'not known'}`])); if (a.again.length) out.push('', '## Retest there', ...a.again); };
     const col = args.length === 1 && !R.exists(root, args[0]) && args[0].toLowerCase().match(/^(\w+)\.(\w+)$/), trace = col && L.column(root, x, cat, col[1], col[2]); if (trace) return print(trace, { files: 1 });
     if (args.length) {
       const files = args.map((f) => path.relative(root, path.resolve(f)).split(path.sep).join('/')); for (const f of files) if (!x.all.includes(f)) out.push(`(not a known file: ${f})`);
@@ -89,7 +105,7 @@ function main() {
   }
   if (cmd === 'check') {
     if (saved('application.md')) { const ch = write(made()); if (ch.length) say(`Catalogue updated: ${ch.join(', ')}. Commit it with your change.`); }
-    const mv = B.follow(root, cfg); if (mv.moved) say(`Business rules: line numbers of ${mv.moved} rules follow the code. Commit ${mv.file} and .ctx/rules.json with your change.`);
+    const mv = B.follow(root, cfg).moved + (mine().files.length ? W.save(root, cfg, [], { only: true }).moved : 0); if (mv) say(`Line numbers of ${mv} rows follow the code. Commit docs/catalog and .ctx/rules.json with your change.`);
     const r = G.check(root, cfg, custom ? null : ix(), { full: flags.has('--full'), custom, log: (o, out) => { say(`${o.old ? 'OLD ' : o.ok ? 'PASS' : 'FAIL'}  ${o.name}${o.tests != null ? `, ${o.tests} tests` : ''}, ${Math.round(o.ms / 1000)} s${o.old ? ' (already failing before your change, nothing new)' : ''}`); if (!o.ok) say(out); } });
     r.missed.forEach((m) => say(`Note: ${m}`)); log({ ok: r.results.every((c) => c.ok), n: r.results.length });
     if (!r.results.length) say('No check is set up for these files. Use: node .ctx/ctx.mjs check -- <command>');
@@ -105,19 +121,19 @@ function main() {
     return;
   }
   if (cmd === 'catalog') {
-    const o = scan(root, cfg), p = pages(o), ch = write(p); if (into) putInto(path.resolve(into), cfg, shareable(p));
+    const o = look(), p = made(), ch = write(p); if (into) putInto(path.resolve(into), cfg, shareable(p), root);
     say(`${cfg.application.name}: ${o.endpoints.length} endpoints, ${o.calls.length} calls, ${Object.keys(o.tables).length} tables, ${new Set(o.sends.map(([t, e]) => e || t)).size} events sent, ${o.listens.length} listened to.`); say(ch.length ? `Written in ${cfg.catalog.folder}: ${ch.join(', ')}` : 'The catalogue was already up to date.');
     if (into) say(`Added to ${into}`); if (o.unread.length) say(`Not everything could be read:\n${o.unread.map(([a, b]) => `- ${a}: ${b}`).join('\n')}`); return;
   }
   if (cmd === 'rules') {
     if (!flags.has('--save')) return print(B.report(root, cfg, args), { q: args.join(' ') });
-    const r = B.save(root, cfg, args); if (!r.exists) throw new Error(`There is no ${r.file} yet.`); r.bad.forEach((b) => say(`- ${b}`));
+    const w = mine().files.length ? W.save(root, cfg, args) : { entries: [], bad: [], held: [], files: [] }, r = B.save(root, cfg, args); if (!r.exists && !w.files.length) throw new Error(`There is no ${r.file} yet, and no other page that people write.`); r.held.push(...w.held); r.bad.push(...w.bad.map((b) => `${b.page}: ${b.msg}`)); r.bad.forEach((b) => say(`- ${b}`));
     if (r.held.length) say(`The code behind these changed: ${r.held.join(', ')}. Read it, correct the row, then name them: node .ctx/ctx.mjs rules --save "${r.held[0]}"`);
     const still = r.rules.filter((x) => args.includes(x.id) && /^differs/i.test(x.status)).map((x) => x.id); if (still.length) say(`Still "differs": ${still.join(', ')}. Does the code now do what the person wanted? Then write that as the rule, take out "Wanted", and set "confirmed" with the same name.`);
-    say(`${r.rules.length} rules, ${r.questions.length} open questions. ${r.bad.length ? 'Correct the lines above and run this again.' : 'The code behind them is saved in .ctx/rules.json.'}`); if (r.bad.length || r.held.length) process.exitCode = 1; return;
+    say(`${r.rules.length} rules, ${r.questions.length} open questions${w.files.map((f) => `, ${f}: ${w.entries.filter((e) => e.page === f).length} rows`).join('')}. ${r.bad.length ? 'Correct the lines above and run this again.' : 'The code behind them is saved in .ctx/rules.json.'}`); if (r.bad.length || r.held.length) process.exitCode = 1; return;
   }
-  if (cmd === 'verify') {
-    const r = K.verify(root, cfg), man = R.readJson(path.join(root, '.ctx/manifest.json')), pg = made();
+  const verifyAll = () => {
+    const r = K.verify(root, cfg), pg = made();
     if (!saved('application.md')) r.out.push({ level: 'warn', file: cfg.catalog.folder, line: 0, msg: 'there is no catalogue yet. Run: node .ctx/ctx.mjs catalog' });
     else for (const f of new Set([...Object.keys(pg), ...MADE])) if ((pg[f] || '') !== saved(f).replace(/\r\n/g, '\n')) r.out.push({ level: 'error', file: `${cfg.catalog.folder}/${f}`, line: 0, msg: 'does not fit the code. Run: node .ctx/ctx.mjs catalog, and commit the result' });
     const b = B.load(root, cfg), rule = (level, msg) => r.out.push({ level, file: b.file, line: 0, msg }), refuse = B.points(root, cfg).filter((p) => p.kind === 'refusal');
@@ -126,9 +142,25 @@ function main() {
       if (at('changed')) rule('error', `the code behind ${at('changed')} changed. Read it, correct the row, then run: node .ctx/ctx.mjs rules --save <id>`); if (at('new')) rule('error', `not saved yet: ${at('new')}. Run: node .ctx/ctx.mjs rules --save`); if (at('moved')) rule('warn', `line numbers moved: ${at('moved')}. "check" corrects them`);
       const u = B.uncovered(refuse, b); if (u.length) rule('warn', `${u.length} of ${refuse.length} refusals in the code are in no rule, for example ${u[0].file}:${u[0].line}`);
     } else if (refuse.length > 4) rule('warn', `no business rules yet, and the code refuses something in ${refuse.length} places. Tell your AI tool: extract the business rules`);
-    const empty = ['owner', 'criticality', 'lifecycle'].filter((k) => !cfg.application[k] && !(k === 'owner' && /\| Owner \| (?!not filled in)/.test(pg['application.md'] || ''))); if (empty.length) r.out.push({ level: 'warn', file: '.ctx/config.json', line: 0, msg: `application: ${empty.join(', ')} not filled in` });
+    const w = mine(); r.written = w.entries.length; w.bad.forEach((x) => r.out.push({ level: 'error', file: `${cfg.catalog.folder}/${x.page}`, line: 0, msg: x.msg })); for (const [l, what] of [[W.unsaved(w), 'not saved yet. Run: node .ctx/ctx.mjs save'], [W.changed(w), 'the code behind it changed. Read it, correct the row, then run: node .ctx/ctx.mjs save <id>']]) for (const f of new Set(l.map((e) => e.page))) r.out.push({ level: 'warn', file: `${cfg.catalog.folder}/${f}`, line: 0, msg: `${l.filter((e) => e.page === f).map((e) => e.id).join(', ')}: ${what}` });
+    const empty = ['id', 'owner', 'criticality', 'lifecycle'].filter((k) => !cfg.application[k] && !(k === 'owner' && /\| Owner \| (?!not filled in)/.test(pg['application.md'] || ''))); if (empty.length) r.out.push({ level: 'warn', file: '.ctx/config.json', line: 0, msg: `application: ${empty.join(', ')} not filled in` });
+    return { ...r, pg, b, w };
+  };
+  if (cmd === 'verify') {
+    const r = verifyAll(), pg = r.pg, man = R.readJson(path.join(root, '.ctx/manifest.json'));
     const err = r.out.filter((o) => o.level === 'error'); r.out.forEach((o) => say(`${o.level === 'error' ? 'ERROR' : 'warn '}  ${o.file}${o.line ? `:${o.line}` : ''}  ${o.msg}`));
-    say(`${r.files} context files, ${r.facts} rules, ${Object.keys(pg).length} catalogue pages: ${err.length} errors, ${r.out.length - err.length} warnings.${man ? ` Kit ${man.version}.` : ''}`); if (err.length) process.exitCode = 1; return;
+    say(`${r.files} context files, ${r.b.rules.length} business rules, ${r.written} rows in other written pages${r.facts ? `, ${r.facts} facts` : ''}, ${Object.keys(pg).length} pages made from the code: ${err.length} errors, ${r.out.length - err.length} warnings.${man ? ` Kit ${man.version}.` : ''}`); if (err.length) process.exitCode = 1; return;
+  }
+  if (cmd === 'readiness') {
+    const o = look(); o.linked = !!(shared().dir || Object.keys(shared().live).length); const v = verifyAll(), list = V.topics(o, v.w, v.b, cfg, root, { ...v.pg, ...Object.fromEntries(WRITTEN.filter((f) => saved(f)).map((f) => [f, saved(f)])) }, v);
+    if (flags.has('--numbers')) return say(list.map((t) => `${t.name}\t${t.rating}`).join('\n'));
+    const s = V.readyPage(root, cfg, o, list, v.b, v.w, v.pg, v, K.today()); fs.mkdirSync(path.join(root, cfg.catalog.folder), { recursive: true }); fs.writeFileSync(path.join(root, cfg.catalog.folder, 'readiness.md'), s);
+    say(s.split('\n').find((l) => l.startsWith('**')).replace(/\*\*/g, '')); list.forEach((t) => say(`${t.rating}  ${t.name.padEnd(24)}${t.ev.filter((e) => !e[1]).map((e) => e[0]).join(', ') || (t.seen ? '' : 'a person has to check the pages')}`)); return say(`Written: ${cfg.catalog.folder}/readiness.md`);
+  }
+  if (cmd === 'review') {
+    const p = made(), name = by || R.git(root, ['config', 'user.name']).trim(); if (saved('application.md') && behind(p).length) throw new Error(`These pages are behind the code: ${behind(p).join(', ')}. Run "catalog" first.`);
+    if (!args.length) return say(Object.keys(p).map((f) => { const x = V.state(root, f, p[f].replace(/^\*\*Checked:\*\* .*\n\n/m, '')); return `${f.padEnd(16)}${x ? `${x.by}, ${x.date}${x.changed.length ? `. Different since then: ${x.changed.join(', ')}` : ''}` : 'nobody has checked it yet'}`; }).join('\n'));
+    if (!name) throw new Error('Whose check is this? Add --by "<name>".'); for (const f of args) { const g = f.endsWith('.md') ? f : `${f}.md`; if (!MADE.includes(g)) throw new Error(`${g} is not a page made from the code. In the pages that people write, each row has its own status.`); V.review(root, cfg.catalog.folder, g, name, K.today()); } write(made()); return say(`Checked by ${name}: ${args.join(', ')}. Commit ${cfg.catalog.folder} and .ctx/reviews.json.`);
   }
   if (cmd === 'publish') return say(publish(root, cfg, shareable(made())));
   if (cmd === 'sync') { const p = product(root, cfg, { force: true }); if (p.note) { say(p.note); process.exitCode = 1; } else say(`Product context is up to date: ${path.relative(root, p.dir) || p.dir}`); return; }

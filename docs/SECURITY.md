@@ -16,7 +16,9 @@ gate, so run the same checks there.
 
 **A person decides.** The kit never pushes, merges, deploys or closes a ticket. List money, access, personal data and released migrations under `ask`, so that a person agrees to the plan first.
 
-**The hooks** remind once and never block when something goes wrong in the hook itself. As a plugin they run in every folder a person opens, and do nothing where `.ctx/ctx.mjs` is missing.
+**The hooks** remind once and never block when something goes wrong in the hook itself: they always end without an error. As a plugin they run in every folder a person opens, and do nothing where `.ctx/ctx.mjs` is missing.
+
+**`security.md` names weak places** of the application, with file and line, but never the value of a secret. Keep it where the code is, and do not publish it more widely. The places are found by pattern. It does not replace a security scanner.
 
 **The product context** collects table names, endpoints and settings of all applications. Give read access only to people who may read those applications. Values of passwords and keys are replaced by
 `(hidden)` before anything is written. Sample rows from migrations are included, so keep real customer data out of migrations.

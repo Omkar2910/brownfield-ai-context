@@ -15,8 +15,8 @@ repository you change.
 
 1. **Brief.** Write down in two to five lines: what must be true afterwards, what must not change, and which kind it is (feature, bug,
    refactoring, daily work). No ticket is fine.
-2. **Look up.** Run `node .ctx/ctx.mjs start -` with the full request on standard input. It prints confirmed rules, business rules in the code, likely
-   files, catalogue lines and the other applications that are involved. Confirmed rules are binding. A rule that is "not confirmed" says what the code does today, not
+2. **Look up.** Run `node .ctx/ctx.mjs start -` with the full request on standard input. It prints confirmed rules, business rules in the code, known traps,
+   decisions, flows, likely files, catalogue lines and the other applications that are involved. Confirmed lines are binding. A rule that is "not confirmed" says what the code does today, not
    that it is right. Files are pointers, so read the code itself. Use `find <words>` for more. Do not
    read whole catalogue pages.
 3. **Agree.** List what the request and the code leave open: exact result, empty or wrong input, existing data, who is allowed, other applications.
@@ -28,7 +28,8 @@ repository you change.
 4. **Change.** Follow the code next to your change. Before you change a table, endpoint, event or shared class, run
    `node .ctx/ctx.mjs impact <files>`, or `impact <table.column>` to see where a column ends up.
 5. **Look around.** Run `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected. "Retest there" goes into the
-   pull request. If the code behind a business rule changed, correct its row in `docs/catalog/rules.md` and run `rules --save <id>`.
+   pull request. If the code behind a business rule changed, correct its row in `docs/catalog/rules.md` and run `save <id>`. The same for a trap, decision or flow it names.
+   Did your change repair a trap, or finish a row under "To be repaired"? Take the trap out, or set the row to `done`.
    Cite every new place that refuses something. Did the person decide about a rule in this work, by an answer or a "Wanted"? Then the rule says what the code does now, and its status is
    `confirmed`, with the name from `git config user.name` and the date. Other rules with the same question keep it. A detail you built differently from the approved plan: ask before, not after.
 6. **Prove.** Run `node .ctx/ctx.mjs check`, or `check -- <command>`. It also updates `docs/catalog`. How to prove it depends on the kind:
@@ -55,7 +56,7 @@ repository you change.
    It answers `NOT FINISHED` with a list, or `READY FOR REVIEW` with text for the pull request. An edit after a check means the check has to run
    again. Never say the work is done without `READY FOR REVIEW`. `NOT TESTED` in that line is the first thing you tell the person. After two failed repair rounds on the same point, stop and tell the person.
 
-Finish with a short message: what changed, what you assumed, what to look at first. If a person corrected you, offer to save the rule with the
+Finish with a short message: what changed, what you assumed, what to look at first. If a person corrected you, or you fell into something that looked right and was wrong, offer to save it as a rule or a known trap with the
 `ctx-discover` skill. Do not push, merge or close a ticket yourself.
 
 **Only when it applies:** screens and components: `references/ui.md`. Other applications are affected: `references/other-applications.md`.

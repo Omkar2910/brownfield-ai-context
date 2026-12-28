@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.0.0-beta.1
+
+The set of context files is complete with this version. Later versions add to it or update it in place.
+
+- **New pages made from the code:** `screens.md` (address, title, access, calls, fields), `security.md`, `operations.md`, `testing.md` and `health.md` (problems in the existing code: versions without support, copied code, two ways for the same thing, blocks that use each other both ways, large files, dropped errors).
+- **New pages written with people:** `traps.md` (known traps, and what is to be repaired), `glossary.md` (its meanings and data classes appear in `data.md`), `decisions.md`, `flows.md`. `start` and `impact` show the rows that fit, and a row is flagged when its code changes. `ctx save` checks all of them.
+- **Inventory** with application ID, technology and users. Building blocks say what they are for. Boundaries show the places that skip a layer.
+- **Readiness:** `ctx readiness` writes a page with the stamp VERIFIED or NOT VERIFIED, twelve topics with their evidence, and what is missing. `ctx review` records who checked a page. The page then says what is different since then.
+- **No pipeline needed:** `ctx refresh` updates all open repositories and the product context. `--new <folder>` creates one. Copies carry their commit and date. Repositories that lie next to each other read each other directly. `start` reads the code as it is now and says when pages are behind.
+- **The installer** adds a pipeline file only with `--ci`. It names the files of version 4 and takes them out with `--replace-old`. It does not write a folder of your computer into shared settings.
+- **The hooks** find the repository from the changed file and always end without an error.
+- **Update:** run the installer again, then `catalog`. Pages, rules and settings stay. "Known debt" moved from `application.md` to `health.md`.
+
 ## 5.0.0-alpha.8
 
 - **Likely files learn from earlier work.** `start` compares the request with earlier commit messages and moves the files of similar changes up. A screen's code, template and style are one line.
