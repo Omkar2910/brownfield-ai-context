@@ -62,7 +62,7 @@ export function verify(root, cfg, { now = today() } = {}) {
   const nameCache = new Map();
   const nameExists = (n) => { if (!nameCache.has(n)) nameCache.set(n, !!git(root, ['grep', '-lwF', '--untracked', '-e', n, '--', '.', `:(exclude)${cfg.catalog.folder}`, ...ctx.map((f) => `:(exclude)${f}`)]).trim()); return nameCache.get(n); };
   for (const f of ctx) {
-    const src = read(root, f), lines = src.split('\n'); const kit = /(^|\/)(skills|agents)\/ctx-/.test(f), prose = /\.(md|mdc)$|rules$/.test(f);
+    const src = read(root, f), lines = src.split('\n'); const kit = /(^|\/)(skills|agents)\/ctx-/.test(f), prose = /\.(md|mdc)$|rules$/.test(f), weak = /(^|\/)skills\//.test(f) ? 'warn' : 'error'; // Skills from elsewhere hold examples that are not about this repository.
     let fence = false;
     lines.forEach((l, i) => {
       const n = i + 1;
@@ -73,13 +73,13 @@ export function verify(root, cfg, { now = today() } = {}) {
       if (/^\s*```/.test(l)) { fence = !fence; return; }
       const code = fence ? [l.trim().replace(/^\$\s*/, '')] : [...l.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
       for (const c of code) {
-        const p = commandProblem(root, c, pc); if (p) { say('error', f, n, `command does not work: ${p}`); continue; }
+        const p = commandProblem(root, c, pc); if (p) { say(weak, f, n, `command does not work: ${p}`); continue; }
         if (fence || /\s|[*<>{}$|]|\.\.\.|^https?:|^@|^~|^\/\w+$/.test(c)) continue;
         if (/^\.?\/?[\w@.-]+(\/[\w@.-]+)+\/?$/.test(c) && !/^\//.test(c)) {
           const q = path.posix.normalize(c).replace(/\/$/, ''), rel = path.posix.normalize(path.posix.join(path.posix.dirname(f), c)).replace(/\/$/, '');
           const first = q.split('/')[0];
-          if (![q, rel].some((x) => set.has(x) || dirs.has(x) || exists(root, x)) && !all.some((x) => x.endsWith(`/${q}`) || x.includes(`/${q}/`)) && (dirs.has(first) || /\.\w{1,5}$/.test(q))) say('error', f, n, `path does not exist: ${c}`);
-        } else if (/^[A-Z]\w*[a-z]\w*[A-Z]\w*(\.\w+(\(\))?)?$/.test(c) || /^[a-z]+(_[a-z0-9]+)+$/.test(c)) { const [a, b] = c.replace('()', '').split('.'); if (!nameExists(a) || (b && !nameExists(b))) say('error', f, n, `name not found in the code: ${c}`); }
+          if (![q, rel].some((x) => set.has(x) || dirs.has(x) || exists(root, x)) && !all.some((x) => x.endsWith(`/${q}`) || x.includes(`/${q}/`)) && (dirs.has(first) || /\.\w{1,5}$/.test(q))) say(weak, f, n, `path does not exist: ${c}`);
+        } else if (/^[A-Z]\w*[a-z]\w*[A-Z]\w*(\.\w+(\(\))?)?$/.test(c) || /^[a-z]+(_[a-z0-9]+)+$/.test(c)) { const [a, b] = c.replace('()', '').split('.'); if (!nameExists(a) || (b && !nameExists(b))) say(weak, f, n, `name not found in the code: ${c}`); }
       }
     });
     const max = cfg.limits.agentsLines; if (/(^|\/)(AGENTS|CLAUDE)\.md$/.test(f) && lines.length > max) say('warn', f, 0, `${lines.length} lines. Keep it under ${max}: every chat pays for each line`);
