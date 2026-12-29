@@ -13,7 +13,10 @@ export const problems = (out) => clean(out).split('\n').filter((l) => PROBLEM.te
 export function copyOf(root, base, fn) {
   const d = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-base-')), path.basename(root));
   try {
-    git(root, ['worktree', 'add', '--detach', '-f', d, base], { must: true });
+    // A repository of its own that borrows the objects. Some build plugins cannot read a linked worktree.
+    const at = (n) => path.resolve(root, git(root, ['rev-parse', '--git-path', n]).trim()); let own = false;
+    try { git(os.tmpdir(), ['init', '-q', d], { must: true }); fs.writeFileSync(path.join(d, '.git/objects/info/alternates'), `${at('objects')}\n`); if (fs.existsSync(at('shallow'))) fs.copyFileSync(at('shallow'), path.join(d, '.git/shallow')); git(d, ['checkout', '-q', '--detach', base], { must: true }); own = true; } catch { fs.rmSync(d, { recursive: true, force: true }); }
+    if (!own) git(root, ['worktree', 'add', '--detach', '-f', d, base], { must: true });
     for (const f of git(root, ['ls-files', '-o', '-i', '--exclude-standard', '--directory', '-z']).split('\0').filter(Boolean)) {
       if (OUTPUT.test(f)) continue;
       const from = path.join(root, f), to = path.join(d, f); if (fs.existsSync(to.replace(/\/$/, ''))) continue;

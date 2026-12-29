@@ -7,7 +7,7 @@ description: Write down what this application decides and what only people know 
 
 You write what you can show in the code, with status `code`. Only a person makes it `confirmed`. You never invent a rule or a meaning.
 
-No `.ctx` folder in the repository? Then it does not use the kit yet. Offer to set it up first (`ctx-setup`), because the pages need its program.
+No `.ctx` folder in the repository? Then it does not use the kit yet. Offer to set it up first (`ctx-setup`), because the pages need its program. It lies in the kit's folder: when it is not in your list, ask for that folder and follow `kit/skills/ctx-setup/SKILL.md` there.
 
 Which page? Named in the request: that one. Not named: ask with choices (rules and traps, only rules, patterns, glossary, decisions, flows).
 

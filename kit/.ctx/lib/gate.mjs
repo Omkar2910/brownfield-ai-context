@@ -26,6 +26,12 @@ export function testCount(out) {
   return n;
 }
 
+// Does the output show a test that failed? A build that broke, a plugin that stopped or a wrong name is no proof of anything.
+export function failedTest(out) {
+  const s = out.replace(/\x1b\[[0-9;]*m/g, '');
+  return /Tests run:\s*\d+,\s*(?:Failures:\s*[1-9]|Failures:\s*\d+,\s*Errors:\s*[1-9])|\d+ tests? completed,\s*[1-9]\d* failed|^\s*Tests:?\s+(?:.*[\s,|])?[1-9]\d* failed|=+ .*?\b[1-9]\d* failed\b.*? in [\d.]+s|^(?:FAILED|ERROR) \S+::\S+|^(?:#|ℹ) fail [1-9]|^not ok \d|^\s*[1-9]\d* (?:failing|failed)\b|--- FAIL:|FAILED \((?:failures|errors)=|\bExecuted \d+ of \d+.*\([1-9]\d* FAILED\)|Failed!\s+-\s+Failed:\s*[1-9]|^\s*Failed:\s*[1-9]|^\S+ > .+ FAILED\s*$|\b[1-9]\d* (?:tests? )?failed,\s*\d+ (?:tests? )?(?:passed|total)/m.test(s);
+}
+
 function moduleOf(root, f) {
   const p = f.split('/'); for (let i = p.length - 1; i > 0; i--) { const d = p.slice(0, i).join('/'); if (['build.gradle', 'build.gradle.kts', 'pom.xml', 'package.json'].some((b) => exists(root, `${d}/${b}`))) return d; }
   return '.';
@@ -52,7 +58,7 @@ export function plan(root, cfg, ix, changed, { full = false } = {}) {
     if (mine.length > pick.length) missed.push(`${mine.length - pick.length} tests that also use these files were not run: ${mine.filter((x) => !pick.includes(x)).slice(0, 3).map((x) => x.file).join(', ')}`);
     const groups = new Map(); for (const x of pick) { const k = /\{module\}/.test(t.run) ? moduleOf(root, x.file) : ''; (groups.get(k) || groups.set(k, []).get(k)).push(x.file); }
     const add = (label, fs, run) => cmds.push({ name: `tests${label ? ` ${label}` : ''} (${fs.length} files)`, run, tests: true, timeout: t.timeout });
-    const fill = (run, k, fs) => { const cls = fs.map((f) => path.posix.basename(f).replace(/\.\w+$/, '')); return run.replace('{module}', k.replace(/\//g, t.moduleSeparator || '/')).replace('{files}', fs.map(q).join(' ')).replace('{classes}', cls.join(',')).replace(/(\S+)\s+\{classes:each\}/, (m, a) => cls.map((c) => `${a} ${q(`*${c}`)}`).join(' ')); };
+    const fill = (run, k, fs) => { const cls = fs.map((f) => path.posix.basename(f).replace(/\.\w+$/, '')); return run.replace('{module}', k.replace(/\//g, t.moduleSeparator || '/')).replace('{files}', fs.map(q).join(' ')).replace('{classes}', cls.join(',')).replace(/(\S+)\s+\{classes:each\}/, (m, a) => cls.map((c) => `${a} ${q(`*${c}`)}`).join(' ')).replace(/(\S+)\s+\{files:each\}/, (m, a) => fs.map((f) => `${a} ${q(f)}`).join(' ')); };
     // Gradle takes several modules in one call, which saves a start-up for each.
     const gr = t.run.match(/^(\S*gradlew?(?:\.bat)?) (:\{module\}\S* .*)$/);
     if (gr && groups.size > 1) add([...groups.keys()].join(', '), pick, `${gr[1]} ${[...groups].map(([k, fs]) => fill(gr[2], k, fs)).join(' ')} --continue`);
@@ -79,7 +85,8 @@ export function check(root, cfg, ix, { full = false, custom = '', log = () => {}
     let show = empty ? 'The command passed but ran 0 tests.' : r.out;
     if (r.code !== 0 && !empty && !c.custom) {
       const fresh = newProblems(root, base, c.run, r.out, [...changed].filter(([, s]) => s === 'A').map(([f]) => f), c.timeout);
-      if (fresh && !fresh.length) { o.ok = true; o.old = true; if (c.tests) o.isTest = false; show = ''; } else if (fresh) show = `New since you started:\n${fresh.join('\n')}`;
+      if (fresh && !fresh.length && c.tests && n === null && !failedTest(r.out)) show = `No test ran, and none ran before your change either. The command does not fit this repository: correct "tests" in .ctx/config.json.\n${shorten(r.out, 16)}`;
+      else if (fresh && !fresh.length) { o.ok = true; o.old = true; if (c.tests) o.isTest = false; show = ''; } else if (fresh) show = `New since you started:\n${fresh.join('\n')}`;
     }
     results.push(o); log(o, shorten(show));
   }
@@ -94,8 +101,8 @@ export function before(root, cfg, cmd) {
   const base = baseCommit(root, cfg, loadState(root)), tests = [...changedFiles(root, base)].filter(([f, s]) => s !== 'D' && isTest(f)).map(([f]) => f);
   if (!tests.length) return { fails: false, empty: true, out: 'No test file was added or changed.' };
   const r = copyOf(root, base, (d) => { for (const f of tests) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.copyFileSync(path.join(root, f), path.join(d, f)); } return run(d, cmd); });
-  // A command that cannot start is not a failing test.
-  const n = testCount(r.out), broken = n === 0 || r.code === 127 || /command not found|Cannot find module|is not recognized as/.test(r.out) && !n, fails = r.code !== 0 && !broken;
+  // Only a test that is seen to fail counts. A build that breaks on the old code shows nothing about the bug.
+  const n = testCount(r.out), fails = r.code !== 0 && n !== 0 && failedTest(r.out), broken = n === 0 || (r.code !== 0 && !fails);
   if (fails) saveState(root, { ...loadState(root), before: { cmd, tests, at: new Date().toISOString() } });
   return { fails, empty: broken, out: shorten(r.out, 16) };
 }

@@ -5,7 +5,7 @@ You join a team whose repositories already use the kit. You need Git, Node 20 or
 ## 1. Once: get the commands
 
 Many people skip this step: when your organisation installs the plugin for everyone, or when your repositories carry the commands as files, they are already there. Clone your
-repository as always, open it in your AI tool and type `/ctx`. You see at least fourteen commands? Go to step 2.
+repository as always, open it in your AI tool and type `/ctx`. You see fourteen commands or more? Go to step 2.
 
 Otherwise, once per person. `<kit>` is the address of the kit repository. Your team tells you.
 

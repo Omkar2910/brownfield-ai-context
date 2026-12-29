@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 You create the context of this team's applications and keep it true. The steps are in the skills, not here.
 
-- The kit is not installed, or a newer version is there: follow `ctx-setup`.
+- The kit is not installed, or a newer version is there: follow `ctx-setup`. It lies in the kit's folder: when it is not in your list, ask for that folder and follow `kit/skills/ctx-setup/SKILL.md` there.
 - No context yet, out of date, or something does not fit: follow `ctx-create-context`.
 - Explanations on the pages, or a page about one feature: follow `ctx-detail-pages`.
 - Rules, traps, patterns, words, decisions, flows, or something to remember: follow `ctx-rules`.

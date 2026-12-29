@@ -41,7 +41,7 @@ export function writeJson(f, v) {
 }
 export const read = (root, f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
 // Folders with samples and test data are not the application. A Java package may have such a name: org.springframework.samples.
-export const isAside = (f) => /(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?)\//i.test(f.replace(/(^|\/)src\/main\/(java|kotlin|scala|groovy)\/.*\//, '$1src/main/'));
+export const isAside = (f) => /(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?|\.mvn|src\/site)\//i.test(f.replace(/(^|\/)src\/main\/(java|kotlin|scala|groovy)\/.*\//, '$1src/main/'));
 export const exists = (root, f) => fs.existsSync(path.join(root, f));
 
 export const DEFAULT_CONFIG = {
@@ -65,8 +65,12 @@ export const SKIP = /(^|\/)(node_modules|dist|build|target|out|vendor|\.git|\.gr
 export function listFiles(root, cfg) {
   const out = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean);
   const ig = (cfg?.ignore || []).map(globRe);
-  return [...new Set(out)].filter((f) => !SKIP.test(f) && !BINARY.test(f) && !ig.some((r) => r.test(f)));
+  const l = [...new Set(out)], docs = generatedDocs(l), own = `${cfg?.catalog?.folder || 'docs/catalog'}/`;
+  return l.filter((f) => !SKIP.test(f) && !BINARY.test(f) && !ig.some((r) => r.test(f)) && !(docs.length && isGenerated(f, docs, own)));
 }
+// A folder that Compodoc, Javadoc, TypeDoc or Doxygen wrote. It repeats the code, so it is not read. Texts and contracts that people keep beside it are.
+export const generatedDocs = (l) => [...new Set(l.map((f) => f.match(/^(.+\/)(?:js\/(?:compodoc|menu-wc)\.js|element-list|package-list|allclasses(?:-index|-frame|-noframe)?\.html|doxygen\.css|assets\/(?:typedoc-github-style\.css|navigation\.js))$/)?.[1]).filter(Boolean))];
+export const isGenerated = (f, docs, own = 'docs/catalog/') => docs.some((d) => f.startsWith(d)) && !f.startsWith(own) && !/\.(md|adoc|rst|ya?ml|raml)$/i.test(f);
 
 export const globRe = (g) => new RegExp(`^${globSrc(g)}$`);
 function globSrc(g) {
@@ -84,7 +88,8 @@ function globSrc(g) {
 export const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const matchAny = (f, globs) => (globs || []).some((g) => globRe(g).test(f));
 
-export const isTest = (f) => /(^|\/)(test|tests|__tests__|spec|e2e|integration-tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$|(Test|Tests|IT|Spec)\.(java|kt|cs|scala)$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$/i.test(f);
+// Class names are compared with their capitals, because Visit, Credit and Latest are no tests. What lies in src/main is the application, whatever its name.
+export const isTest = (f) => { const main = f.search(/(^|\/)src\/main\//), p = main < 0 ? f : f.slice(0, main + 1); return /(^|\/)(test|tests|__tests__|spec|e2e|integration-tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$/i.test(p) || (main < 0 && /(Tests?|TestCase|IT|ITCase|Spec)\.(java|kt|cs|scala)$/.test(p)); };
 export const isCode = (f) => /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|go|rb|php|html|cshtml|sql)$/i.test(f);
 
 // The branch the work started from. Falls back to HEAD when nothing better is known.

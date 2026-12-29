@@ -1,16 +1,17 @@
 // The code index: what each file declares, uses, serves and calls. Cached in .git/ctx, rebuilt per changed file.
 import fs from 'node:fs';
 import path from 'node:path';
-import { listFiles, readJson, writeJson, stateDir, git, isTest } from './repo.mjs';
+import { listFiles, readJson, writeJson, stateDir, git, isTest, read } from './repo.mjs';
+import { contract } from './contract.mjs';
 
-const VERSION = 11;
+const VERSION = 12;
 export const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
 
 export function cleanPath(p) {
   let s = p.trim().replace(/^https?:\/\/[^/]+/, '').replace(/\$?\{[^{}]*\}/g, '{}').replace(/\{+\}+/g, '{}').replace(/(\w)\{\}$/, '$1').replace(/:[A-Za-z_]\w*/g, '{}').replace(/<[^>]+>/g, '{}');
-  s = s.split(/[?#]/)[0].replace(/\/+/g, '/').replace(/\/$/, '').replace(/%[\w.]+%|[^%]+/g, (x) => (x[0] === '%' ? x : x.toLowerCase()));
+  s = s.split(/[?#]/)[0].replace(/\/+/g, '/').replace(/\/$/, '');
   return s.startsWith('/') ? s : `/${s}`;
 }
 const join = (a, b) => cleanPath(`/${a || ''}/${b || ''}`);
@@ -71,6 +72,7 @@ function jvm(src, f, r) {
     const head = code.search(/\b(class|interface|record)\s+[A-Z]/);
     const top = head < 0 ? '' : code.slice(0, head);
     const cls = top.match(anno('Path|RequestMapping|HttpExchange', '')), fc = top.match(anno('FeignClient', ''));
+    if (cls) r.root = annVal(cls[2]);
     const roots = cls ? annVal(cls[2]) : fc && /path\s*=\s*"([^"]*)"/.test(fc[2]) ? [fc[2].match(/path\s*=\s*"([^"]*)"/)[1]] : [''];
     const body = head < 0 ? code : code.slice(head), off = Math.max(head, 0);
     const add = (method, sub, at) => { for (const a of roots) for (const b of sub) (feign ? r.calls : r.serves).push([method, join(a, b), lineAt(src, at)]); };
@@ -126,16 +128,23 @@ function web(src, f, r) {
   if (/\.[jt]sx$/.test(f)) for (const d of r.decl) if (/^[A-Z][a-z]/.test(d)) r.comps.push(d);
   // Path constants of this file, so `${this.ordersPath}/open` is read as /orders/open.
   const known = new Map([...src.matchAll(/\b(\w+)\s*(?::\s*string)?\s*=\s*(['"`])((?:(?!\2)[^\n])*)\2/g)].filter((m) => /[/]/.test(m[3])).map((m) => [m[1], m[3]]));
-  const fill = (p, at) => {
-    if (!p) return p; let x = src.slice(at, at + 400).match(/^\s*(?:`\$\{\s*(?:this\.|[A-Z]\w*\.)?(\w+)\s*(?:\([^)}]*\)\s*)?\}|(?:this\.|[A-Z]\w*\.)?(\w+)\s*\+)/);
-    if (!x || !p.startsWith('{}')) return p; const n = x[1] || x[2], v = known.get(n);
-    if (v) return v.replace(/\$\{[^}]*\}/g, '{}').replace(/^\{\}(?=\/)/, '') + p.slice(2);
-    return /url|base|host|server|api|origin|environment/i.test(n) ? p.slice(2) : `/…${p.slice(2)}`;
+  const fill = (p, at, d = 0) => {
+    if (!p || !p.startsWith('{}')) return p; const x = src.slice(at, at + 400).match(/^\s*(?:`\$\{\s*((?:\w+\.)*\w+)\s*(?:\([^)}]*\)\s*)?\}|((?:\w+\.)*\w+)\s*\+)/); if (!x) return p;
+    const all = x[1] || x[2], n = all.split('.').pop(), own = /^(?:this\.|[A-Z]\w*\.)?\w+$/.test(all), v = own && known.get(n), rest = p.slice(2);
+    if (v) return v.replace(/\$\{[^}]*\}/g, '{}').replace(/^\{\}(?=\/)/, '') + rest;
+    const e = own && given(n, at, d); if (e) return e + rest;
+    if (/url|base|host|server|api|origin|environment/i.test(own ? n : all)) return /^[\w-]/.test(rest) ? `/${rest}` : rest;
+    return own ? `/…${rest}` : p;
+  };
+  // What a name was given in this file, for example url = environment.API + 'orders'. The last place before its use counts, for a field of the class the first one.
+  const given = (n, at, d = 0) => {
+    if (d > 3) return null; const l = [...src.matchAll(new RegExp(`(?:(?<=this\\.)|(?<![\\w$.]))${n.replace(/\$/g, '\\$')}\\s*(?::\\s*string)?\\s*=(?![=>])\\s*`, 'g'))], m = l.filter((y) => y.index < at).pop() || l[0]; if (!m) return null;
+    const i = m.index + m[0].length, p = fill(stringExpr(src, i), i, d + 1); return p && /[a-z]/i.test(p.replace(/\{\}/g, '')) ? p : null;
   };
   for (const m of src.matchAll(/\b(\w*http\w*|axios|api|client|request)\s*(?:\.\s*disableApiPrefix\(\))?\s*\.\s*(get|post|put|delete|patch)\s*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?\s*\(/gi)) {
-    let i = m.index + m[0].length;
+    let i = m.index + m[0].length; while (/[\s(]/.test(src[i] || '')) i++;
     let p = fill(stringExpr(src, i), i);
-    if (!p) { const v = src.slice(i).match(/^\s*(\w+)\s*[,)]/); if (v) { const before = src.slice(0, m.index); const k = Math.max(before.lastIndexOf(`${v[1]} = `), before.lastIndexOf(`${v[1]}: string = `)); if (k >= 0) p = stringExpr(src, src.indexOf('=', k) + 1); } }
+    if (!p) { const v = src.slice(i).match(/^\s*(?:this\.)?(\w+)\s*[,)]/); if (v) p = known.get(v[1])?.replace(/\$\{[^}]*\}/g, '{}') || given(v[1], m.index); }
     if (p && /[a-z]/i.test(p.replace(/\{\}/g, ''))) r.calls.push([m[2].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]);
     else r.unknown++;
   }
@@ -161,7 +170,7 @@ function sqlTables(src, r, kind, strict) {
 }
 
 export function extract(f, src) {
-  const r = { decl: [], refs: [], imports: [], supers: [], pkg: '', serves: [], calls: [], tables: [], topics: [], comps: [], screens: [], consts: [], unknown: 0 };
+  const r = { decl: [], refs: [], imports: [], supers: [], pkg: '', serves: [], calls: [], tables: [], topics: [], comps: [], screens: [], consts: [], root: [], unknown: 0 };
   if (src.length > MAX) return r;
   if (/\.(java|kt|kts|scala)$/.test(f)) jvm(src, f, r);
   else if (/\.cs$/.test(f)) csharp(src, f, r);
@@ -193,8 +202,18 @@ export function buildIndex(root, cfg, { cache = true } = {}) {
     files[f] = o;
   }
   if (cache && (dirty || Object.keys(prev).length !== Object.keys(files).length)) writeJson(cf, { v: VERSION, files });
-  resolveConsts(files);
+  fromContract(root, all, files); resolveConsts(files);
   return { root, all, files, ...link(root, files, all) };
+}
+// The interface of a controller can be generated from an OpenAPI file, so its addresses stand in no class. The method has the name of the operation.
+function fromContract(root, all, files) {
+  const declared = new Set(Object.values(files).flatMap((e) => e.decl || [])), made = Object.entries(files).filter(([f, e]) => /\.(java|kt)$/.test(f) && !isTest(f) && (e.supers || []).some((s) => /Api(Delegate|Service)?$/.test(s) && !declared.has(s))); if (!made.length) return;
+  const camel = (s) => s.replace(/[^A-Za-z0-9]+(\w)/g, (m, c) => c.toUpperCase()).replace(/^[A-Z]/, (c) => c.toLowerCase()), ops = all.filter((f) => /\.(ya?ml|json)$/.test(f)).flatMap((f) => contract(f, (x) => read(root, x))).filter((x) => x[3]);
+  if (ops.length) for (const [f, e] of made) {
+    const l = read(root, f).split('\n'), add = [];
+    for (const [verb, p, , id] of ops) { const i = l.findIndex((x) => new RegExp(`\\b(?:public|override fun|fun)\\b.*\\b${camel(id)}\\s*\\(`).test(x)); if (i >= 0) for (const a of e.root || ['']) add.push([verb, join(a, p), i + 1]); }
+    if (add.length) files[f] = { ...e, serves: [...(e.serves || []), ...add] };
+  }
 }
 // Puts the text of string constants into paths. A constant is looked up in its own class, then in static imports, then by class name, then by a name that has one value everywhere.
 function resolveConsts(files) {

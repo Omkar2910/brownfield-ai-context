@@ -10,8 +10,8 @@ const COMMENT = /^\s*(\/\/|\*|\/\*|#(?!\[)|--|<!--)/;
 const TECHNICAL = /\b(IllegalState|IllegalArgument|Runtime|IO|UncheckedIO|UnsupportedOperation|NotImplemented|NullPointer|ArgumentNull|Interrupted|Assertion|Json\w*|Parse|ClassCast)(Exception|Error)\b|not_?found|\b404\b/i;
 // Places where code usually decides something for the business. The first kind that fits a line counts.
 const KINDS = [
-  ['refusal', /\bthrow\s+(?!\w+\s*;)|\braise\s+\w+\(|\breturn\s+(?:this\.)?(?:BadRequest|Conflict|Forbid|UnprocessableEntity|ValidationProblem)\(|HttpStatus\.(?:BAD_REQUEST|CONFLICT|FORBIDDEN|UNPROCESSABLE\w*|PRECONDITION\w*)|ResponseEntity\.badRequest|\.(?:status|sendStatus)\((?:400|403|409|412|422)\)/],
-  ['state', /\bset(?:\w*State|\w*Status)\s*\(|\b(?!Http)\w*(?:State|Status)\.[A-Z][A-Z_]+\b|\b(?:\w*[sS]tate|\w*[sS]tatus)(?:\(\))?\s*(?:={2,3}|!==?|\.equals)\s*\(?\s*["'A-Z]/],
+  ['refusal', /\bthrow\s+(?!\w+\s*;)|\braise\s+\w+\(|\breturn\s+(?:this\.)?(?:BadRequest|Conflict|Forbid|UnprocessableEntity|ValidationProblem)\(|HttpStatus\.(?:BAD_REQUEST|CONFLICT|FORBIDDEN|UNPROCESSABLE\w*|PRECONDITION\w*)|ResponseEntity\.badRequest|\.(?:status|sendStatus)\((?:400|403|409|412|422)\)|\.(?:rejectValue|addActionError|addFieldError|AddModelError)\(|\badd(?:Flash)?Attribute\(\s*"(?:message|msg|error\w*)"\s*,\s*"[^"]*\b(?:not|only|must|cannot|can't|invalid|already|required|never|no)\b/],
+  ['state', /\bset(?!Bill|Ship|Home)(?:\w*State|\w*Status)\s*\(|\b(?!Http)\w*(?:State|Status)\.[A-Z][A-Z_]+\b|\b(?:\w*[sS]tate|\w*[sS]tatus)(?:\(\))?\s*(?:={2,3}|!==?|\.equals)\s*\(?\s*["'A-Z]/],
   ['data check', /@(?:NotNull|NotBlank|NotEmpty|Size|Min|Max|Decimal(?:Min|Max)|Digits|Pattern|Email|Past\w*|Future\w*|Positive\w*|Negative\w*|Valid[A-Z]\w*|Length|Range)\b|\[(?:Required|Range|StringLength|MaxLength|MinLength|RegularExpression|EmailAddress)\b|\bValidators\.\w+|\bCHECK\s*\(/],
   ['limit', /\b\w*(?:MAX|MIN|LIMIT|THRESHOLD|RATE|FEE|PERCENT|QUOTA)\w*\s*=\s*[^=]*\d|[^-=<>][<>]=?\s*\d{2,}\b|\bMath\.(?:min|max)\(/],
   ['calculation', /\.(?:multiply|divide|setScale)\(|\bRoundingMode\./],
@@ -109,7 +109,7 @@ export function touched(root, cfg, base) {
   for (const n of r.rules) if (was.exists && !was.rules.some((o) => o.id === n.id)) edits.push({ id: n.id, msg: `New rule ${n.id}: "${n.rule}"` });
   // Rewritten because of a change, but still an open question: the decision was made and not written down.
   const open = was.rules.filter((o) => /^ask/i.test(o.status)).map((o) => r.rules.find((x) => x.id === o.id && x.rule !== o.rule && x.status === o.status)).filter(Boolean);
-  return { r, edits, must: open.map((x) => ({ key: x.id, msg: `Rule ${x.id} says something new now but is still "${x.status}". Did a person decide this in the chat? Then set "confirmed <name> <date>" for this rule. The question stays for the other rules it covers, and goes when none is left` })).concat(changed(r).map((x) => ({ key: x.id, msg: `${x.id === 'Not a rule' ? 'A place listed as "not a rule"' : `Rule ${x.id} "${x.rule}"`}: the code at ${x.places.filter((p) => p.is === 'changed').map((p) => `${p.name}:${p.line}`).join(', ')} changed. Read it, correct the row in ${r.file}, then run: node .ctx/ctx.mjs rules --save "${x.id}"` }))) };
+  return { r, edits, must: open.map((x) => ({ key: x.id, msg: `Rule ${x.id} says something new now but is still "${x.status}". Did a person decide this in the chat? Then set "confirmed <name> <date>" for this rule. The question stays for the other rules it covers, and goes when none is left` })).concat(changed(r).map((x) => ({ key: x.id, msg: `${x.id === 'Not a rule' ? 'A place listed as "not a rule"' : `Rule ${x.id} "${x.rule}"`}: the code at ${x.places.filter((p) => p.is === 'changed').map((p) => `${p.name}:${p.line}`).join(', ')} changed. Read it, correct the row in ${r.file}, then run: node .ctx/ctx.mjs save "${x.id}"` }))) };
 }
 
 export function report(root, cfg, only) {

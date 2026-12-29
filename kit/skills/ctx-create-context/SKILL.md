@@ -7,7 +7,7 @@ description: Create the context of a codebase once, and keep it up to date - the
 
 The program reads the code and fills the lists. You write the explanations, from the code and with their place. People are asked only what no code shows. Never invent an owner, a reason or a meaning.
 
-No `.ctx` folder in the repository? Then the kit is not installed. Offer `ctx-setup` first.
+No `.ctx` folder in the repository? Then the kit is not installed. Offer `ctx-setup` first. It lies in the kit's folder: when it is not in your list, ask for that folder and follow `kit/skills/ctx-setup/SKILL.md` there.
 
 | What is asked | Go to |
 |---|---|

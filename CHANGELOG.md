@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.0.0-beta.8
+## 5.0.0-beta.9
 
 The kit as it stands for a first team. Beta means: try it with one or two teams, and look at what it writes.
 
@@ -10,7 +10,7 @@ The kit as it stands for a first team. Beta means: try it with one or two teams,
 - **Pages about one feature** that is hard to understand, in `docs/catalog/features/`.
 - **Several applications:** repositories next to each other read each other directly. A product context folder holds the overview, and a service of another team has one file that both sides can use.
 - **Set-up in clear steps:** `ctx-setup` installs or updates the kit, also from an unpacked zip. `ctx-create-context` writes the first pages and `AGENTS.md`, and asks three questions. `ctx-detail-pages` shows what is missing and writes it.
-- **Fifteen skills, four agents, three hooks** for Claude Code and GitHub Copilot, as a plugin or as files. Every skill ends with one suggested next step.
+- **Fifteen skills, four agents, three hooks** for Claude Code and GitHub Copilot, as a plugin or as files (as files fourteen, `ctx-setup` stays in the kit's folder). Every skill ends with one suggested next step.
 - **Finished means proven:** `check` and `done` ask for a test for each point, and name callers in other applications that a change would break.
 - **Is it working?** `doctor` for the set-up, `readiness` for the state of the application, `report` for the use, `evaluate` for the lookup and for ten questions of the team.
 

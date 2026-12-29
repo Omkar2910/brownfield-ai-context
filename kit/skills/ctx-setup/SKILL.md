@@ -33,15 +33,15 @@ One Git repository is open: that one. Several: ask with choices, all of them fir
 | The kit came as a zip, or some people have no plugin | `--files`: skills, agents and hooks are copied into the repository, so everybody who pulls has them |
 | Everybody can reach the kit's Git address | nothing: the repository names the plugin, and each person installs it once |
 | Only one tool is used | `--tools claude` or `--tools copilot`. Without it both are set up |
-| The folder above the repositories is opened as one workspace | `--workspace`: writes `AGENTS.md` there, so that the tool knows the repositories |
+| The folder above the repositories is opened as one workspace | `--workspace`: writes `AGENTS.md` there and copies the skills and agents to it, so that the tool knows the repositories and the commands |
 
 It needs no pipeline and no server. Node 20 or newer and Git must be there.
 
 ## 4. Check
-`node .ctx/ctx.mjs doctor` in each repository. Repair what it calls `FIX`. Then `git status`: only the kit's files, `AGENTS.md`, `docs/catalog/` and settings of the AI tools are new or changed. Show the list. Commit only when the person says so.
+`node .ctx/ctx.mjs doctor` in each repository. Repair what it calls `FIX`. Then `git status`: only the kit's files, `AGENTS.md`, `CLAUDE.md`, `.gitattributes`, `docs/catalog/` and settings of the AI tools are new or changed. Show the list. Commit only when the person says so.
 
 ## Update
-The same command with the newer kit. It keeps `.ctx/config.json`, everything that people wrote in `docs/catalog/`, the text of the team in `AGENTS.md`, and reference pages that the team changed. It says `kept` for each of its files that was edited here: show those to the person. Then `node .ctx/ctx.mjs verify`.
+The same command with the newer kit. It keeps `.ctx/config.json`, everything that people wrote in `docs/catalog/`, the text of the team in `AGENTS.md`, and reference pages that the team changed. It says `kept` for each of its files that was edited here, and for a skill or agent of the team that has the same name: show those to the person. Then `node .ctx/ctx.mjs verify`.
 
 ## Take it out
 `--remove`. Pages that hold text by people stay. `--force` deletes them too: only when the person asks for exactly that.

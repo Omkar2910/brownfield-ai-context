@@ -18,7 +18,7 @@ Claude Code and GitHub Copilot (command line and VS Code). Codex can use the fil
 
 ## The fifteen commands
 
-You do not have to know them. Say what you want, and the right one starts. Each one works alone, and suggests one next step at its end.
+You do not have to know them. Say what you want, and the right one starts. Each one works alone, and suggests one next step at its end. When the commands are copied into a repository as files, there are fourteen: `/ctx-setup` stays in the kit's folder, because it installs from there.
 
 | | Command | You say, for example |
 | --- | --- | --- |

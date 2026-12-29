@@ -87,7 +87,7 @@ function tableUse({ o, text, kind, cls, usedBy }) {
     if (ent && t.entity) rows.push(...changes(text(ent), t, t.entity, true));
     if (ent) (at.get(ent) || at.set(ent, []).get(ent)).push(n);
     const logic = o.routines.filter((r) => r.writes.includes(n) || r.reads.includes(n) || r.on === n).map((r) => [r.name, `${r.kind} in the database, ${r.writes.includes(n) ? 'writes it' : r.on === n ? 'runs when it changes' : 'reads it'}`, '', '']), rep = (o.reports || []).filter((r) => String(r[3] || '').split(', ').includes(n)).map((r) => [r[0], 'report, reads it', '', '']);
-    const order = (r) => (r[1].startsWith('creates') || r[1].startsWith('sets') || r[1].startsWith('changes') || /writes it/.test(r[1]) ? 0 : /^reads|reads it/.test(r[1]) ? 1 : 2), short = [];
+    const order = (r) => (r[1].startsWith('creates') || r[1].startsWith('sets') || r[1].startsWith('changes') || r[1].startsWith('deletes') || /writes it/.test(r[1]) ? 0 : /^reads|reads it/.test(r[1]) ? 1 : 2), short = [];
     // Classes that only read, query or translate need no line of their own.
     const all = uniq([...rows, ...logic, ...rep], JSON.stringify).sort((a, b) => order(a) - order(b)); for (const what of uniq(all.map((r) => r[1]))) { const l = all.filter((r) => r[1] === what); if (/^(reads|queries|translates|report)/.test(what)) short.push([few(l.map((r) => r[0]), 12), what, '', '']); else short.push(...l); }
     by[n] = { files, rows: short.length > 40 ? [...short.slice(0, 40), [`and ${short.length - 40} more`, '', '', '']] : short, to: Object.keys(o.tables).filter((y) => y !== n && o.tables[y].fk.some((k) => k.to === n)), rules: ruled(o, t, n, files, text, pages) };
@@ -110,7 +110,8 @@ function changes(s, t, name, self = false) {
   const cols = Object.keys(t.cols).filter((c) => !t.pk.includes(c));
   // Methods that fill the same columns are one line. A method that fills a few columns on purpose leaves out nothing.
   const same = new Map(); for (const [fn, x] of fns) if ((x.set.size || x.made) && !(self && (/^(set|with|get|is)[A-Z]/.test(fn) || x.made && !x.set.size))) { const k = `${x.made} ${[...x.set].sort()}`; const y = same.get(k); if (y) y.fn += `, ${fn}`; else same.set(k, { ...x, fn }); }
-  return [...same.values()].map((x) => [x.fn, x]).map(([fn, x]) => { const left = cols.filter((c) => !x.set.has(c)); return [fn ? `${name}.${fn}` : name, x.made ? 'creates a row' : `sets ${plural(x.set.size, 'field')}`, few([...x.set], 24), x.set.size >= 3 && x.set.size * 3 >= cols.length && left.length ? few(left, 12) : '']; });
+  const onlyKey = (x) => x.set.size && [...x.set].every((c) => t.pk.includes(c));
+  return [...same.values()].map((x) => [x.fn, x]).map(([fn, x]) => { const left = cols.filter((c) => !x.set.has(c)); return [fn ? `${name}.${fn}` : name, onlyKey(x) && /^(delete|remove)/i.test(fn) ? 'deletes a row' : onlyKey(x) && x.made && !(/^(save|add|create|insert|new|store|persist)/i.test(fn) && (/^[a-z]+$/.test(fn) || fn.includes(E))) ? 'points to a row by its key' : x.made ? 'creates a row' : `sets ${plural(x.set.size, 'field')}`, few([...x.set], 24), x.set.size >= 3 && x.set.size * 3 >= cols.length && left.length ? few(left, 12) : '']; });
 }
 // Business rules that speak about this table: the code next to the rule names the class or its repository, or the rule uses its word.
 function ruled(o, t, n, files, text, pages) {

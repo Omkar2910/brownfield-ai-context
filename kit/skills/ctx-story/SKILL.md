@@ -73,6 +73,7 @@ ASSUMED an empty amount counts as zero
 LEFT src/order/export.ts - prints the stored total, not affected
 EOF
 ```
+In PowerShell `<<` does not work. Write the same lines to a file outside the repository and give its name: `node .ctx/ctx.mjs done <file>`.
 
 It answers `NOT FINISHED` with a list, or `READY FOR REVIEW` with text for the pull request. Never say the work is done without `READY FOR REVIEW`. An edit after a check means the check has to run again. After two failed repair rounds on the same point, stop and tell the person.
 

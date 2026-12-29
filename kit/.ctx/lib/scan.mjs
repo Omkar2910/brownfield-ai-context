@@ -51,7 +51,9 @@ export function scan(root, cfg, extra = {}) {
   const consts = constants(code.filter((f) => /\.(java|kt|scala)$/.test(f)), text, ix);
   Object.assign(o, inventory(root, main, text), { stack: stack(main, text), libs: libraries(main, text) });
   o.modules = modules(main, text);
-  o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => { const kind = kindOf(name, f); return { name, file: f, kind: kind === 'screen' && noScreen(f, text(f)) ? 'other' : kind }; }));
+  // A MyBatis mapper holds the queries. It is no translator between two types.
+  const sqlMaps = new Set(main.filter((f) => /\.xml$/.test(f)).flatMap((f) => [...text(f).matchAll(/<mapper\s+namespace="(?:[\w.]*\.)?(\w+)"/g)].map((m) => m[1])));
+  o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => { const kind = kindOf(name, f); return { name, file: f, kind: kind === 'screen' && noScreen(f, text(f)) ? 'other' : kind === 'mapper' && (sqlMaps.has(name) || /org\.apache\.ibatis\.annotations/.test(text(f))) ? 'repository' : kind }; }));
   Object.assign(o, api(code, ix, text, cat, main));
   o.uses = inHouse(code, ix, text);
   Object.assign(o, events(code, ix, text, cat, consts, o));
@@ -67,7 +69,7 @@ export function scan(root, cfg, extra = {}) {
   o.patterns = patterns(o);
   o.unread.push(...counts(o, text, cat));
   o.adr = all.filter((f) => /(^|\/)(adrs?|decisions?|architecture-decisions)\/.*\.(md|adoc)$/i.test(f)).length;
-  Object.assign(o, more(o, cfg, text)); o.rules = extra.rules || []; o.structure = structure(o, text); o.looks = looks(o, text); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
+  Object.assign(o, more(o, cfg, text)); o.rules = extra.rules || []; o.structure = structure(o, text); o.looks = looks(o, text); if (o.onlyContract?.length) o.unread.push(['Endpoints that are in a contract, with no place in the code found (see api.md)', o.onlyContract.length]); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
   o.unread.push(...census(root, cfg, text, (f) => { try { return fs.statSync(path.join(root, f)).size; } catch { return 0; } }));
   return o;
 }
@@ -171,7 +173,7 @@ function api(code, ix, text, cat, main) {
   }
   // Contracts say what the application offers when the code is generated from them. A contract that no endpoint here fits may be the one of another application.
   const plain = (p) => p.replace(/\{[^}]*\}/g, '{}').replace(/\/$/, '') || '/', have = new Set(endpoints.map((e) => `${e.verb} ${plain(e.path)}`)), contracts = main.filter((f) => /\.(raml|ya?ml|json)$/.test(f) && !/(^|\/)(node_modules|raml-util|target|build|dist)\//.test(f) && isContract(text(f)));
-  for (const f of contracts) for (const [v, p] of contract(f, text)) if (!have.has(`${v} ${plain(p)}`) && (!endpoints.length || !endpoints.some((e) => e.verb === v && (pathMatch(plain(p), e.path, []) || (e.path.length > 2 && plain(p).endsWith(e.path)))))) { have.add(`${v} ${plain(p)}`); (endpoints.contract ||= []).push({ verb: v, path: plain(p), file: f, takes: '', returns: '', access: '', name: '', contract: true }); }
+  for (const f of contracts) for (const [v, p] of contract(f, text)) if (!have.has(`${v} ${plain(p)}`) && (!endpoints.length || !endpoints.some((e) => e.verb === v && (pathMatch(plain(p), e.path, []) || (e.path.length > 2 && plain(p).endsWith(e.path)) || (plain(p).length > 2 && plain(e.path).endsWith(plain(p))))))) { have.add(`${v} ${plain(p)}`); (endpoints.contract ||= []).push({ verb: v, path: plain(p), file: f, takes: '', returns: '', access: '', name: '', contract: true }); }
   if (!endpoints.length && endpoints.contract) endpoints.push(...endpoints.contract); const onlyContract = endpoints.some((e) => e.contract) ? [] : endpoints.contract || [];
   // A client class for our own endpoints is a library that other applications use. Any other client class is a call we make.
   const prefixes = uniq(code.flatMap((f) => [...text(f).matchAll(/@FeignClient\s*\([^)]*?path\s*=\s*"([^"]+)"/g)].map((m) => m[1])));
@@ -333,7 +335,7 @@ function patterns(o) {
   add(n('command') > 2 && n('command handler'), 'Commands and handlers: writes go through a command', `${n('command')} commands, ${n('command handler')} handlers`);
   add(o.sends.length || o.listens.length, 'Events between applications', `sends ${o.sends.length}, listens to ${o.listens.length}`);
   add(o.clients.length, 'Client library: other applications call this one through a published class', uniq(o.clients.map((c) => c.cls)).join(', '));
-  add(o.migrations, 'Versioned database changes', `${o.migrations} migration files`);
+  add(o.migrations && o.all.some((f) => /(^|\/)[VR][\d_.]*__\w+\.(sql|java|kt)$|changelog|(^|\/)(db-?)?migrat(e|ions?)\/|(^|\/)alembic\//i.test(f) && !isTest(f)), 'Versioned database changes', `${o.migrations} migration files`);
   add(n('state') > 2, 'Shared state in a store', `${n('state')} reducers, effects or actions`);
   add(n('mapper') > 2, 'Separate API and database types, joined by mappers', `${n('mapper')} mappers`);
   return out;

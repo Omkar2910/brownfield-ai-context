@@ -6,7 +6,7 @@ Published work behind the design. Read December 2026. Most are papers on public 
 | --- | --- | --- |
 | 1 | Asking about unclear points raised success. Models rarely ask without a fixed step | [arXiv 2603.26233](https://arxiv.org/abs/2603.26233) |
 | 2 | Code links and change history find different files (22% overlap) | [arXiv 2606.21187](https://arxiv.org/abs/2606.21187) |
-| 3 | AI-written context files: no gain, about 20% more cost | [arXiv 2602.11988](https://arxiv.org/abs/2602.11988) |
+| 3 | Context files that are always loaded, written by AI or by people: in general no gain, over 20% more cost. So the kit looks up lines and loads little | [arXiv 2602.11988](https://arxiv.org/abs/2602.11988) |
 | 4 | Context files made no difference to results by themselves. A change in process did | [arXiv 2607.27250](https://arxiv.org/abs/2607.27250) |
 | 5 | Skills written by people help, two or three at a time. Skills the AI writes for itself do not | [arXiv 2602.12670](https://arxiv.org/abs/2602.12670) |
 | 6 | Strong models do as well with a simple setup, at about half the cost | [arXiv 2609.20804](https://arxiv.org/abs/2609.20804) |

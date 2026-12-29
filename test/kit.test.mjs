@@ -1,19 +1,19 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { KIT, repo, put, get, commit, ctx, inst, conf, g, SHOP, API } from './helpers.mjs';
 import { extract, cleanPath } from '../kit/.ctx/lib/index.mjs'; import { pathMatch } from '../kit/.ctx/lib/map.mjs';
-import { testCount, shorten } from '../kit/.ctx/lib/gate.mjs'; import { globRe } from '../kit/.ctx/lib/repo.mjs';
+import { testCount, shorten, failedTest } from '../kit/.ctx/lib/gate.mjs'; import { globRe, isTest } from '../kit/.ctx/lib/repo.mjs';
 
 test('globs', () => {
   assert.ok(globRe('**/*.{spec,test}.{ts,js}').test('a/b.spec.ts')); assert.ok(globRe('**/*.ts').test('a.ts')); assert.ok(globRe('**/{test_*,*_test}.py').test('x/test_a.py')); assert.ok(!globRe('src/*.ts').test('src/a/b.ts'));
 });
 test('paths are cleaned and matched', () => {
-  assert.equal(cleanPath('https://x.y/A/${id}/b?c=1'), '/a/{}/b'); assert.equal(cleanPath('/clients${q}'), '/clients');
+  assert.equal(cleanPath('https://x.y/A/${id}/b?c=1'), '/A/{}/b'); assert.equal(cleanPath('/clients${q}'), '/clients');
   assert.ok(pathMatch('/orders/{}', '/v1/orders/{}')); assert.ok(pathMatch('/api/v1/orders', '/orders')); assert.ok(!pathMatch('/orders', '/orders/{}')); assert.ok(!pathMatch('/{}', '/orders')); assert.ok(pathMatch('/orders/template', '/orders/template') > pathMatch('/orders/template', '/orders/{}'));
   assert.ok(pathMatch('/…/customers/{}', '/v2/openings/customers/{}')); assert.ok(!pathMatch('/…/{}', '/v2/{}'));
 });
 test('reads endpoints and calls in several languages', () => {
   const s = (f, t) => extract(f, t);
-  assert.deepEqual(s('A.cs', '[Route("api/[controller]")]\npublic class OrdersController {\n[HttpGet("{id}")]\npublic void X(){} }').serves[0].slice(0, 2), ['GET', '/api/orders/{}']);
+  assert.deepEqual(s('A.cs', '[Route("api/[controller]")]\npublic class OrdersController {\n[HttpGet("{id}")]\npublic void X(){} }').serves[0].slice(0, 2), ['GET', '/api/Orders/{}']);
   assert.deepEqual(s('a.py', 'r = APIRouter(prefix="/o")\n@r.get("/{id}")\ndef x(): pass').serves[0].slice(0, 2), ['GET', '/o/{}']);
   assert.deepEqual(s('a.js', "app.post('/o/:id', f)").serves[0].slice(0, 2), ['POST', '/o/{}']);
   assert.deepEqual(s('a.ts', "fetch('/o/' + id, { method: 'DELETE' })").calls[0].slice(0, 2), ['DELETE', '/o/{}']);
@@ -459,4 +459,28 @@ test('reading: a package with "samples" in its name is real code, stores named o
   const c = (n) => `package org.samples.shop;\n@RestController\npublic class ${n} {\n  @Permittable("orders")\n  @GetMapping("/${n}")\n  public Object get() { return null; }\n}\n`;
   const d = repo({ 'pom.xml': '<project><artifactId>s</artifactId></project>', 'src/main/java/org/samples/shop/AController.java': c('AController'), 'src/main/java/org/samples/shop/BController.java': c('BController'), 'src/main/java/org/samples/shop/App.java': 'package org.samples.shop;\n@SpringBootApplication\npublic class App { }\n', 'src/main/resources/application.properties': 'cassandra.cluster=x\nspring.redis.host=y\n' });
   ctx(d, ['catalog']); const a = get(d, 'docs/catalog/architecture.md'); assert.match(a, /\| Cassandra \| stores data \|/); assert.match(a, /\| Redis \| stores data \|/); assert.match(get(d, 'docs/catalog/api.md'), /AController/); assert.doesNotMatch(get(d, 'docs/catalog/security.md'), /without an access rule/);
+});
+test('reading: a class such as Visit or Credit is no test, and only a failed test counts as proof', () => {
+  for (const f of ['src/main/java/a/Visit.java', 'src/main/java/a/Credit.java', 'src/main/java/a/test/Latest.java', 'a/Audit.java']) assert.ok(!isTest(f), f);
+  for (const f of ['src/test/java/a/VisitTest.java', 'a/OrderIT.java', 'a/b.spec.ts', 'x/test_a.py', 'a/b_test.go']) assert.ok(isTest(f), f);
+  for (const s of ['[ERROR] Tests run: 4, Failures: 1, Errors: 0', 'Tests:       1 failed, 5 passed, 6 total', '===== 1 failed, 3 passed in 0.2s =====', 'ℹ fail 2', '--- FAIL: TestX']) assert.ok(failedTest(s), s);
+  for (const s of ['[ERROR] COMPILATION ERROR', '[ERROR] No tests matching pattern "NoSuch" were executed', 'Tests run: 4, Failures: 0, Errors: 0', 'error TS2304: Cannot find name', 'ℹ fail 0']) assert.ok(!failedTest(s), s);
+  const d = repo(SHOP), r = ctx(d, ['check', '--before', '--', 'node -e "process.exit(1)"']); assert.equal(r.code, 1); assert.match(r.out, /NOT SHOWN/);
+});
+test('reading: endpoints whose interface is generated from an OpenAPI file, and a contract without code', () => {
+  const y = "openapi: 3.0.0\npaths:\n  /orders/{id}:\n    get:\n      operationId: getOrder\n  /parcels:\n    post:\n      operationId: addParcel\n";
+  const d = repo({ 'pom.xml': '<project><artifactId>s</artifactId></project>', 'src/main/resources/openapi.yml': y, 'src/main/java/a/OrderController.java': 'package a;\n@RestController\n@RequestMapping("/shop")\npublic class OrderController implements OrdersApi {\n  @Override\n  public Object getOrder(Integer id) { return null; }\n}\n' });
+  ctx(d, ['catalog']); const a = get(d, 'docs/catalog/api.md'); assert.match(a, /GET \/shop\/orders\/\{\w*\} \|.*OrderController/); assert.match(a, /In a contract, not found in the code[\s\S]*POST \/parcels/); assert.match(get(d, 'docs/catalog/application.md'), /Endpoints that are in a contract[^|]*\| 1 \|/);
+});
+test('reading: an address that a service holds in a field, and documentation written by a tool', () => {
+  const d = repo({ ...SHOP, 'src/environment.ts': "export const environment = { API: 'http://localhost:1/api/' };\n", 'src/parcel/parcel.service.ts': "import { environment } from '../environment';\nexport class ParcelService {\n  entityUrl = environment.API + 'parcels';\n  constructor(private http: HttpClient) {}\n  all() { return this.http.get<P[]>(this.entityUrl); }\n  one(id: string) { return this.http.delete<P>(this.entityUrl + '/' + id); }\n}\n", 'documentation/js/menu-wc.js': 'x', 'documentation/classes/Ghost.html': '<b>Ghost</b>', 'documentation/js/ghost.js': "app.get('/ghost', f)\n" });
+  const o = ctx(d, ['catalog']); assert.equal(o.code, 0, o.out); const s = fs.readdirSync(path.join(d, 'docs/catalog')).filter((f) => f.endsWith('.md')).map((f) => get(d, `docs/catalog/${f}`)).join('\n'); assert.match(s, /GET \/(api\/)?parcels\b/); assert.match(s, /DELETE \/(api\/)?parcels\/\{\}/); assert.doesNotMatch(s, /\/ghost/); assert.match(s, /documentation/i);
+});
+test('install: a skill of the team with the same name stays, and removal leaves nothing behind', () => {
+  const own = '---\nname: ctx-story\ndescription: ours\n---\nOurs.\n', d = repo({ ...SHOP, '.claude/skills/ctx-story/SKILL.md': own }, { install: null });
+  for (const x of [[], ['--force'], []]) { inst(d, ...x); assert.equal(get(d, '.claude/skills/ctx-story/SKILL.md'), own); assert.ok(!fs.existsSync(path.join(d, '.claude/skills/ctx-story/references'))); }
+  assert.ok(fs.existsSync(path.join(d, '.gitattributes'))); const r = inst(d, '--remove'); assert.equal(r.code, 0, r.out); assert.equal(get(d, '.claude/skills/ctx-story/SKILL.md'), own); assert.equal(g(d, 'status', '--porcelain').trim(), '?? .ctx/');
+});
+test('sync without a product context says what to do', () => {
+  const d = repo(API), r = ctx(d, ['sync']); assert.match(r.out, /product/i); assert.doesNotMatch(r.out, /TypeError|undefined|\bat .*mjs/);
 });

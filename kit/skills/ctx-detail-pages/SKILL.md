@@ -7,7 +7,7 @@ description: Write or update the detailed explanations of this application - dat
 
 The program has filled the lists. You add what a list cannot show, from the code and with its place. Nothing is asked before you begin, and nothing is guessed.
 
-No `.ctx` folder in the repository, or no `docs/catalog/application.md`? Then begin with `ctx-setup` or `ctx-create-context`.
+No `.ctx` folder in the repository, or no `docs/catalog/application.md`? Without the first begin with `ctx-setup`, without the second with `ctx-create-context`. `ctx-setup` lies in the kit's folder: when it is not in your list, ask for that folder and follow `kit/skills/ctx-setup/SKILL.md` there.
 
 ## 1. Which page
 Named in the request: that one. Not named: `node .ctx/ctx.mjs pages` shows for each page what is written, what is missing, and where the code changed. Ask with choices, at most four, the most useful first:

@@ -12,7 +12,7 @@ export function tbl(head, rows) {
 export const section = (title, ...parts) => { const b = parts.filter(Boolean).join('\n\n'); return b ? `## ${title}\n\n${b}` : ''; };
 export const page = (title, about, ...sections) => { const b = sections.filter(Boolean); return b.length ? `<!-- Made by "ctx catalog" from the code and renewed each time. Only the text between "written" and "/written" is by people and their AI tool, and stays. How this page is built: .ctx/pages -->\n# ${title}\n\n${about}\n\n${b.join('\n\n')}\n` : ''; };
 export const fence = (d) => (d ? `\`\`\`mermaid\n${d}\n\`\`\`` : '');
-const PERSONAL = /(^|_)(surname|family_?name|fore_?name|given_?name|first_?name|last_?name|middle_name|maiden|full_name|email|e_mail|phone|mobile|birth|dob|street|postal|zip|ssn|passport|tax_?id|national_id|iban|nationality|gender|ip_address)(_|$)/;
+const PERSONAL = /(^|_)(surname|maiden|email|e_mail|mobile|birth|birthday|dob|street|postal|postcode|zip|ssn|passport|tax_?id|national_id|iban|nationality|gender|(?:(?:ship|bill)(?:to|ing|ping)?|home|post|mail(?:ing)?)?_?addr(?:ess)?(?:_?line)?_?\d?|(?:ship|bill)(?:to)?_?(?:zip|city))(_|$)|(family|fore|given|first|last|middle|full)_?name|phone|credit_?card|card_?(?:number|no)(_|$)/;
 
 export function pages(o) {
   const n = o.name, s = o.short, out = {}, ab = o.about, cols = (t) => Object.entries(t.cols);

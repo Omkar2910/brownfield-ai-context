@@ -58,7 +58,11 @@ const files = (t) => tools.includes(t) && (!plugin || t === 'codex'); // Codex h
 for (const t of Object.keys(skillDirs)) if (files(t)) for (const f of walk(path.join(kit, 'skills')).filter((x) => !path.relative(path.join(kit, 'skills'), x).startsWith('ctx-setup'))) own.push([`${skillDirs[t]}/${path.relative(path.join(kit, 'skills'), f).split(path.sep).join('/')}`, f]);
 for (const a of fs.readdirSync(path.join(kit, 'agents'))) { if (files('claude')) own.push([`.claude/agents/${a}`, path.join(kit, 'agents', a)]); if (files('copilot')) own.push([`.github/agents/${a.replace(/\.md$/, '.agent.md')}`, path.join(kit, 'agents', a)]); }
 let kept = 0;
+// A skill or agent of the team that has the name of one of ours is theirs. It is never replaced, also not with --force, and our other files are not put beside it.
+const theirs = new Map(); for (const [f, src] of own) if (/^\.(claude|github|agents)\//.test(f) && !man.files[f] && readR(f) !== null && sha(readR(f)) !== sha(fs.readFileSync(src, 'utf8'))) theirs.set((f.match(/^\.\w+\/skills\/[^/]+\//) || [f])[0], f);
+for (const f of theirs.values()) { log.push(`kept    ${f} (your own file with the name of one of the kit. The kit's is NOT installed. Rename yours and run this again to have both)`); kept++; }
 for (const [f, src] of own) {
+  if ([...theirs.keys()].some((d) => f.startsWith(d))) continue;
   const s = fs.readFileSync(src, 'utf8'), cur = readR(f), h = sha(s);
   if (cur !== null && sha(cur) !== h && man.files[f] !== sha(cur) && (!has('force') || f.startsWith('.ctx/pages/'))) { log.push(`kept    ${f} (${f.startsWith('.ctx/pages/') ? 'your team changed how this page is built' : 'edited here; --force replaces it'})`); kept++; next[f] = man.files[f] || ''; continue; }
   next[f] = h; if (cur !== null && sha(cur) === h) continue;
@@ -68,7 +72,7 @@ for (const f of Object.keys(man.files)) if (!next[f] && !(f in next) && readR(f)
 
 // Files the team owns: created once.
 const once = (f, s) => { if (readR(f) !== null) return false; log.push(`added   ${f} (yours to edit)`); write(f, s); return true; };
-const T = (f) => fs.readFileSync(path.join(kit, 'templates', f), 'utf8');
+function T(f) { return fs.readFileSync(path.join(kit, 'templates', f), 'utf8'); }
 once('.ctx/facts/_example.md', T('fact.md')); 
 const product = opt('product') || (readR('.ctx/config.json') === null ? neighbour() : ''); once('.ctx/config.json', `${JSON.stringify(detect(), null, 2)}\n`);
 const block = T('AGENTS.block.md'), cur = readR('AGENTS.md'), re = /<!-- ctx:start -->[\s\S]*?<!-- ctx:end -->\n?/;
@@ -76,7 +80,7 @@ if (cur === null) once('AGENTS.md', T('AGENTS.new.md') + block);
 else if (!re.test(cur)) { log.push('changed AGENTS.md (one block added at the end)'); write('AGENTS.md', `${cur.replace(/\n*$/, '\n\n')}${block}`); }
 else if (cur.match(re)[0].trim() !== block.trim()) { log.push('changed AGENTS.md (the ctx block)'); write('AGENTS.md', cur.replace(re, block)); }
 if (tools.includes('claude')) { // Claude Code reads AGENTS.md by itself, unless there is a CLAUDE.md
-  const c = readR('CLAUDE.md'); if (c !== null && !/@(\.\/)?AGENTS\.md/.test(c) && !fs.lstatSync(R('CLAUDE.md')).isSymbolicLink()) { log.push('changed CLAUDE.md (first line loads AGENTS.md)'); write('CLAUDE.md', `@AGENTS.md\n\n${c}`); }
+  const c = readR('CLAUDE.md'); if (c !== null && !/@(\.\/)?AGENTS\.md/.test(c) && !fs.lstatSync(R('CLAUDE.md')).isSymbolicLink()) { man.claude = true; log.push('changed CLAUDE.md (first line loads AGENTS.md)'); write('CLAUDE.md', `@AGENTS.md\n\n${c}`); }
 }
 const ci = opt('ci') || 'none'; if (ci === 'github') once('.github/workflows/context.yml', T('ci/github.yml')); if (ci === 'azure') once('azure-pipelines.context.yml', T('ci/azure.yml'));
 // Hooks and plugin. Copilot reads .claude/settings.json too, so with both tools one file is enough and nothing runs twice.
@@ -87,10 +91,10 @@ if (setFile) settings(setFile, (j) => {
   const h = (j.hooks ||= {}); (h.PreToolUse ||= []).push({ matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: HOOK('edit'), timeout: 20 }] }); (h.Stop ||= []).push({ hooks: [{ type: 'command', command: HOOK('finish'), timeout: 60 }] });
 });
 {
-  const have = readR('.gitattributes') || '', want = ['docs/catalog/** linguist-generated=true', ...['application', 'architecture', 'features/*', 'rules', 'traps', 'patterns', 'glossary', 'decisions', 'flows'].map((x) => `docs/catalog/${x}.md -linguist-generated`), '.ctx/rules.json linguist-generated=true'].filter((l) => !have.includes(l));
+  const have = readR('.gitattributes') || '', want = attributes().filter((l) => !have.includes(l));
   if (want.length) { log.push('changed .gitattributes (pages made by the program are folded in reviews, pages with written text are not)'); write('.gitattributes', `${have.replace(/[^\n]$/, '$&\n')}${want.join('\n')}\n`); }
 }
-if (!dry) write('.ctx/manifest.json', `${JSON.stringify({ version, tools, plugin, files: next }, null, 1)}\n`);
+if (!dry) write('.ctx/manifest.json', `${JSON.stringify({ version, tools, plugin, ...(man.claude ? { claude: true } : {}), files: next }, null, 1)}\n`);
 console.log(log.length ? short(log).join('\n') : 'Already up to date.');
 if (!dry && !has('no-catalog')) { const c = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'catalog'], { cwd: root, encoding: 'utf8' }); console.log(c.status ? `note    the catalogue could not be made: ${(c.stderr || c.stdout).trim().split('\n')[0]}` : 'made    docs/catalog (from the code)'); }
 console.log(`\n${dry ? 'Nothing was written. ' : ''}Kit ${version}${man.version && man.version !== version ? ` (was ${man.version})` : ''}${kept ? `, ${kept} edited files kept` : ''}.\nNext: open the repository in your AI tool, in a new chat, and say "${fs.existsSync(R('docs/catalog/rules.md')) ? 'refresh the context' : 'create the context'}".${product || man.version ? '' : '\nNo product context: repositories that lie next to each other read each other directly. For people who open only one: node .ctx/ctx.mjs refresh --new ../product-context'}${plugin ? `\nEach person installs the plugin once:${tools.includes('claude') ? `\n  Claude Code: claude plugin install ctx --marketplace ${plugin}` : ''}${tools.includes('copilot') ? `\n  Copilot CLI: copilot plugin marketplace add ${plugin} && copilot plugin install ctx@ctx-kit\n  VS Code: command "Chat: Install Plugin from Source", then ${plugin}` : ''}` : ''}`);
@@ -110,6 +114,8 @@ function neighbour() {
   if (found.size !== 1) return ''; const [a] = found; log.push(`note    product context ${a} (used by a repo next to this one)`); return a;
 }
 
+function attributes() { return ['docs/catalog/** linguist-generated=true', ...['application', 'architecture', 'features/*', 'rules', 'traps', 'patterns', 'glossary', 'decisions', 'flows'].map((x) => `docs/catalog/${x}.md -linguist-generated`), '.ctx/rules.json linguist-generated=true']; }
+
 // JSON settings that the team may have filled already: only our own entries are touched.
 function settings(f, change) {
   let j; try { j = JSON.parse(readR(f) || '{}'); } catch { log.push(`note    ${f} is not valid JSON, so it was not changed`); return; }
@@ -123,14 +129,29 @@ function dropOurs(j) {
 function source(a) { const gh = a.match(/^(?:https:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?$/); return gh ? { source: 'github', repo: gh[1] } : /^(\/|\.\.?\/|[A-Z]:)/.test(a) && !/\.git$/.test(a) ? { source: 'directory', path: a } : { source: 'git', url: a }; }
 // Takes the kit out again. Rules, settings and your own text in AGENTS.md stay unless --force is given.
 function remove() {
-  for (const [f, h] of Object.entries(man.files)) if (readR(f) !== null) { if (sha(readR(f)) === h || has('force')) { log.push(`removed ${f}`); if (!dry) fs.rmSync(R(f)); } else log.push(`kept    ${f} (edited here; --force removes it)`); }
+  for (const [f, h] of Object.entries(man.files)) if (h && readR(f) !== null) { if (sha(readR(f)) === h || has('force')) { log.push(`removed ${f}`); if (!dry) fs.rmSync(R(f)); } else log.push(`kept    ${f} (edited here; --force removes it)`); }
   for (const f of ['.claude/settings.json', '.github/copilot/settings.json']) if (readR(f)) settings(f, dropOurs);
-  const a = readR('AGENTS.md'), re = /\n*<!-- ctx:start -->[\s\S]*?<!-- ctx:end -->\n?/; if (a && re.test(a)) { log.push('changed AGENTS.md (the ctx block is gone)'); write('AGENTS.md', a.replace(re, '\n')); }
+  const a = readR('AGENTS.md'), re = /\n*<!-- ctx:start -->[\s\S]*?<!-- ctx:end -->\n?/; if (a && re.test(a)) { log.push('changed AGENTS.md (the ctx block is gone)'); 
+    const rest = a.replace(re, '\n'); if (rest.trim() === T('AGENTS.new.md').trim()) { log[log.length - 1] = 'removed AGENTS.md (nobody had filled it)'; if (!dry) fs.rmSync(R('AGENTS.md')); } else write('AGENTS.md', rest); }
+  const c = readR('CLAUDE.md'); if (c !== null && man.claude && c.startsWith('@AGENTS.md\n')) { if (dry || !fs.existsSync(R('AGENTS.md')) || a === null) { log.push('changed CLAUDE.md (the first line is gone)'); write('CLAUDE.md', c.replace(/^@AGENTS\.md\n\n?/, '')); } else log.push('kept    CLAUDE.md (its first line still loads your AGENTS.md)'); }
+  const g = readR('.gitattributes'); if (g !== null) { const l = g.split('\n').filter((x) => !attributes().includes(x)).join('\n'); if (l !== g) { log.push(`${l.trim() ? 'changed' : 'removed'} .gitattributes`); if (l.trim()) write('.gitattributes', l); else if (!dry) fs.rmSync(R('.gitattributes')); } }
   if (!dry) { fs.rmSync(R('.ctx/manifest.json'), { force: true }); for (const f of ['application', 'architecture', 'api', 'screens', 'components', 'styling', 'events', 'data', 'config', 'security', 'operations', 'testing', 'health', 'readiness']) {
       const d = `docs/catalog/${f}`; for (const x of [`${d}.md`, ...(fs.existsSync(R(d)) ? walk(R(d)).map((p) => path.relative(root, p)) : [])]) { const s = readR(x); if (s === null || (x !== `${d}.md` && !s.startsWith('<!-- A part of'))) continue; if (/<!-- written: .+? -->\s*(?!<!-- \/written)\S/.test(s) && !has('force')) log.push(`kept    ${x} (it holds written text)`); else fs.rmSync(R(x)); }
     }
     if (has('force')) fs.rmSync(R('docs/catalog'), { recursive: true, force: true }); if (has('force')) fs.rmSync(R('.ctx'), { recursive: true, force: true }); for (const d of ['.ctx/lib', '.ctx/pages', '.claude/skills', '.claude/agents', '.claude', '.github/skills', '.github/agents', '.github/copilot', '.github', '.agents/skills', '.agents', 'docs']) empty(d); }
-  log.push('removed the pages that were made from the code'); console.log(log.join('\n')); console.log(has('force') ? '\nThe kit is gone.' : '\nThe kit is gone. The pages that people wrote in docs/catalog, .ctx/facts and .ctx/config.json are still there.');
+  log.push('removed the pages that were made from the code'); aboveIt(); console.log(short(log).join('\n')); console.log(has('force') ? '\nThe kit is gone.' : '\nThe kit is gone. The pages that people wrote in docs/catalog, .ctx/facts and .ctx/config.json are still there.');
+}
+// The folder above, when "workspace" was run there: its note and skills call the program in the repositories.
+function aboveIt() {
+  const up = path.dirname(root), list = path.join(up, '.ctx-workspace.json'), notes = path.join(up, 'AGENTS.md'), A = '<!-- ctx:workspace:start -->', B = '<!-- ctx:workspace:end -->', s = fs.existsSync(notes) ? fs.readFileSync(notes, 'utf8') : ''; if (!s.includes(A) && !fs.existsSync(list)) return;
+  const others = fs.readdirSync(up).filter((d) => path.join(up, d) !== root && fs.existsSync(path.join(up, d, '.ctx/ctx.mjs')));
+  if (others.length) { log.push(`note    ${up} still names this repository. Run once: node ${path.join(up, others[0], '.ctx/ctx.mjs')} workspace ${up}`); return; }
+  let was = {}; try { was = JSON.parse(fs.readFileSync(list, 'utf8')); } catch { /* only the note was written */ }
+  log.push(`removed the note and the skills in ${up}, because no repository with the kit is left there`); if (dry) return;
+  for (const [f, h] of Object.entries(was)) { const p = path.join(up, f); if (fs.existsSync(p) && crypto.createHash('sha256').update(fs.readFileSync(p, 'utf8')).digest('hex').slice(0, 16) === h) fs.rmSync(p); }
+  fs.rmSync(list, { force: true }); if (s.includes(A)) { const t = `${s.slice(0, s.indexOf(A))}${s.slice(s.indexOf(B) + B.length)}`.trim(); if (t) fs.writeFileSync(notes, `${t}\n`); else fs.rmSync(notes); }
+  const tidy = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) if (e.isDirectory()) tidy(path.join(d, e.name)); if (!fs.readdirSync(d).length) fs.rmdirSync(d); };
+  for (const d of ['.claude/skills', '.claude/agents', '.github/skills', '.github/agents', '.agents/skills']) tidy(path.join(up, d)); for (const d of ['.claude', '.github', '.agents']) if (fs.existsSync(path.join(up, d)) && !fs.readdirSync(path.join(up, d)).length) fs.rmdirSync(path.join(up, d));
 }
 function empty(d) { if (!fs.existsSync(R(d))) return; for (const e of fs.readdirSync(R(d), { withFileTypes: true })) if (e.isDirectory()) empty(path.join(d, e.name)); if (!fs.readdirSync(R(d)).length) fs.rmdirSync(R(d)); }
 
@@ -144,7 +165,7 @@ function detect() {
     if (d.typescript) { const ng = (readR('angular.json') || '').match(/"tsConfig"\s*:\s*"([^"]+)"/); const t = [ng?.[1], 'tsconfig.app.json', 'tsconfig.json'].find((x) => x && readR(x) !== null); if (t) c.checks.push({ name: 'types', run: `npx tsc --noEmit -p ${t}`, paths: ['**/*.ts', '**/*.tsx'] }); }
     if (d.eslint) c.checks.push({ name: 'lint', run: 'npx eslint {files}', paths: ['**/*.{ts,tsx,js,jsx}'] }); else if (s.lint) c.checks.push({ name: 'lint', run: 'npm run lint', when: 'full' });
     if (s.build) c.checks.push({ name: 'build', run: 'npm run build', when: 'full' });
-    const r = d.vitest ? 'npx vitest run {files}' : d.jest || d['jest-preset-angular'] || d['@angular-builders/jest'] ? 'npx jest {files}' : null; if (r) c.tests.push({ match: '**/*.{spec,test}.{ts,tsx,js,jsx}', run: r });
+    const ng = /"(?:@angular\/build:unit-test|@angular(?:-devkit)?\/build(?:-angular)?:karma)"/.test(readR('angular.json') || ''); const r = ng ? 'npx ng test --watch=false --include {files:each}' : d.vitest ? 'npx vitest run {files}' : d.jest || d['jest-preset-angular'] || d['@angular-builders/jest'] ? 'npx jest {files}' : null; if (r) c.tests.push({ match: '**/*.{spec,test}.{ts,tsx,js,jsx}', run: r });
   }
   const gw = readR('gradlew') !== null, g = readR('build.gradle') !== null || readR('build.gradle.kts') !== null;
   if (g) { const x = gw ? './gradlew' : 'gradle', multi = readR('settings.gradle') || readR('settings.gradle.kts'); c.tests.push(multi && /include/.test(multi) ? { match: '**/src/test/**/*.{java,kt}', run: `${x} :{module}:test --tests {classes:each}`, moduleSeparator: ':' } : { match: '**/src/test/**/*.{java,kt}', run: `${x} test --tests {classes:each}` }); }

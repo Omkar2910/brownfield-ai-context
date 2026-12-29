@@ -21,7 +21,7 @@ import * as G from './lib/gate.mjs';
 import * as B from './lib/rules.mjs';
 import * as E from './lib/external.mjs';
 import * as T from './lib/task.mjs';
-import { choose, feature } from './lib/feature.mjs';
+import { choose, feature, methods } from './lib/feature.mjs';
 import * as M from './lib/measure.mjs';
 import * as D from './lib/daily.mjs';
 import { arranged, overview, hasWritten } from './lib/layout.mjs';
@@ -110,7 +110,13 @@ function main() {
   const BUILD = /(^|\/)(pom\.xml|package\.json|[^/]*\.gradle(\.kts)?|[^/]+\.csproj|requirements[\w-]*\.txt)$/;
   const newLibs = (base) => { const ch = [...R.changedFiles(root, base).keys()]; if (!ch.some((f) => BUILD.test(f))) return []; const at = R.git(root, ['ls-tree', '-r', '--name-only', base]).split('\n').filter((f) => BUILD.test(f)); return added(look().libs, libraries(at, (f) => R.git(root, ['show', `${base}:${f}`])), L.patternsFor(mine(), common(shared()), techs(look().all)).map((x) => x.e)); };
   // What this change takes away from other applications.
-  const cross = (p) => { const base = R.baseCommit(root, cfg, G.loadState(root)), c = L.broken(root, cfg, base, p, L.catalogue(root, cfg, shared())), t = B.touched(root, cfg, base), n = W.changed(mine()), nl = newLibs(base); return { must: [...c.must, ...t.must, ...nl.filter((x) => x.must).map((x) => ({ key: x.name, msg: x.msg }))], notes: [...c.notes, ...nl.filter((x) => !x.must).map((x) => x.msg), ...t.edits.map((e) => e.msg), ...n.map((e) => `The code behind ${e.id} in ${e.page} changed. Read the row, correct it if needed, then: node .ctx/ctx.mjs save "${e.id}"`)], confirmed: t.edits.filter((e) => e.by) }; };
+  // A row that cites the head of a method speaks about the whole method. The cited line stays the same when only the body changes, so this is said here.
+  const inside = (base) => {
+    const ch = G.diffSignals(root, base).lines, cache = new Map(), of = (f) => cache.get(f) || cache.set(f, methods(R.read(root, f))).get(f), out = [];
+    for (const [e, pg] of [...mine().entries.map((e) => [e, e.page]), ...B.load(root, cfg).rules.map((e) => [e, 'rules.md'])]) for (const p of e.places) { if (p.is === 'changed' || !ch.has(p.file)) continue; const at = p.to || p.line, m = p.end > p.line ? null : of(p.file).find((x) => at >= x.from && at <= x.from + 2 && x.to > at); if (m && ch.get(p.file).some(([a, b]) => a <= m.to && b >= m.from)) { out.push(`"${e.id}" in ${pg} speaks about ${m.name} (${p.name}:${at}), and its code changed. Is the text still true? Correct it if not`); break; } }
+    return out;
+  };
+  const cross = (p) => { const base = R.baseCommit(root, cfg, G.loadState(root)), c = L.broken(root, cfg, base, p, L.catalogue(root, cfg, shared())), t = B.touched(root, cfg, base), n = W.changed(mine()), nl = newLibs(base); return { must: [...c.must, ...t.must, ...nl.filter((x) => x.must).map((x) => ({ key: x.name, msg: x.msg }))], notes: [...c.notes, ...nl.filter((x) => !x.must).map((x) => x.msg), ...t.edits.map((e) => e.msg), ...n.map((e) => `The code behind ${e.id} in ${e.page} changed. Read the row, correct it if needed, then: node .ctx/ctx.mjs save "${e.id}"`), ...inside(base)], confirmed: t.edits.filter((e) => e.by) }; };
 
   if (cmd === 'start') {
     const t = text(); if (!t.trim()) throw new Error('Give the text of the work, a file, or - to read it from standard input.');
@@ -147,7 +153,7 @@ function main() {
   }
   if (cmd === 'check' && flags.has('--before')) {
     if (!custom) throw new Error('Give the test command: check --before -- <command>');
-    const r = G.before(root, cfg, custom); log({ before: true, ok: r.fails }); say(r.fails ? `GOOD: the test fails on the old code, so it shows the bug.\n${r.out}` : `The test ${r.empty ? 'did not run' : 'also passes'} on the old code, so it does not show the bug.\n${r.out}`); if (!r.fails) process.exitCode = 1; return;
+    const r = G.before(root, cfg, custom); log({ before: true, ok: r.fails }); say(r.fails ? `GOOD: the test fails on the old code, so it shows the bug.\n${r.out}` : r.empty ? `NOT SHOWN: no failed test is in the output, so nothing is proven about the old code. Did the build break, or does the test use something that is new? See the output.\n${r.out}` : `The test also passes on the old code, so it does not show the bug.\n${r.out}`); if (!r.fails) process.exitCode = 1; return;
   }
   if (cmd === 'check') {
     if (saved('application.md')) { const ch = write(made()); if (ch.length) say(`Catalogue updated: ${ch.join(', ')}. Commit it with your change.`); }
@@ -213,6 +219,8 @@ function main() {
     const was = (pg) => R.git(root, ['show', `HEAD:${cfg.catalog.folder}/${pg}`]), old = new Map(), isNew = (pg, line, status) => { if (!old.has(pg)) old.set(pg, was(pg)); const o = old.get(pg); return !o.split('\n').some((l) => l.includes(status) && (l === line || l.split('|')[1]?.trim() === line.split('|')[1]?.trim())); };
     const claims = [...r.rules.map((x) => ({ id: x.id, by: /^confirmed\s+\S/i.test(x.status), pg: 'rules.md', line: `| ${x.id} |`, status: x.status })), ...w.entries.filter((e) => e.page !== 'flows.md').map((e) => ({ id: e.id, by: e.by, pg: e.page, line: e.line, status: e.status }))].filter((x) => x.by && isNew(x.pg, x.line, x.status));
     if (claims.length) say(`New since the last commit, confirmed by a person: ${claims.map((x) => `${x.id} (${x.status.replace(/^confirmed\s+/i, '')})`).join(', ')}. Did this person say yes to exactly this row? If not, write "code".`);
+    // Rules and words also stand on the pages made from the code.
+    if (saved('application.md') && !r.bad.length && (fresh.length || args.length)) { facts_ = null; const ch = write(keep()); if (ch.length) say(`Also renewed: ${ch.join(', ')}`); }
     say(`${r.rules.length} rules, ${r.questions.length} open questions${w.files.map((f) => { const l = w.entries.filter((e) => e.page === f); return `, ${f}: ${l.length} ${l[0]?.part ? 'written parts' : 'rows'}`; }).join('')}. ${r.bad.length ? 'Correct the lines above and run this again.' : 'The code behind them is saved in .ctx/rules.json.'}`); if (r.bad.length || r.held.length) process.exitCode = 1; return;
   }
   const verifyAll = () => {
@@ -222,7 +230,7 @@ function main() {
     const b = B.load(root, cfg), rule = (level, msg) => r.out.push({ level, file: b.file, line: 0, msg }), refuse = B.points(root, cfg).filter((p) => p.kind === 'refusal');
     if (b.exists) {
       b.bad.forEach((m) => rule('error', m)); const at = (k) => b.rules.concat(b.other).filter((x) => x.places.some((p) => p.is === k)).map((x) => x.id).join(', ');
-      if (at('changed')) rule('error', `the code behind ${at('changed')} changed. Read it, correct the row, then run: node .ctx/ctx.mjs rules --save <id>`); if (at('new')) rule('error', `not saved yet: ${at('new')}. Run: node .ctx/ctx.mjs rules --save`); if (at('moved')) rule('warn', `line numbers moved: ${at('moved')}. "check" corrects them`);
+      if (at('changed')) rule('error', `the code behind ${at('changed')} changed. Read it, correct the row, then run: node .ctx/ctx.mjs save <id>`); if (at('new')) rule('error', `not saved yet: ${at('new')}. Run: node .ctx/ctx.mjs save`); if (at('moved')) rule('warn', `line numbers moved: ${at('moved')}. "check" corrects them`);
       const u = B.uncovered(refuse, b); if (u.length) rule('warn', `${u.length} of ${refuse.length} refusals in the code are in no rule, for example ${u[0].file}:${u[0].line}`);
     } else if (refuse.length > 4) rule('warn', `no business rules yet, and the code refuses something in ${refuse.length} places. Tell your AI tool: extract the business rules`);
     const w = mine(); r.written = w.entries.length; w.bad.forEach((x) => r.out.push({ level: 'error', file: `${cfg.catalog.folder}/${x.page}`, line: 0, msg: x.msg })); const gl = words_(); gl.bad.forEach((m) => r.out.push({ level: 'error', file: 'glossary.md', line: 0, msg: m })); gl.look.forEach((m) => r.out.push({ level: 'warn', file: 'glossary.md', line: 0, msg: m })); for (const [l, what] of [[W.unsaved(w), 'not saved yet. Run: node .ctx/ctx.mjs save'], [W.changed(w), 'the code behind it changed. Read it, correct what is written, then run: node .ctx/ctx.mjs save <id>']]) for (const f of new Set(l.map((e) => e.page))) r.out.push({ level: 'warn', file: `${cfg.catalog.folder}/${f}`, line: 0, msg: `${l.filter((e) => e.page === f).map((e) => e.id).join(', ')}: ${what}` });
@@ -257,6 +265,7 @@ function main() {
     return say(`\nThis is what the code does, not what is wanted. A person chooses, then it goes into patterns.md ${p.dir ? `in ${path.relative(root, p.dir) || p.dir}, one list for all applications. Only what is different here goes into ${cfg.catalog.folder}/patterns.md` : `in ${cfg.catalog.folder}. With several applications, keep one list in the product context folder`}.`);
   }
   if (cmd === 'publish') return say(publish(root, cfg, shareable(made())));
+  if (cmd === 'sync' && !cfg.product.repo && !cfg.product.folder) { const l = Object.keys(product(root, cfg).live); return say(`No product context is set for this repository, and none is needed as long as the repositories lie next to each other.${l.length ? ` Read directly: ${l.join(', ')}.` : ' None with the kit lies next to this one.'}\nTo make one: node .ctx/ctx.mjs refresh --new ../product-context`); }
   if (cmd === 'sync') { const p = product(root, cfg, { force: true }); if (p.note) { say(p.note); process.exitCode = 1; } else say(`Product context is up to date: ${path.relative(root, p.dir) || p.dir}`); return; }
   if (cmd === 'report') return say(M.report(root, Number(days_) || 0).join('\n'));
   if (cmd === 'evaluate') {

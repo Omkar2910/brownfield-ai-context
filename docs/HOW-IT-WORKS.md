@@ -81,10 +81,10 @@ sequenceDiagram
 | Hook | Does | Speaks |
 | --- | --- | --- |
 | Start of a chat | In a folder above several repositories, tells the AI that they use the kit and which command fits what | There. Inside a repository `AGENTS.md` does this. In Claude Code also after a long chat was shortened: it names the open work and the command that brings back what was agreed |
-| Before the first change | Reminds the AI to look up the context | Once per chat |
-| At the end | Reminds it when code changed and `done` has not passed | Once per state of the files |
+| Before the first change | Stops the first change once and reminds the AI to look up the context. The second try goes through | Once per chat |
+| At the end | Holds the end back once when code changed and `done` has not passed | Once per state of the files |
 
-With files instead of the plugin, the first of these is missing: it is for a folder above the repositories, where files are not loaded. They never block when something goes wrong in a hook. In repositories without the kit the plugin's hooks say nothing. They find the repository from the file that is changed, so it does not matter in which folder the tool was started. If a policy switches hooks off, the skills still ask for the same steps.
+With files instead of the plugin, the first of these is missing: it is for a folder above the repositories, where files are not loaded. The other two stop the work on purpose, once each. When something goes wrong in a hook itself, it lets the work go on. In repositories without the kit the plugin's hooks say nothing. They find the repository from the file that is changed, so it does not matter in which folder the tool was started. If a policy switches hooks off, the skills still ask for the same steps.
 
 ## `ctx done`
 

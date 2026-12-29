@@ -1,6 +1,6 @@
 // What the scripts did not read, by kind of file and folder. A page can only be trusted when it says what is missing from it.
 import path from 'node:path';
-import { git, globRe, SKIP, BINARY } from './repo.mjs';
+import { git, globRe, SKIP, BINARY, generatedDocs, isGenerated } from './repo.mjs';
 import { INDEXED, MAX } from './index.mjs';
 import { queries } from './declared.mjs';
 
@@ -11,7 +11,10 @@ const top = (l, n = 3) => { const m = new Map(); for (const f of l) { const d = 
 
 export function census(root, cfg, text, sizeOf) {
   const all = [...new Set(git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean))].filter((f) => !f.startsWith(`${cfg.catalog.folder}/`) && !/^\.(ctx|claude|github|agents)\//.test(f)), ig = (cfg.ignore || []).map(globRe), out = [], by = new Map(), add = (k, f, x) => { const g = by.get(k) || by.set(k, { files: [], names: new Map() }).get(k); g.files.push(f); for (const [n, c] of x || []) g.names.set(n, (g.names.get(n) || 0) + c); };
+  const docs = generatedDocs(all);
   for (const f of all) {
+    if (isGenerated(f, docs)) { add('Documentation made from the code is not read', f); continue; }
+    if (/^\.mvn\//.test(f)) continue;
     if (ig.some((r) => r.test(f))) { add('Left out by "ignore" in .ctx/config.json', f); continue; }
     if (BINARY.test(f)) continue; const skip = f.match(SKIP); if (skip) { if (skip[2]) add(`Folders called "${skip[2]}" are not read, they usually hold results of a build`, f); continue; }
     const ext = path.posix.extname(f).toLowerCase();

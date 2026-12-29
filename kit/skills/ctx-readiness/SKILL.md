@@ -5,7 +5,7 @@ description: Say how ready this application is for work with AI tools and whethe
 
 # Readiness
 
-No `.ctx` folder in the repository? Then the answer is short: not ready, nothing is described yet. Offer to set it up (`ctx-setup`).
+No `.ctx` folder in the repository? Then the answer is short: not ready, nothing is described yet. Offer to set it up (`ctx-setup`). It lies in the kit's folder: when it is not in your list, ask for that folder and follow `kit/skills/ctx-setup/SKILL.md` there.
 
 ## How ready is the application?
 1. `node .ctx/ctx.mjs verify`, then `readiness`. It writes `docs/catalog/readiness.md`: a suggested rating per topic, with what is there and what is missing. Never change a rating by hand to look better.

@@ -30,7 +30,7 @@ function props(s) { // top-level keys of one object
   }
   return out;
 }
-const quoted = (s = '') => (s.match(/^['"`]([^'"`]*)['"`]/) || [])[1];
+const quoted = (s = '') => (s.match(/^['"`]([^'"`]*)['"`]/) || [])[1]?.replace(/\\+(?=\W)/g, '');
 function screens(o, text) {
   const web = o.code.filter((f) => /\.(ts|tsx|js|jsx|mjs|vue)$/.test(f)), out = [], cls = new Map(); for (const f of web) for (const d of o.ix.files[f]?.decl || []) if (!cls.has(d)) cls.set(d, f);
   const lists = new Map(); // file -> route lists in it
