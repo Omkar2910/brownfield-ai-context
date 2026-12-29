@@ -74,8 +74,8 @@ export function gaps(o, text) {
     const sure = [], likely = []; let all = 0;
     for (const f of files) {
       const s = text(f); if (s.length > MAX) continue; const c = sign(f, s), name = (o.ix.files[f]?.decl || [])[0] || '', h = c || NAMED[k](f, name, s) ? has(k, f, s) : 0; if (h) all++;
-      // One entry can have several signs, so only endpoints are compared one by one.
-      if (c > 0 && (!h || (k === 'Endpoints' && c > h) || (k === 'Tables' && /\.cs$/.test(f) && /DbSet</.test(s) && c > h))) sure.push(f); else if (!c && !h && NAMED[k](f, name, s) && !NO_CLASS.test(s) && !/(Base|Abstract|Advice|Config\w*|Exception)\w*$/.test(name)) likely.push(f);
+      // One entry can have several signs, so only endpoints are compared one by one. For calls the reader itself counts those without an address.
+      if (c > 0 && (!h || (k === 'Calls' && o.ix.files[f]?.missed) || (k === 'Endpoints' && c > h) || (k === 'Tables' && /\.cs$/.test(f) && /DbSet</.test(s) && c > h))) sure.push(f); else if (!c && !h && NAMED[k](f, name, s) && !NO_CLASS.test(s) && !/(Base|Abstract|Advice|Config\w*|Exception)\w*$/.test(name)) likely.push(f);
     }
     // A name alone is a weak sign. It counts when most of the files with such a name gave nothing.
     const l = [...sure, ...(likely.length > all ? likely : [])]; if (l.length) out.push(row(o, k, l));

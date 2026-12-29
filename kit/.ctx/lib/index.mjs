@@ -4,14 +4,15 @@ import path from 'node:path';
 import { listFiles, readJson, writeJson, stateDir, git, isTest, read, noComments, COMMENTED } from './repo.mjs';
 import { contract } from './contract.mjs';
 
-const VERSION = 14;
+const VERSION = 15;
 export const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
 
 export function cleanPath(p) {
   let s = p.trim().replace(/^https?:\/\/[^/]+/, '').replace(/\$?\{[^{}]*\}/g, '{}').replace(/\{+\}+/g, '{}').replace(/(\w)\{\}$/, '$1').replace(/:[A-Za-z_]\w*/g, '{}').replace(/<[^>]+>/g, '{}');
-  s = s.split(/[?#]/)[0].replace(/\/+/g, '/').replace(/\/$/, '');
+  // `${server}api/orders`: a base address that ends with a slash.
+  s = s.replace(/^\{\}(?=[A-Za-z][\w-]{2})/, '/').split(/[?#]/)[0].replace(/\/+/g, '/').replace(/\/$/, '');
   return s.startsWith('/') ? s : `/${s}`;
 }
 const join = (a, b) => cleanPath(`/${a || ''}/${b || ''}`);
@@ -87,9 +88,11 @@ function jvm(src, f, r) {
     }
   }
   for (const m of code.matchAll(/\b(getForObject|getForEntity|postForObject|postForEntity|exchange|patchForObject)\s*\(/g)) {
-    const p = stringExpr(code, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].startsWith('get') ? 'GET' : m[1].startsWith('post') ? 'POST' : 'ANY', cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]);
+    const p = stringExpr(code, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].startsWith('get') ? 'GET' : m[1].startsWith('post') ? 'POST' : 'ANY', cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]); else if (!/^\s*\)/.test(code.slice(m.index + m[0].length))) r.missed++;
   }
-  for (const m of code.matchAll(/\.(get|post|put|delete|patch)\(\)\s*\.uri\s*\(/g)) { const p = stringExpr(code, m.index + m[0].length); if (p) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]); }
+  for (const m of code.matchAll(/\b\w*[rR]est(?:Template|Operations)\w*\s*\.\s*(put|delete)\s*\(/g)) { const p = stringExpr(code, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]); else r.missed++; }
+  r.missed += (code.match(/\.method\([^()]*\)\s*\.uri\s*\(/g) || []).length;
+  for (const m of code.matchAll(/\.(get|post|put|delete|patch)\(\)\s*\.uri\s*\(/g)) { const p = stringExpr(code, m.index + m[0].length); if (p) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{\}/, '')), lineAt(src, m.index)]); else r.missed++; }
   if (/@Entity\b/.test(code)) { const t = code.match(/@Table\s*\([^)]*?name\s*=\s*"([^"]+)"/); r.tables.push([(t ? t[1] : snake(r.decl[0] || '')).toLowerCase(), 'entity']); }
   for (const m of code.matchAll(/@(?:JoinTable|CollectionTable|SecondaryTable)\s*\([^)]*?name\s*=\s*"([^"]+)"/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
   sqlTables([...src.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]).join(' '), r, 'query', true);
@@ -126,7 +129,8 @@ function csharp(src, f, r) {
   }
   const group = new Map(); for (const m of src.matchAll(/\b(\w+)\s*=\s*(\w+)\s*\.MapGroup\(\s*"([^"]*)"/g)) group.set(m[1], join(group.get(m[2]) || '', m[3]));
   for (const m of src.matchAll(/(\w+)?\s*\.Map(Get|Post|Put|Delete|Patch)\(\s*"([^"]*)"/g)) r.serves.push([m[2].toUpperCase(), group.has(m[1]) ? join(group.get(m[1]), m[3]) : cleanPath(m[3]), lineAt(src, m.index + m[0].indexOf('.Map'))]);
-  for (const m of src.matchAll(/\b(Get|Post|Put|Delete|Patch)(?:AsJson|FromJson|String)?Async(?:<[^>]*>)?\(\s*\$?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p), lineAt(src, m.index)]); }
+  for (const m of src.matchAll(/\b(Get|Post|Put|Delete|Patch)(?:AsJson|FromJson|String)?Async(?:<[^>]*>)?\(\s*\$?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p), lineAt(src, m.index)]); else if (/\w*(?:[hH]ttp|[cC]lient)\w*\s*[?!]?\.\s*$/.test(src.slice(Math.max(0, m.index - 60), m.index))) r.missed++; }
+  r.missed += (src.match(/\b\w*(?:[hH]ttp|[cC]lient)\w*\s*\.\s*SendAsync\s*\(/g) || []).length;
   for (const m of src.matchAll(/\[Table\("([^"]+)"/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
   for (const m of src.matchAll(/DbSet<\w+>\s+(\w+)/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
 }
@@ -165,9 +169,10 @@ function web(src, f, r) {
     let p = fill(stringExpr(src, i), i);
     if (!p) { const v = src.slice(i).match(/^\s*(?:this\.)?(\w+)\s*[,)]/); if (v) p = known.get(v[1])?.replace(/\$\{[^}]*\}/g, '{}') || given(v[1], m.index); }
     if (p && /[a-z]/i.test(p.replace(/\{\}/g, ''))) r.calls.push([m[2].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]);
-    else r.unknown++;
+    else { r.unknown++; if (!/param|header|context|mock|testing/i.test(m[1])) r.missed++; }
   }
-  for (const m of src.matchAll(/\bfetch\s*\(/g)) { const at = m.index + m[0].length, p = fill(stringExpr(src, at), at); if (p && p.includes('/')) r.calls.push([(src.slice(m.index, m.index + 300).match(/method\s*:\s*['"](\w+)/) || [, 'GET'])[1].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]); }
+  r.missed += (src.match(/\b(?:axios|got|ky|\$http)\s*\((?!\s*\))|\b(?:axios\w*|\w*[hH]ttp(?:Client)?|\$http)\s*\.\s*request\s*[<(]/g) || []).length;
+  for (const m of src.matchAll(/\bfetch\s*\(/g)) { const at = m.index + m[0].length, p = fill(stringExpr(src, at), at); if (p && p.includes('/')) r.calls.push([(src.slice(m.index, m.index + 300).match(/method\s*:\s*['"](\w+)/) || [, 'GET'])[1].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]); else if (!/^\s*\)/.test(src.slice(at)) && !/(?:\bfunction\s*|\basync\s+|(?<!window|globalThis|self)\.)$/.test(src.slice(Math.max(0, m.index - 30), m.index))) r.missed++; }
   for (const m of src.matchAll(/\b(?:app|router|server)\s*\.\s*(get|post|put|delete|patch)\s*\(\s*['"`](\/[^'"`]*)['"`]\s*,/g)) r.serves.push([m[1].toUpperCase(), cleanPath(m[2]), lineAt(src, m.index)]);
   if (/\b(Routes|RouterModule|createBrowserRouter|Route)\b/.test(src)) for (const m of src.matchAll(/\bpath\s*[:=]\s*['"]([^'"]+)['"]/g)) r.screens.push(m[1]);
 }
@@ -177,7 +182,7 @@ function python(src, f, r) {
   const pre = (src.match(/APIRouter\s*\([^)]*prefix\s*=\s*["']([^"']+)/) || [, ''])[1];
   for (const m of src.matchAll(/@\w+\.(get|post|put|delete|patch)\(\s*["']([^"']*)["']/g)) r.serves.push([m[1].toUpperCase(), join(pre, m[2]), lineAt(src, m.index)]);
   for (const m of src.matchAll(/@\w+\.route\(\s*["']([^"']*)["'](?:[^)]*methods\s*=\s*\[([^\]]*)\])?/g)) for (const v of (m[2] || 'GET').replace(/["'\s]/g, '').split(',')) r.serves.push([v, cleanPath(m[1]), lineAt(src, m.index)]);
-  for (const m of src.matchAll(/\b(?:requests|httpx|client|session)\.(get|post|put|delete|patch)\(\s*f?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{[^}]*\}/, '')), lineAt(src, m.index)]); }
+  for (const m of src.matchAll(/\b(?:requests|httpx|client|session)\.(get|post|put|delete|patch)\(\s*f?/g)) { const p = stringExpr(src, m.index + m[0].length); if (p && p.includes('/')) r.calls.push([m[1].toUpperCase(), cleanPath(p.replace(/^\{[^}]*\}/, '')), lineAt(src, m.index)]); else if (/^(requests|httpx)/.test(m[0])) r.missed++; }
   for (const m of src.matchAll(/__tablename__\s*=\s*["']([^"']+)/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
 }
 const SQLWORD = new Set('select set where on and or the a an if as not null values into only table dual lateral unnest information_schema'.split(' '));
@@ -189,7 +194,7 @@ function sqlTables(src, r, kind, strict) {
 }
 
 export function extract(f, src) {
-  const r = { decl: [], refs: [], imports: [], supers: [], pkg: '', serves: [], calls: [], tables: [], topics: [], comps: [], screens: [], consts: [], root: [], unknown: 0 };
+  const r = { decl: [], refs: [], imports: [], supers: [], pkg: '', serves: [], calls: [], tables: [], topics: [], comps: [], screens: [], consts: [], root: [], unknown: 0, missed: 0 }; // missed: calls whose address could not be read
   if (src.length > MAX) return r; if (COMMENTED.test(f)) src = noComments(src);
   if (/\.(java|kt|kts|scala)$/.test(f)) jvm(src, f, r);
   else if (/\.cs$/.test(f)) csharp(src, f, r);
