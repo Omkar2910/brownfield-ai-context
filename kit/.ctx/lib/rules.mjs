@@ -47,7 +47,7 @@ export function placer(root, cfg) {
     for (const m of where.matchAll(PLACE)) {
       const hit = find(m[1]); if (hit.length !== 1) { bad.push(`${id}: ${hit.length ? `${m[1]} is the name of ${hit.length} files, write more of the path` : `there is no file ${m[1]}`}`); continue; }
       for (const [n, last] of m[2].split(',').map((x) => x.split('-').map(Number))) { const end = last > n ? last : n;
-        const l = at(hit[0]), now = span(l, n, end), old = (saved[key] || []).find((s) => s.file === hit[0] && s.line === n)?.text, was = old === around(l, n) ? now : old, p = { name: m[1], file: hit[0], line: n, end, now, was, is: 'same' }; // kits before alpha.5 saved only the first line of a range
+        const l = at(hit[0]), now = span(l, n, end), was = (saved[key] || []).find((s) => s.file === hit[0] && s.line === n)?.text, p = { name: m[1], file: hit[0], line: n, end, now, was, is: 'same' };
         if (end > l.length || (l.slice(n - 1, end).join('').match(/\w/g) || []).length < 3) { if (was === undefined) { bad.push(`${id}: ${m[1]}:${n} is an empty line or past the end`); continue; } }
         if (was === undefined) p.is = 'new'; else if (was !== now) { const c2 = l.map((_, i) => i + 1).filter((i) => was.includes(l[i - 1].trim()) && span(l, i, i + end - n) === was).sort((a, b) => Math.abs(a - n) - Math.abs(b - n)); if (c2.length) { p.is = 'moved'; p.to = c2[0]; } else p.is = 'changed'; }
         out.push(p);
