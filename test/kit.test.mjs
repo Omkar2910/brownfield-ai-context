@@ -270,9 +270,7 @@ test('copied hook: works from any folder and never ends with an error', () => {
 test('install: a .gitattributes without a last line break keeps its last line', () => {
   const d = repo({ ...SHOP, '.gitattributes': '*.jar binary' }); assert.match(get(d, '.gitattributes'), /^\*\.jar binary\ndocs\/catalog\//);
 });
-test('install: an older kit is named, taken out on request, and its pages stay; a plugin folder on one computer is not written down', () => {
-  const d = repo({ ...SHOP, '.ai-kit/workflow.json': '{}', '.github/agents/ctx-security.agent.md': 'x', '.github/skills/ctx-story/SKILL.md': 'x', '.github/skills/ctx-story/references/old.md': 'x', '.github/skills/ctx-learn/SKILL.md': 'x', '.github/skills/mine/SKILL.md': 'x', 'docs/context/a.md': 'x' }, { install: null });
-  assert.match(inst(d).out, /older kit is here too/); assert.ok(fs.existsSync(path.join(d, '.ai-kit'))); inst(d, '--replace-old'); assert.ok(!fs.existsSync(path.join(d, '.ai-kit'))); assert.match(get(d, '.github/skills/ctx-story/SKILL.md'), /# Story/); assert.ok(!fs.existsSync(path.join(d, '.github/skills/ctx-story/references/old.md'))); assert.ok(!fs.existsSync(path.join(d, '.github/skills/ctx-learn'))); assert.ok(fs.existsSync(path.join(d, '.github/skills/mine/SKILL.md'))); assert.ok(fs.existsSync(path.join(d, 'docs/context/a.md'))); assert.ok(fs.existsSync(path.join(d, '.github/agents/ctx-reviewer.agent.md')));
+test('install: a plugin folder on one computer is not written down', () => {
   const e = repo(SHOP, { install: null }), r = inst(e, '--plugin', '/home/someone/kit'); assert.match(r.out, /folder on this computer/); assert.doesNotMatch(get(e, '.claude/settings.json'), /someone/); assert.ok(fs.existsSync(path.join(e, '.claude/skills/ctx-story/SKILL.md')));
 });
 

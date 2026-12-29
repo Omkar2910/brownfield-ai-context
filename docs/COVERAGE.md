@@ -43,7 +43,7 @@ Not collected: customer journeys, engineering standards, data lineage outside th
 
 | Skill | Command | Result | Tools looked at |
 | --- | --- | --- | --- |
-| K01 Application discovery | `/ctx-create` | Inventory, component picture | Tree-sitter, SCIP: more exact for one language, but need a parser or a working build per language. Serena: a live server per developer. Not used in version 1. The reader can be replaced by them later without changing the pages |
+| K01 Application discovery | `/ctx-create` | Inventory, component picture | Tree-sitter, SCIP: more exact for one language, but need a parser or a working build per language. Serena: a live server per developer. Not used. A team can put one of them in place of the reader without changing the pages |
 | K02 Codebase understanding | `/ctx-explain` | Explanation with file and line, sequence picture | Superpowers and Awesome Copilot: ideas for short skills with fixed steps. Serena can be added by a team, the skill does not depend on it |
 | K03 Architecture reconstruction | `/ctx-architecture` | Pictures and dependency model as built | jQAssistant: Java only and needs a graph database. Structurizr: models are drawn by people. Mermaid is used, because GitHub, Azure DevOps wikis and VS Code show it. ArchUnit: proposed by the skill to keep a rule from being broken |
 | K04 Business rules | `/ctx-rules` | `rules.md`: rules with place, test and status, open questions with options | Graphify and other code graphs: fast, but they show structure, not decisions. OpenSpec: good form for a plan, used where a repository already has it |

@@ -76,7 +76,6 @@ This adds the files and builds the catalogues. The questions of step 3 are still
 | `--plugin <address>` | Where this copy of the kit came from. A folder on your computer is not written into the repository: the commands are copied instead |
 | `--files` | People install the plugin. With it, the commands are copied into the repository |
 | `--ci azure` or `github` | No pipeline file |
-| `--replace-old` | Files of version 4 stay, and are named. With it, its agents, skills and hooks are taken out. `docs/context` stays until its content is in the new pages: say "bring over docs/context" |
 | `--tools claude,copilot,codex` | Claude Code and Copilot |
 
 The installer adds one block to `AGENTS.md` and never replaces your own files. `--dry-run` only shows the list.

@@ -2,6 +2,6 @@
   "name": "ctx-kit",
   "owner": { "name": "Context kit" },
   "plugins": [
-    { "name": "ctx", "source": "./kit", "description": "Context kit: thirteen skills for stories, bugs, screens, reviews, questions, refactoring and the context itself, four agents and three hooks", "version": "5.0.0-beta.6" }
+    { "name": "ctx", "source": "./kit", "description": "Context kit: thirteen skills for stories, bugs, screens, reviews, questions, refactoring and the context itself, four agents and three hooks", "version": "5.0.0-beta.7" }
   ]
 }

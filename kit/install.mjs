@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Puts the kit into a repo, or updates it. Your own files are never replaced.
 //   node install.mjs <repo> [<repo> ...] [--files] [--product <address>] [--tools claude,copilot,codex] [--plugin <address of the kit repository>]
-//                           [--ci github|azure] [--replace-old] [--no-catalog] [--force] [--dry-run] [--remove]
+//                           [--ci github|azure] [--no-catalog] [--force] [--dry-run] [--remove]
 // What is not given is found out: the kit's own address, and the product context from the repos next to it. A pipeline file is added only when you ask for it.
 // --workspace, with several repositories in one folder: also write AGENTS.md in that folder, for people who open it as one workspace.
-// --replace-old takes out the agents, skills and hooks of kit 3 and 4. Pages in docs/context stay, until their content is in the new pages.
 // With a plugin, each person installs the commands once. With --files, the skills, the agents and the hooks are copied into the repo.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +15,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const here = path.dirname(fileURLToPath(import.meta.url)), kit = here, argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; }, has = (n) => argv.includes(`--${n}`);
 const vals = new Set(['tools', 'ci', 'plugin', 'product'].map(opt).filter(Boolean)), targets = argv.filter((a) => !a.startsWith('--') && !vals.has(a)), target = targets[0];
-if (!target || has('help')) { console.log('node install.mjs <repo> [<repo> ...] [--files] [--product <product context address>] [--tools claude,copilot,codex] [--plugin <kit address>] [--workspace] [--ci github|azure] [--replace-old] [--no-catalog] [--force] [--dry-run] [--remove]'); process.exit(target ? 0 : 1); }
+if (!target || has('help')) { console.log('node install.mjs <repo> [<repo> ...] [--files] [--product <product context address>] [--tools claude,copilot,codex] [--plugin <kit address>] [--workspace] [--ci github|azure] [--no-catalog] [--force] [--dry-run] [--remove]'); process.exit(target ? 0 : 1); }
 if (targets.length > 1) { // several repos: one after the other, so that the next one finds the product address of the one before
   let bad = 0; for (const d of targets) { console.log(`\n== ${d}`); if (spawnSync(process.execPath, [fileURLToPath(import.meta.url), d, ...argv.filter((a) => !targets.includes(a) && a !== '--workspace')], { stdio: 'inherit' }).status) bad = 1; }
   const up = path.dirname(path.resolve(targets[0])), one = path.join(path.resolve(targets[0]), '.ctx/ctx.mjs');
@@ -49,17 +48,11 @@ for (const a of fs.readdirSync(path.join(kit, 'agents'))) { if (files('claude'))
 let kept = 0;
 for (const [f, src] of own) {
   const s = fs.readFileSync(src, 'utf8'), cur = readR(f), h = sha(s);
-  const v4 = has('replace-old') && fs.existsSync(R('.ai-kit')); // some skills of version 4 have the same names
-  if (cur !== null && sha(cur) !== h && man.files[f] !== sha(cur) && !has('force') && !v4) { log.push(`kept    ${f} (edited here; --force replaces it)`); kept++; next[f] = man.files[f] || ''; continue; }
+  if (cur !== null && sha(cur) !== h && man.files[f] !== sha(cur) && !has('force')) { log.push(`kept    ${f} (edited here; --force replaces it)`); kept++; next[f] = man.files[f] || ''; continue; }
   next[f] = h; if (cur !== null && sha(cur) === h) continue;
   log.push(`${cur === null ? 'added  ' : 'updated'} ${f}`); write(f, s);
 }
 for (const f of Object.keys(man.files)) if (!next[f] && !(f in next) && readR(f) !== null) { if (sha(readR(f)) === man.files[f]) { log.push(`removed ${f}`); if (!dry) { fs.rmSync(R(f)); for (let d = path.dirname(R(f)); d !== root && /skills|agents|lib/.test(d) && !fs.readdirSync(d).length; d = path.dirname(d)) fs.rmdirSync(d); } } else log.push(`kept    ${f} (no longer part of the kit, but edited here)`); }
-
-// Kit 3 and 4: both kits together would give every skill twice.
-const old = ['.ai-kit', '.githooks/graph-refresh', '.githooks/post-checkout', '.githooks/post-commit', '.githooks/post-merge', '.githooks/pre-commit', '.github/hooks/ai-context.json', ...['.github', '.claude', '.agents'].flatMap((d) => ['create', 'deep', 'health', 'learn', 'setup', 'story', 'story-start', 'product', 'cross-repo-story', 'update', 'assess'].map((x) => `${d}/skills/ctx-${x}`)), ...['context', 'dev', 'researcher', 'reviewer', 'security', 'ui-mapper', 'lead', 'health', 'setup'].flatMap((x) => [`.github/agents/ctx-${x}.agent.md`, `.claude/agents/ctx-${x}.md`])].flatMap((f) => (Object.keys(next).some((n) => n.startsWith(`${f}/`)) && fs.existsSync(R(f)) ? walk(R(f)).map((x) => path.relative(root, x).split(path.sep).join('/')) : [f])).filter((f) => !next[f] && fs.existsSync(R(f)) && fs.existsSync(R('.ai-kit')));
-if (old.length && has('replace-old')) { for (const f of old) { log.push(`removed ${f} (older kit)`); if (!dry) fs.rmSync(R(f), { recursive: true, force: true }); } if (!dry) { try { if (/^\.githooks\/?$/.test(execFileSync('git', ['config', '--local', 'core.hooksPath'], { cwd: root, encoding: 'utf8' }).trim())) execFileSync('git', ['config', '--local', '--unset', 'core.hooksPath'], { cwd: root }); } catch { /* not set */ } for (const f of ['.claude/settings.json', '.github/copilot/settings.json']) if (readR(f)) settings(f, (j) => { for (const [e, l] of Object.entries(j.hooks || {})) { j.hooks[e] = l.filter((x) => !JSON.stringify(x).includes('.ai-kit/')); if (!j.hooks[e].length) delete j.hooks[e]; } if (j.hooks && !Object.keys(j.hooks).length) delete j.hooks; }); } }
-else if (old.length) log.push(`note    an older kit is here too (${old.length} files and folders, such as ${old[0]}). Run this again with --replace-old to take it out. docs/context stays`);
 
 // Files the team owns: created once.
 const once = (f, s) => { if (readR(f) !== null) return false; log.push(`added   ${f} (yours to edit)`); write(f, s); return true; };

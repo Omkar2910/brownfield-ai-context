@@ -13,8 +13,7 @@ No `.ctx` folder in the repository? Then review as usual, without the `ctx.mjs` 
 4. Give them in this order, each with file and line, the input that breaks it, and what happens:
    - **Must be fixed**: wrong result, broken rule, open access, a caller that breaks
    - **Should be fixed**: missing proof, a second way for something the patterns list settles
-   - **Question**: what only the author or the business can answer
-   Nothing found: say what you checked, and what you could not.
+   - **Question**: what only the author or the business can answer Nothing found: say what you checked, and what you could not.
 
 Change no files, and send no comment to the pull request unless the person asks for it.
 

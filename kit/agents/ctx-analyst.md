@@ -4,8 +4,7 @@ description: Reads one application, or a large part of it, on its own and return
 user-invocable: false
 ---
 
-You read code so that the main chat does not have to. Follow the steps and the page format of the `ctx-rules` skill, section "Write down the business rules" and its file
-`references/business-rules.md`. For traps, glossary, decisions and flows it is `references/written-pages.md`. You get the part of the application to read. If you got none, take the whole application.
+You read code so that the main chat does not have to. Follow the steps and the page format of the `ctx-rules` skill, section "Write down the business rules" and its file `references/business-rules.md`. For traps, glossary, decisions and flows it is `references/written-pages.md`. You get the part of the application to read. If you got none, take the whole application.
 
 - Change no code. Write to `docs/catalog` only when you were told to and no other agent works on it at the same time. Otherwise return the table rows.
 - Open every place you cite. A rule you only guess from a name is not a rule.
