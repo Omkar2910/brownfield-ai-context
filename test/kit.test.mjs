@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { KIT, repo, put, get, commit, ctx, inst, conf, g, SHOP, API } from './helpers.mjs';
-import { extract, cleanPath } from '../kit/.ctx/lib/index.mjs'; import { pathMatch } from '../kit/.ctx/lib/map.mjs';
+import { extract, cleanPath } from '../kit/.ctx/lib/index.mjs'; import { pathMatch } from '../kit/.ctx/lib/map.mjs'; import { rows } from '../kit/.ctx/lib/pages.mjs';
 import { testCount, shorten, failedTest } from '../kit/.ctx/lib/gate.mjs'; import { globRe, isTest } from '../kit/.ctx/lib/repo.mjs';
 
 test('globs', () => {
@@ -483,4 +483,20 @@ test('install: a skill of the team with the same name stays, and removal leaves 
 });
 test('sync without a product context says what to do', () => {
   const d = repo(API), r = ctx(d, ['sync']); assert.match(r.out, /product/i); assert.doesNotMatch(r.out, /TypeError|undefined|\bat .*mjs/);
+});
+test('written parts: on every page that can have them, lookup and impact answer the same with and without', () => {
+  const d = repo({ ...JPA, 'Dockerfile': 'FROM x\nHEALTHCHECK CMD curl http://localhost/health\n', 'docs/runbook.md': '# Runbook\n', 'src/web/app.routes.ts': "import { OrdersComponent } from './orders.component';\nexport const routes: Routes = [{ path: 'orders', component: OrdersComponent }];\n", 'src/web/orders.component.ts': "@Component({ selector: 'app-orders', template: '<h1>Orders</h1>' })\nexport class OrdersComponent {}\n" }); ctx(d, ['catalog']);
+  const files = fs.readdirSync(path.join(d, 'docs/catalog'), { recursive: true }).map((f) => String(f).split(path.sep).join('/')).filter((f) => f.endsWith('.md')), text = (own) => `## A heading\n### One more\n#### And one\n${own}\nStatus: code\n\n\`\`\`\nnever closed`, PART = /^(<!-- written: .+ -->\n)(?=<!-- \/written)/gm;
+  const may = fs.readdirSync(path.join(d, '.ctx/pages')).filter((f) => /^Filled by:.*AI tool/m.test(get(d, `.ctx/pages/${f}`)) && !['table.md', 'feature.md', 'agents.md', 'README.md', 'rules.md', 'traps.md', 'patterns.md', 'glossary.md', 'decisions.md', 'flows.md'].includes(f)); assert.ok(may.length >= 7); for (const f of [...may, 'data/shop_order.md']) assert.match(get(d, `docs/catalog/${f}`), /<!-- written: /, f);
+  const made = (f) => rows('', f, get(d, `docs/catalog/${f}`)).filter((r) => !r.cells.Own).map((r) => [r.section, r.sub, r.line].join(' > ')), ask = [['impact', 'shop_order'], ['impact', 'shop_line'], ['impact', 'OrdersComponent'], ...fs.readdirSync(path.join(d, 'src/main/java/a/core')).map((f) => ['impact', `src/main/java/a/core/${f}`]), ['find', 'shop_order'], ['find', 'orders'], ['start', 'Change the orders screen and shop_order']];
+  const answers = () => ask.map((a) => ctx(d, a).out.replace(/## Explained in\n(?:- .*\n)+\n?/, '').replace(/Note: The saved pages .*\n\n/, '')), was = new Map(files.map((f) => [f, made(f)])), old = answers();
+  const empty = new Map(files.map((f) => [f, get(d, `docs/catalog/${f}`)])), fill = (own) => { for (const f of files) put(d, { [`docs/catalog/${f}`]: empty.get(f).replace(PART, (m) => `${m}${text(own)}\n`) }); }, same = (n) => { for (const f of files) assert.deepEqual(made(f), was.get(f), f); assert.deepEqual(answers().slice(0, n), old.slice(0, n)); };
+  fill(''); same(); ctx(d, ['catalog']); same(); assert.doesNotMatch(old[0], /not a known file/);
+  // A table that people write is found as well, so a lookup may name more. The answers of impact stay.
+  fill('\n| Own | Word |\n|---|---|\n| a | b |\n'); same(-3); ctx(d, ['catalog']); same(-3);
+});
+test('written parts: a table with an explanation still names the other applications that a removed column breaks', () => {
+  const p = product(); const f = 'docs/catalog/data/shop_order.md'; if (!fs.existsSync(path.join(p.api, f))) ctx(p.api, ['catalog']); say(p.api, 'data/shop_order.md', 'What to know', 'One row is one order (OrderEntity.java:4).\n\nStatus: code'); ctx(p.api, ['save']); commit(p.api, 'explained');
+  assert.match(ctx(p.api, ['impact', 'shop_order']).out, /report/); ctx(p.api, ['start', 'x']);
+  put(p.api, { 'src/main/resources/db/migration/V11__d.sql': 'ALTER TABLE shop_order DROP COLUMN total;\n' }); assert.match(ctx(p.api, ['done', '-'], 'AC x => README.md').out, /Column shop_order\.total is gone\. Other applications depend on it: report/);
 });

@@ -3,6 +3,6 @@
   "metadata": { "description": "The context kit: what an AI tool has to know about your applications" },
   "owner": { "name": "Context kit" },
   "plugins": [
-    { "name": "ctx", "source": "./kit", "description": "Context kit: fifteen skills for stories, bugs, screens, reviews, questions, refactoring and the context itself, four agents and three hooks", "version": "5.0.0-beta.9" }
+    { "name": "ctx", "source": "./kit", "description": "Context kit: fifteen skills for stories, bugs, screens, reviews, questions, refactoring and the context itself, four agents and three hooks", "version": "5.0.0-beta.10" }
   ]
 }

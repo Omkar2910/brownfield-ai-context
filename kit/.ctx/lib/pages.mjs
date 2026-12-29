@@ -158,8 +158,10 @@ const purpose = (g) => FOR.filter(([k]) => g.kinds[k]).sort((a, b) => g.kinds[b[
 
 // One table row is one line that a lookup can find.
 export function rows(app, file, src) {
-  const out = []; let top = '', section = '', sub = '', head = null, prev = '', code = false;
+  const out = []; let top = '', section = '', sub = '', head = null, prev = '', code = false, was = null;
   for (const l of src.split('\n')) {
+    // What is written in a part, such as "What to know" of a table, must not move the lists after it to another section.
+    const part = !was && l.match(/^<!-- written: (.+) -->/); if (part) was = { top, sub, section: section === part[1] ? top : section }; else if (was && /^<!-- \/written -->/.test(l)) { ({ top, sub, section } = was); was = null; code = false; }
     if (/^```/.test(l)) code = !code; if (code) continue; let m;
     if ((m = l.match(/^## (.+)/))) { top = section = m[1]; sub = ''; } else if ((m = l.match(/^### (.+)/))) { sub = m[1]; section = top; } else if ((m = l.match(/^#### (.+)/))) section = m[1];
     if (/^\|(?!-)/.test(l)) { const c = l.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!(?<!\\)\\)\|/).map((x) => x.replace(/\\([|\\])/g, '$1').trim()); if (!/^\|/.test(prev)) head = c; else if (!c.every((x) => /^:?-*:?$/.test(x) && x)) out.push({ app, file, section, sub, cells: Object.fromEntries(head.map((h, i) => [h, c[i] || ''])), line: l }); }

@@ -1,6 +1,6 @@
 {
   "name": "ctx",
-  "version": "5.0.0-beta.9",
+  "version": "5.0.0-beta.10",
   "description": "Context kit: fifteen skills for stories, bugs, screens, reviews, questions, refactoring and the context itself, four agents and three hooks. Does nothing in repositories that do not use the kit.",
   "author": { "name": "Context kit" }
 }

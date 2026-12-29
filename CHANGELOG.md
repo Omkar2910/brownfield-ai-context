@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.0.0-beta.9
+## 5.0.0-beta.10
 
 The kit as it stands for a first team. Beta means: try it with one or two teams, and look at what it writes.
 
