@@ -40,6 +40,8 @@ export function writeJson(f, v) {
   fs.renameSync(t, f);
 }
 export const read = (root, f) => { try { return fs.readFileSync(path.join(root, f), 'utf8'); } catch { return ''; } };
+// Folders with samples and test data are not the application. A Java package may have such a name: org.springframework.samples.
+export const isAside = (f) => /(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?)\//i.test(f.replace(/(^|\/)src\/main\/(java|kotlin|scala|groovy)\/.*\//, '$1src/main/'));
 export const exists = (root, f) => fs.existsSync(path.join(root, f));
 
 export const DEFAULT_CONFIG = {

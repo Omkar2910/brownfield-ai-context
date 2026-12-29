@@ -81,6 +81,7 @@ export function verify(root, cfg, { now = today() } = {}) {
         if (/^\.?\/?[\w@.-]+(\/[\w@.-]+)+\/?$/.test(c) && !/^\//.test(c)) {
           const q = path.posix.normalize(c).replace(/\/$/, ''), rel = path.posix.normalize(path.posix.join(path.posix.dirname(f), c)).replace(/\/$/, '');
           const first = q.split('/')[0];
+          if (q.startsWith(`${cfg.catalog.folder}/`) && !exists(root, `${cfg.catalog.folder}/application.md`)) continue; // the pages are not made yet, and that is said once
           if (![q, rel].some((x) => set.has(x) || dirs.has(x) || exists(root, x)) && !all.some((x) => x.endsWith(`/${q}`) || x.includes(`/${q}/`)) && (dirs.has(first) || /\.\w{1,5}$/.test(q))) say(weak, f, n, `path does not exist: ${c}`);
         } else if (/^[A-Z]\w*[a-z]\w*[A-Z]\w*(\.\w+(\(\))?)?$/.test(c) || /^[a-z]+(_[a-z0-9]+)+$/.test(c)) { const [a, b] = c.replace('()', '').split('.'); if (!nameExists(a) || (b && !nameExists(b))) say(weak, f, n, `name not found in the code: ${c}`); }
       }

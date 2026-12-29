@@ -14,7 +14,7 @@ export function structure(o, text) {
   return { around: around(o), parts: running(o, text), runs: runs(x, use), cycles: cycles(x), use };
 }
 
-// ---------- level 1: what is around the application ----------
+// ---------- what is around the application ----------
 function around(o) {
   const out = [], add = (what, how, files) => { const l = uniq(files.filter(Boolean)); if (what) out.push([what, how, few(l.map(o.short), 4)]); };
   const calls = new Map(); for (const c of o.calls) { const t = c.target || '(address without a name)'; (calls.get(t) || calls.set(t, []).get(t)).push(c); }
@@ -27,7 +27,7 @@ function around(o) {
   return out;
 }
 
-// ---------- level 2: the parts that run ----------
+// ---------- the parts that run ----------
 const DRIVERS = [['PostgreSQL', /postgres|npgsql/i], ['MySQL or MariaDB', /mysql|mariadb/i], ['Oracle', /ojdbc|oracle/i], ['SQL Server', /mssql|sqlserver|SqlClient/i], ['H2', /(^|:)h2$/i], ['SQLite', /sqlite/i], ['DB2', /db2|jcc/i]];
 const BROKERS = [['Kafka', /kafka/i], ['RabbitMQ', /rabbit|amqp/i], ['ActiveMQ or JMS', /activemq|jms/i], ['Azure Service Bus', /service-?bus|Messaging\.ServiceBus/i], ['Amazon SQS or SNS', /sqs|sns/i]];
 function running(o, text) {
@@ -40,6 +40,9 @@ function running(o, text) {
   if (n && Object.values(o.tables).some((t) => !t.store)) out.push(['database', 'stores data', sql.length ? sql.join(', ') : 'which product is not named in the libraries', uniq(Object.values(o.tables).filter((t) => !t.store).map((t) => t.file))]);
   for (const s of stores) out.push([s, 'stores data', s, uniq(Object.values(o.tables).filter((t) => t.store === s).map((t) => t.file))]);
   const br = BROKERS.filter(([, re]) => libs.some((l) => re.test(l))).map((b) => b[0]); if (o.sends.length || o.listens.length) out.push(['messages', 'carries events', br.join(', ') || 'which product is not named in the libraries', uniq([...o.sends, ...o.listens].map((e) => e[3]))]);
+  // Stores and brokers that only the settings or a library of our own name.
+  const more = (re, what) => { for (const s of uniq(o.systems.map((y) => y[0]))) if (re.test(s) && !out.some((x) => `${x[0]} ${x[2]}`.toLowerCase().includes(s.toLowerCase()))) out.push([s, what, s, uniq(o.systems.filter((y) => y[0] === s).map((y) => y[1]))]); };
+  more(/^(Cassandra|MongoDB|Redis|Elasticsearch)$/, 'stores data'); more(/^(Kafka|RabbitMQ|ActiveMQ)$/, 'carries events');
   return out.map(([a, b, c, f]) => [a, b, c, few(f.map(o.short), 3)]);
 }
 const group = (l, key) => { const m = new Map(); for (const x of l) (m.get(key(x)) || m.set(key(x), []).get(key(x))).push(x); return m; };

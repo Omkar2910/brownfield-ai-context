@@ -4,16 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const LIMIT = 20_000;
-const LIST = 'More of this page', MARK = '<!-- A part of', bytes = (s) => Buffer.byteLength(s);
+const WRITTEN = '<!-- written: ', LIST = 'More of this page', MARK = '<!-- A part of', bytes = (s) => Buffer.byteLength(s);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 // Windows does not allow a few names for files.
 const fileOf = (t) => (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(t) ? `${t}_table` : t.replace(/[^\w.-]+/g, '_').slice(0, 80));
-const isRow = (l) => l.startsWith('| ');
+const MINE = /(?:^#### .+\n+)?<!-- written: [\s\S]*?<!-- \/written -->\n*/gm, isRow = (l) => l.startsWith('| ');
 
 // Pieces that can stand alone: a block with its own heading, a diagram, or the rows of a table under their head.
 function pieces(body, room) {
   const out = [];
-  for (const block of body.split(/^(?=### )/m)) {
+  for (const all of body.split(/^(?=### )/m)) {
+    // In a table too long for one file, what people wrote goes with the first piece.
+    const mine = bytes(all) > room ? (all.match(MINE) || []).join('') : '', block = mine ? all.replace(MINE, '') : all, first = out.length;
     if (bytes(block) <= room) { out.push({ s: block.trimEnd(), name: (block.match(/^### (.+)/) || [])[1] || '' }); continue; }
     const top = (block.match(/^### .+\n\n/) || [''])[0];
     for (const p of block.slice(top.length).split(/\n\n+(?=\| |```|[A-Z])/)) {
@@ -23,25 +25,26 @@ function pieces(body, room) {
       if (at) out.push({ s: l.slice(0, at).join('\n'), name: '' });
       for (const r of l.slice(at + 2)) { if (size + bytes(r) > room) flush(); rows.push(r); size += bytes(r) + 1; } flush();
     }
+    if (mine) out[first].s = `${top}${mine}${out[first].s.replace(top, '')}`;
   }
   return out.filter((x) => x.s);
 }
 
 // One page as the files it is saved in.
 export function cut(name, src, limit = LIMIT) {
-  // A table is asked for by its name, so each has a file with this name. The other sections are cut by size.
+  // A table is asked for by its name, so each has a file with this name. The other sections are cut by size. What people wrote stays in the page itself.
   const single = name === 'data.md' ? '## Tables\n' : '\0'; if (!src || (bytes(src) <= limit && !src.includes(`\n${single}`))) return { [name]: src };
   const dir = name.replace(/\.md$/, ''), all = src.split(/^(?=## )/m), head = all.shift(), title = (head.match(/^# (.+)/m) || [, name])[1], room = limit - 1500, out = {}, list = [], used = new Set();
-  const order = all.map((s, i) => [bytes(s), i]).sort((a, b) => b[0] - a[0]); let left = bytes(src); const away = new Set(); all.forEach((x, i) => { if (x.startsWith(single)) { away.add(i); left -= bytes(x); } }); for (const [n, i] of order) { if (away.has(i)) continue; if (left <= limit - 2500) break; away.add(i); left -= n; }
+  const order = all.map((s, i) => [bytes(s), i]).sort((a, b) => b[0] - a[0]); let left = bytes(src); const away = new Set(); all.forEach((x, i) => { if (x.startsWith(single)) { away.add(i); left -= bytes(x); } }); for (const [n, i] of order) { if (away.has(i) || all[i].includes(WRITTEN)) continue; if (left <= limit - 2500) break; away.add(i); left -= n; }
   all.forEach((s, i) => {
     if (!away.has(i)) return; const h = s.match(/^## (.+)\n/)[1], groups = []; let g = null;
     for (const p of pieces(s.slice(s.indexOf('\n') + 1).trim(), room)) { if (!g || s.startsWith(single) || g.n + bytes(p.s) > room) groups.push(g = { n: 0, l: [], names: [] }); g.l.push(p.s); g.n += bytes(p.s) + 2; if (p.name) g.names.push(p.name); if (p.last) g.names.push(p.last); }
     if (s.startsWith(single)) {
-      const n = new Map(); for (const x of groups) { const t = x.names[0] || 'table', f0 = fileOf(t), k = (n.get(f0) || 0) + 1; n.set(f0, k); x.f = `${dir}/${f0}${k > 1 ? `-${k}` : ''}.md`; out[x.f] = `${MARK} ${name}, made by "ctx catalog" from the code. Do not edit -->\n# ${title}: table ${t}${k > 1 ? `, part ${k}` : ''}\n\n## ${h}\n\n${x.l.join('\n\n')}\n`; }
+      const n = new Map(); for (const x of groups) { const t = x.names[0] || 'table', f0 = fileOf(t), k = (n.get(f0) || 0) + 1; n.set(f0, k); x.f = `${dir}/${f0}${k > 1 ? `-${k}` : ''}.md`; out[x.f] = `${MARK} ${name}, made by "ctx catalog" from the code. Only the text between "written" and "/written" stays -->\n# ${title}: table ${t}${k > 1 ? `, part ${k}` : ''}\n\n## ${h}\n\n${x.l.join('\n\n')}\n`; }
       if (groups.length > 120) list.push(`| ${h} | \`${dir}/<table>.md\` | ${groups.length} files, one for each table |`); else for (const x of groups) list.push(`| ${h} | \`${x.f}\` | ${x.names[0]} |`); return;
     }
     let base = slug(h); while (used.has(base)) base += '-b'; used.add(base);
-    groups.forEach((x, k) => { const f = `${dir}/${base}${groups.length > 1 ? `-${k + 1}` : ''}.md`; out[f] = `${MARK} ${name}, made by "ctx catalog" from the code. Do not edit -->\n# ${title}: ${h}${groups.length > 1 ? `, part ${k + 1} of ${groups.length}` : ''}\n\n## ${h}\n\n${x.l.join('\n\n')}\n`; list.push(`| ${[h, `\`${f}\``, x.names.length ? `${x.names[0].slice(0, 80)}${x.names.length > 1 ? ` to ${x.names.at(-1).slice(0, 80)}` : ''}` : ''].join(' | ')} |`); });
+    groups.forEach((x, k) => { const f = `${dir}/${base}${groups.length > 1 ? `-${k + 1}` : ''}.md`; out[f] = `${MARK} ${name}, made by "ctx catalog" from the code. Only the text between "written" and "/written" stays -->\n# ${title}: ${h}${groups.length > 1 ? `, part ${k + 1} of ${groups.length}` : ''}\n\n## ${h}\n\n${x.l.join('\n\n')}\n`; list.push(`| ${[h, `\`${f}\``, x.names.length ? `${x.names[0].slice(0, 80)}${x.names.length > 1 ? ` to ${x.names.at(-1).slice(0, 80)}` : ''}` : ''].join(' | ')} |`); });
   });
   return { [name]: `${head}${all.filter((_, i) => !away.has(i)).map((s) => `${s.trimEnd()}\n\n`).join('')}## ${LIST}\n\nThese parts are in files of their own. Open only the one you need.\n\n| Section | File | From, to |\n|---|---|---|\n${list.join('\n')}\n`, ...out };
 }

@@ -3,7 +3,9 @@
 ```mermaid
 graph LR
   subgraph app["Each application repository"]
-    code["Code"] -->|ctx catalog| cat["Made from the code<br/>application, api, screens, events, data,<br/>config, security, operations, testing, health"]
+    code["Code"] -->|ctx catalog| cat["Made from the code<br/>application, architecture, api, screens, events,<br/>data, config, security, operations, testing, health"]
+    ref["Reference pages<br/>.ctx/pages"] -->|parts and order| cat
+    code -->|"AI tool explains,<br/>with file and line"| cat
     code -->|"AI tool writes,<br/>people confirm"| man["Written<br/>rules, traps, patterns,<br/>glossary, decisions, flows"]
   end
   nb["Repositories next to it"] -->|read directly| ctx
@@ -11,7 +13,7 @@ graph LR
   pc --> ctx
   cat --> ctx["ctx start, find, impact<br/>only the matching lines"]
   man --> ctx
-  ctx --> ai["Claude Code or Copilot<br/>thirteen skills"]
+  ctx --> ai["Claude Code or Copilot<br/>fifteen skills"]
   ai -->|change| code
   ai --> gate["ctx check, ctx done"]
   cat --> rd["ctx readiness<br/>stamp and twelve topics"]
@@ -22,8 +24,10 @@ graph LR
 
 | Place | Holds | Who changes it |
 | --- | --- | --- |
-| Kit repository | Program, installer, plugin with thirteen skills, four agents and hooks | Central team |
-| Application repository | `docs/catalog/`: thirteen pages made from the code, and one for each table in `data/`. A page without content is not written | The program, in the same change as the code |
+| Kit repository | Program, installer, plugin with fifteen skills, four agents and hooks | Central team |
+| Application repository | `docs/catalog/`: thirteen pages made from the code, and one for each table in `data/`. A page without content is not written | The program fills the lists, in the same change as the code. The AI tool writes the parts between `written` and `/written`: the program never changes them |
+| | `docs/catalog/features/`: a page about one feature that is hard to understand | The AI tool |
+| | `.ctx/pages/`: how each page is built | The installer. A team may change them |
 | | `docs/catalog/`: `rules.md`, `traps.md`, `patterns.md`, `glossary.md`, `decisions.md`, `flows.md` | The AI tool writes, people confirm. `.ctx/rules.json` remembers the code behind each row |
 | | `docs/catalog/readiness.md` | `ctx readiness`, on request |
 | | `.ctx/config.json`, `.ctx/reviews.json` (who checked which page), `AGENTS.md` | The team |
@@ -36,6 +40,9 @@ Two repositories that lie next to each other read each other directly, also chan
 
 **What an answer covers.** `start` and `impact` name the applications they looked at, and those from `product.applications` that are missing. `application.md` lists the kinds of files that were not read, for example
 tables declared in XML. When no word of a request points at a place, `start` says `WEAK MATCH`, and the AI tool asks before it changes anything.
+
+**Who writes what on a page.** Each page has a reference page in `.ctx/pages/`. It lists the parts in their order, and says for each who fills it. The program can show which blocks there are and who calls whom. It cannot say what a block is for, or why something is odd: the AI tool writes that from the code, with file and line.
+`save` checks the places and remembers the code behind them. When that code changes, `start`, `done` and `pages` name the explanation that may no longer be true.
 
 **Long pages.** A page over 20 KB is saved in parts. Each table has a file of its own, such as `data/orders.md`. The page itself says which part holds what.
 
@@ -62,9 +69,9 @@ sequenceDiagram
 
 | When | What | Size |
 | --- | --- | --- |
-| Always | Names and descriptions of thirteen skills, five lines in `AGENTS.md` | Small |
+| Always | Names and descriptions of fifteen skills, a few lines in `AGENTS.md` | Small |
 | A skill starts | That skill. `ctx-bug`, `ctx-refactor` and `ctx-screen` also read the steps in `ctx-story` | One or two pages |
-| `start`, `find`, `impact` | Matching lines only, at most 20 | A few hundred tokens |
+| `start`, `find`, `impact` | Matching lines only, at most 20. Explanations are named, not printed | A few hundred tokens |
 | Never by itself | Whole catalogue pages, `product.md` | People read these |
 
 `start` ranks the lines and files with BM25, a plain text search that gives rare words more weight. Files of earlier commits with a similar message move up, so good commit messages help. Everything the program does is repeatable: the same question gives the same answer.
@@ -111,6 +118,7 @@ The skills run them. You can too: `node .ctx/ctx.mjs <command>`.
 | --- | --- |
 | `start <text>`, `find <words>`, `impact [files or table.column]` | Look up what fits the work |
 | `catalog`, `refresh [--new <folder>]` | Make the pages new: here, or in all open repositories |
+| `pages` | For each page: what is written, what is missing, where the code changed since |
 | `doctor` | Is the kit set up correctly here? What to fix, and how |
 | `workspace` | Several repositories in one folder: writes `AGENTS.md` there |
 | `impact <table>` | One table: columns, the methods that change it and what they leave out, its rules, who else reads it |

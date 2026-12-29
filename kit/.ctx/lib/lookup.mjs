@@ -152,6 +152,8 @@ function noted(ix, own, shared, q, files, cat) {
   const flows = new Map(); for (const x of all) if (x.e.page === 'flows.md') { const k = `${x.app}|${x.e.title}`; (flows.get(k) || flows.set(k, { ...x, steps: [], t: words(x.e.title) }).get(k)).steps.push(x.e); } for (const f of flows.values()) f.t.push(...f.t, ...f.steps.flatMap((e) => words(`${e.text} ${e.where}`)));
   const hit = rank([...flows.values()], q).filter((f) => f.hit.length > 1).slice(0, 2); if (hit.length) out.push('## Flows', ...hit.map((f) => `- ${f.app ? `**${f.app}** ` : ''}${f.e.title}: ${f.steps.map((e) => `${e.cells.Step}. ${e.cells.Application ? `[${e.cells.Application}] ` : ''}${e.text}${e.where ? ` (${e.where})` : ''}`).join(' ')}${f.e.by ? '' : ' Not confirmed.'}`), '');
   const ways = pick(patternsFor(own, shared, techs(ix.all)), (e) => words(`${e.cells.For} ${e.cells.For} ${e.cells.Use} ${e.cells.Words || ''}`), 1).filter((d) => d.hit.some((w) => words(`${d.x.e.cells.For} ${d.x.e.cells.Words || ''} ${d.x.e.cells.Use}`).includes(w))).slice(0, 5); if (ways.length) out.push('## How this team does it', ...ways.map((d) => `${W.entryLine(d.x.e, d.x.app)}`), '');
+  // Parts written in full, such as one request step by step: named here, read when the work needs them. One line for each page.
+  const told = new Map(); for (const e of own.entries) if (e.part && (here.has(e) || (e.name && words(e.name).filter((w) => q.includes(w)).length > 1))) (told.get(e.where) || told.set(e.where, []).get(e.where)).push(e.title); if (told.size) out.push('## Explained in', ...[...told].slice(0, 4).map(([f, l]) => `- ${f}: ${l.join(', ')}`), '');
   const terms = termsIn(all, q, cat.name); if (terms.length) out.push('## Words', ...lines(cat, terms), '');
   return out;
 }
@@ -165,7 +167,7 @@ function sure(w, terms) {
 }
 
 // Sections with detail for one question. "start" would fill up with them, "find" and "impact" show them.
-const DEEP = ['Code that uses the table', 'Rules about the table', 'How a request runs', 'Level 2: parts that run', 'Parts from libraries', 'Fixed colours that have a name', 'Fixed colours without a name', 'Screen widths, spacing and fonts'];
+const DEEP = ['Code that uses the table', 'Rules about the table', 'How a request runs', 'Parts that run', 'Parts from libraries', 'Fixed colours that have a name', 'Fixed colours without a name', 'Screen widths, spacing and fonts'];
 export function start(root, cfg, ix, cat, facts, late, text, { before, own: mineW = { entries: [] }, shared = { entries: [] } } = {}) {
   const q = words(text), out = [];
   const all = rank(cat.rows.filter((r) => { r.boost = r.app !== cat.name && words(r.app).every((w) => q.includes(w)) ? 1 : 0; return (r.app === cat.name && !DEEP.includes(r.section)) || !['Libraries', 'Technology', 'Building blocks', 'Notes in the code', 'Same code in two places', 'Large files', 'Places to look at', 'Boundaries', 'Tests for each block', 'Test data and helpers', 'Largest classes that no test names or uses', 'Values in the repository', 'Settings the code reads', ...DEEP].includes(r.section); }), q), best = all[0]?.score || 0;

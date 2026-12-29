@@ -47,7 +47,7 @@ test('check picks the tests that belong to the change, in one Gradle call, witho
 });
 
 // The data page with the files of all tables.
-const dataOf = (d) => [get(d, 'docs/catalog/data.md'), ...fs.readdirSync(path.join(d, 'docs/catalog/data')).sort().map((f) => get(d, `docs/catalog/data/${f}`))].join('\n');
+const dataOf = (d) => [get(d, 'docs/catalog/data.md'), ...fs.readdirSync(path.join(d, 'docs/catalog/data')).sort().map((f) => get(d, `docs/catalog/data/${f}`))].join('\n').replace(/<!-- written: .+ -->\n<!-- \/written -->\n+/g, '');
 const FACT = '---\nrule: A late fee is never above 25.\nowner: Ana\nconfirmed: 2026-01-01\nreview_by: 2099-01-01\napplies: src/late/**\nwords: late fee\n---\nWhy.\n';
 const DB = {
   'src/main/resources/db/migration/V1__a.sql': "CREATE TABLE shop_order (\n  id BIGINT NOT NULL,\n  total NUMERIC(10,2) NOT NULL,\n  note VARCHAR(50) NULL COMMENT 'free text; optional',\n  CONSTRAINT shop_order_pk PRIMARY KEY (id)\n);\n",
@@ -187,7 +187,7 @@ test('catalogue: what a message carries, and versions of our own libraries that 
 });
 test('agents: four, they point to skills that exist, and are copied for both tools', () => {
   const d = repo(SHOP), names = fs.readdirSync(path.join(KIT, 'kit/agents')).sort(); assert.deepEqual(names, ['ctx-analyst.md', 'ctx-context.md', 'ctx-dev.md', 'ctx-reviewer.md']);
-  for (const n of names) { assert.ok(fs.existsSync(path.join(d, '.claude/agents', n))); assert.ok(fs.existsSync(path.join(d, '.github/agents', n.replace('.md', '.agent.md')))); for (const m of get(KIT, `kit/agents/${n}`).matchAll(/`(ctx-[a-z]+)`/g)) assert.ok(names.includes(`${m[1]}.md`) || fs.existsSync(path.join(KIT, 'kit/skills', m[1], 'SKILL.md')), m[1]); }
+  for (const n of names) { assert.ok(fs.existsSync(path.join(d, '.claude/agents', n))); assert.ok(fs.existsSync(path.join(d, '.github/agents', n.replace('.md', '.agent.md')))); for (const m of get(KIT, `kit/agents/${n}`).matchAll(/`(ctx-[a-z-]+)`/g)) assert.ok(names.includes(`${m[1]}.md`) || fs.existsSync(path.join(KIT, 'kit/skills', m[1], 'SKILL.md')), m[1]); }
 });
 test('reading: API paths from constants, contracts, tables without SQL, messages of .NET, and the API picture', () => {
   const d = repo({
@@ -335,7 +335,7 @@ test('tables without migrations: an export of the database, and entities declare
 });
 test('architecture: what is around, the parts that run, how a request runs, and blocks that need each other', () => {
   const d = repo({ ...JPA, 'src/main/java/a/web/SaleController.java': 'package a.web;\nimport a.core.OrderUpdateService;\nimport a.data.OrderEntity;\n@RestController\npublic class SaleController { OrderUpdateService s; OrderEntity e; @PutMapping("/x/{id}") public void put() { } }\n', 'src/main/java/a/core/Back.java': 'package a.core;\nimport a.web.SaleController;\npublic class Back { SaleController c; }\n', 'src/main/java/a/App.java': 'package a;\n@SpringBootApplication\npublic class App { }\n' }); ctx(d, ['catalog']); const a = get(d, 'docs/catalog/architecture.md');
-  assert.match(a, /## Level 1[\s\S]*callers --> me[\s\S]*## Level 2[\s\S]*\| database \| stores data \|[\s\S]*## Level 3/); assert.match(a, /\| SaleController \| \d+ \|.*OrderUpdateService.*shop_order/); assert.match(a, /\| core \| web \| 1 \| \d+ \| Back\.java uses/); assert.match(a, /\| SaleController \| entry \| OrderEntity \| storage \|/); assert.equal(ctx(d, ['verify']).out.includes('does not fit'), false);
+  assert.match(a, /## What is around it[\s\S]*callers --> me[\s\S]*## Parts that run[\s\S]*\| database \| stores data \|[\s\S]*## Blocks inside/); assert.match(a, /\| SaleController \| \d+ \|.*OrderUpdateService.*shop_order/); assert.match(a, /\| core \| web \| 1 \| \d+ \| Back\.java uses/); assert.match(a, /\| SaleController \| entry \| OrderEntity \| storage \|/); assert.equal(ctx(d, ['verify']).out.includes('does not fit'), false);
 });
 test('components and styling: what a part takes and tells, which screen to copy, names for colours and fixed values', () => {
   const C = (tag, cls, body = '') => `@Component({ selector: '${tag}', templateUrl: './${tag}.component.html' })\nexport class ${cls} { ${body} }\n`, d = repo({ 'package.json': '{"name":"w","dependencies":{"@angular/core":"17","@angular/material":"17","bootstrap":"5"}}', 'src/shared/app-card.component.ts': C('app-card', 'CardComponent', "@Input() title: string;\n@Output() closed = new EventEmitter<void>();"), 'src/shared/app-card.component.html': '<div></div>', 'src/a/order-list.component.ts': C('order-list', 'OrderListComponent'), 'src/a/order-list.component.html': '<app-card title="x"><table></table><mat-icon></mat-icon></app-card>', 'src/b/order-form.component.ts': C('order-form', 'OrderFormComponent'), 'src/b/order-form.component.html': '<app-card><form></form><mat-icon></mat-icon></app-card>', 'src/c/x.component.ts': C('x-y', 'XComponent'), 'src/c/x-y.component.html': '<mat-icon></mat-icon>', 'src/styles.scss': '$brand: #0A5;\n:root { --gap: 8px; }\n.a { color: $brand; padding: var(--gap); }\n.b { color: #00aa55; background: #123456; }\n.c { color: #123456; }\n.d { color: #123456; }\n@media (max-width: 600px) { .a { padding: 4px; } }\n' });
@@ -357,12 +357,13 @@ test('glossary: other words lead to the term, rules are shown with their text, a
   G('| Held order | blocked, frozen | An order that waits | Blocked user | HoldCommand | O-01 | code |\n| Blocked user | blocked | Somebody who may not sign in | Held order | | | code |'); assert.doesNotMatch(ctx(d, ['save']).out, /stands for/); const o = ctx(d, ['start', 'the thing is blocked']).out;
   assert.match(o, /- Held order \(also: blocked, frozen\): An order that waits\. NOT the same as: Blocked user\. In the code: HoldCommand\. Not confirmed\.\n {2}- rule O-01: An order on hold is not sent/); assert.match(o, /"blocked" means more than one thing here: Held order or Blocked user/); assert.match(o, /## Likely files\n- \S+HoldCommand\.java/);
 });
-test('skills: thirteen, each ends with one next step, and every skill or file they name is there', () => {
-  const dir = path.join(KIT, 'kit/skills'), all = fs.readdirSync(dir), known = [...all, ...fs.readdirSync(path.join(KIT, 'kit/agents')).map((x) => x.replace('.md', ''))]; assert.equal(all.length, 13);
+test('skills: fifteen, each ends with one next step, and every skill or file they name is there', () => {
+  const dir = path.join(KIT, 'kit/skills'), all = fs.readdirSync(dir), known = [...all, ...fs.readdirSync(path.join(KIT, 'kit/agents')).map((x) => x.replace('.md', ''))]; assert.equal(all.length, 15);
   for (const n of all) {
     const t = get(KIT, `kit/skills/${n}/SKILL.md`); assert.equal(t.match(/^name: (.*)$/m)[1], n); assert.match(t, /suggest one next step/, n); assert.ok(t.length < 10000, n);
-    for (const f of [t, ...(fs.existsSync(path.join(dir, n, 'references')) ? fs.readdirSync(path.join(dir, n, 'references')).map((x) => get(KIT, `kit/skills/${n}/references/${x}`)) : [])]) for (const m of f.matchAll(/`(ctx-[a-z]+)`/g)) assert.ok(known.includes(m[1]), `${n} names ${m[1]}`);
-    for (const m of t.matchAll(/`((?:\.\.\/ctx-[a-z]+\/|references\/)[\w./-]+\.md)`/g)) assert.ok(fs.existsSync(path.join(dir, n, m[1])), `${n}: ${m[1]}`);
+    for (const f of [t, ...(fs.existsSync(path.join(dir, n, 'references')) ? fs.readdirSync(path.join(dir, n, 'references')).map((x) => get(KIT, `kit/skills/${n}/references/${x}`)) : [])]) for (const m of f.matchAll(/`(ctx-[a-z-]+)`/g)) assert.ok(known.includes(m[1]), `${n} names ${m[1]}`);
+    for (const m of t.matchAll(/`(?:\.ctx\/pages\/)?([a-z]+\.md)`/g)) if (m[0].includes('.ctx')) assert.ok(fs.existsSync(path.join(KIT, 'kit/.ctx/pages', m[1])), `${n}: ${m[1]}`);
+    for (const m of t.matchAll(/`((?:\.\.\/ctx-[a-z-]+\/|references\/)[\w./-]+\.md)`/g)) assert.ok(fs.existsSync(path.join(dir, n, m[1])), `${n}: ${m[1]}`);
   }
   for (const a of ['analyst', 'reviewer']) assert.match(get(KIT, `kit/agents/ctx-${a}.md`), /^user-invocable: false$/m);
 });
@@ -409,4 +410,53 @@ test('one feature from the endpoint to the table, and notes that carry a task in
   assert.match(ctx(d, ['resume']).out, /No open work/); ctx(d, ['start', 'Cancel needs a reason']); ctx(d, ['note', 'Ana: the reason is required, 200 characters']); put(d, { 'src/main/java/a/core/Reason.java': 'package a.core;\npublic class Reason {}\n' });
   const r = ctx(d, ['resume']).out; assert.match(r, /# Go on with: Cancel needs a reason/); assert.match(r, /200 characters/); assert.match(r, /- src\/main\/java\/a\/core\/Reason\.java/); assert.match(ctx(d, ['start', 'Cancel needs a reason']).out, /begun before, with 1 notes/); assert.match(ctx(d, ['resume']).out, /200 characters/);
   assert.match(ctx(d, ['hook', 'compact'], '{"session_id":"x"}').out, /Cancel needs a reason/); assert.equal(g(d, 'status', '--porcelain', '.ctx'), '');
+});
+
+// ---------- reference pages and written parts ----------
+const say = (d, page, title, text) => { const f = `docs/catalog/${page}`, a = `<!-- written: ${title} -->\n`, s = get(d, f); assert.ok(s.includes(a), `${page} has a place for "${title}"`); put(d, { [f]: s.replace(a, () => `${a}${text}\n`) }); };
+const heads = (s) => [...s.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+test('reference pages: one for each page, and every part of the program is named in them', () => {
+  const dir = path.join(KIT, 'kit/.ctx/pages'), d = repo({ ...JPA, 'src/main/java/a/App.java': 'package a;\n@SpringBootApplication\npublic class App { }\n' }); ctx(d, ['catalog']);
+  const all = ['application', 'architecture', 'api', 'data', 'table', 'events', 'screens', 'components', 'styling', 'config', 'security', 'operations', 'testing', 'health', 'rules', 'traps', 'patterns', 'glossary', 'decisions', 'flows', 'feature', 'agents', 'README'];
+  assert.deepEqual(fs.readdirSync(dir).map((f) => f.slice(0, -3)).sort(), all.sort()); const src = get(KIT, 'kit/.ctx/lib/pages.mjs') + get(KIT, 'kit/.ctx/lib/more.mjs') + get(KIT, 'kit/.ctx/lib/looks.mjs');
+  for (const f of all) { const s = get(KIT, `kit/.ctx/pages/${f}.md`); for (const m of s.matchAll(/\]\(([a-z]+\.md|README\.md)\)/g)) assert.ok(fs.existsSync(path.join(dir, m[1])), `${f}: ${m[1]}`); for (const p of s.split(/^(?=## )/m).slice(1)) if (/^Filled by: the program$/m.test(p)) { const h = p.match(/^## (.+)/)[1]; assert.ok(src.includes(`'${h}'`) || h === 'Inventory', `${f}: the program has no part "${h}"`); } }
+  for (const f of fs.readdirSync(path.join(d, 'docs/catalog')).filter((x) => x.endsWith('.md'))) { const s = get(d, `docs/catalog/${f}`), ref = heads(get(d, `.ctx/pages/${f}`)); for (const h of heads(s)) assert.ok(ref.includes(h) || h === 'More of this page', `${f}: "${h}" is not in its reference page`); }
+});
+test('written parts: stay when the lists are made new, stand in their place, and are named when the code changes', () => {
+  const d = repo(JPA); ctx(d, ['catalog']); assert.match(ctx(d, ['pages']).out, /architecture\.md +0 of 6 written parts, missing: What it is for/);
+  const code = fs.readdirSync(path.join(d, 'src/main/java/a/core')).find((f) => /Service\.java$/.test(f)), full = `src/main/java/a/core/${code}`, n = get(d, full).split('\n').findIndex((l) => /class /.test(l)) + 1;
+  say(d, 'architecture.md', 'Where new code goes', `# A heading of its own\nCopy ${code}:${n}.\n\nStatus: code`); say(d, 'data/shop_order.md', 'What to know', `One row is one order (${code}:${n}).\n\nStatus: code`);
+  const first = ctx(d, ['save']); assert.equal(first.code, 0, first.out); assert.match(first.out, /New places\. Does each line show what you wrote\?[^\n]*\n  architecture\/where-new-code-goes  \w+\.java:\d+  .*class /); assert.match(first.out, /architecture\.md: 1 written parts, data\/shop_order\.md: 1 written parts/);
+  const a = get(d, 'docs/catalog/architecture.md'), h = heads(a); assert.ok(h.indexOf('Where new code goes') > h.indexOf('How a request runs') || !h.includes('How a request runs')); assert.match(a, /### A heading of its own/); assert.ok(h.indexOf('Where new code goes') > h.indexOf('Building blocks')); assert.match(get(d, 'docs/catalog/data/shop_order.md'), /### shop_order\n\n#### What to know\n/);
+  ctx(d, ['catalog']); assert.equal(get(d, 'docs/catalog/architecture.md'), a); ctx(d, ['catalog']); assert.equal(get(d, 'docs/catalog/architecture.md'), a); assert.doesNotMatch(ctx(d, ['verify']).out, /does not fit|ERROR/);
+  assert.match(ctx(d, ['start', `Change ${code.replace('.java', '')}`]).out, /## Explained in\n- docs\/catalog\/architecture\.md: Where new code goes/); assert.match(ctx(d, ['pages']).out, /1 of 6 written parts[\s\S]*1 of \d+ tables explained/);
+  put(d, { [full]: get(d, full).split('\n').map((l, i) => (i === n - 1 ? l.replace('class ', 'final class ') : l)).join('\n') });
+  assert.match(ctx(d, ['pages']).out, /architecture\.md.*CODE CHANGED since: Where new code goes/); assert.match(ctx(d, ['verify']).out, /architecture\/where-new-code-goes.*code behind it changed/); const s = ctx(d, ['save']); assert.equal(s.code, 1); assert.match(s.out, /ctx\.mjs save "architecture\/where-new-code-goes"/);
+  assert.equal(ctx(d, ['save', 'architecture/where-new-code-goes', 'data/shop_order/what-to-know']).code, 0); ctx(d, ['catalog']); assert.doesNotMatch(ctx(d, ['pages']).out, /CODE CHANGED/);
+  // Without a place, a status or with a wrong place it is not saved as good.
+  say(d, 'architecture.md', 'What it is for', 'It sells things.'); const b = ctx(d, ['save']); assert.equal(b.code, 1); assert.match(b.out, /what-it-is-for: end this part with a line "Status: code"/); assert.match(b.out, /names no place in the code/);
+  // Windows line ends, a deleted table, and taking the kit out: the text stays.
+  put(d, { 'docs/catalog/architecture.md': get(d, 'docs/catalog/architecture.md').replace(/\n/g, '\r\n') }); ctx(d, ['catalog']); assert.match(get(d, 'docs/catalog/architecture.md'), /It sells things\./); assert.match(get(d, 'docs/catalog/architecture.md'), /Copy \w+\.java/);
+  inst(d, '--remove'); assert.match(get(d, 'docs/catalog/architecture.md'), /It sells things\./); assert.ok(!fs.existsSync(path.join(d, 'docs/catalog/api.md'))); assert.ok(fs.existsSync(path.join(d, 'docs/catalog/data/shop_order.md'))); assert.ok(!fs.existsSync(path.join(d, '.ctx/pages')));
+});
+test('a page about one feature, and a reference page that the team changed', () => {
+  const d = repo(JPA); ctx(d, ['catalog']); const code = fs.readdirSync(path.join(d, 'src/main/java/a/core')).find((f) => /Service\.java$/.test(f));
+  put(d, { 'docs/catalog/features/cancel-an-order.md': `# Cancel an order\n\n## What it does\nStops an order (${code}:2).\n\nStatus: code\n` }); assert.equal(ctx(d, ['save']).code, 0); assert.match(ctx(d, ['start', 'A clerk can cancel an order twice']).out, /docs\/catalog\/features\/cancel-an-order\.md: What it does/); ctx(d, ['catalog']); assert.match(get(d, 'docs/catalog/features/cancel-an-order.md'), /Stops an order/); assert.match(ctx(d, ['pages']).out, /1 feature pages, cancel-an-order/);
+  const p = '.ctx/pages/architecture.md', mine = get(d, p).replace('## What stands out, and why\n', '## Old and new parts\nFilled by: the AI tool, from the code\n\nWhich part is old.\n\n## What stands out, and why\n'); put(d, { [p]: mine }); ctx(d, ['catalog']); assert.match(get(d, 'docs/catalog/architecture.md'), /<!-- written: Old and new parts -->/);
+  assert.match(inst(d, '--force').out, /kept {4}\.ctx\/pages\/architecture\.md \(your team changed/); assert.equal(get(d, p), mine); assert.doesNotMatch(ctx(d, ['doctor']).out, /pages\/architecture/); fs.rmSync(path.join(d, p)); inst(d); assert.notEqual(get(d, p), mine); assert.ok(fs.existsSync(path.join(d, p)));
+});
+test('install from an unpacked zip: next to the repositories, inside another one, and in the wrong place', () => {
+  const a = repo(SHOP, { install: null }), up = path.dirname(a), kit = path.join(up, 'context-kit'), copy = (to) => { for (const x of ['kit', '.claude-plugin', '.claude', 'AGENTS.md', 'VERSION']) fs.cpSync(path.join(KIT, x), path.join(to, x), { recursive: true }); }; copy(kit);
+  const run = (k, cwd, ...x) => { const r = spawnSync(process.execPath, [path.join(k, 'kit/install.mjs'), ...x], { cwd, encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(up, 'none') } }); return { code: r.status, out: r.stdout + r.stderr }; };
+  assert.match(get(kit, 'AGENTS.md'), /kit\/skills\/ctx-setup\/SKILL\.md/); assert.ok(fs.existsSync(path.join(kit, '.claude/skills/ctx-setup/SKILL.md')));
+  const none = run(kit, up, '.'); assert.equal(none.code, 1); assert.match(none.out, /Repositories in it: repo\n/);
+  const ok = run(kit, up, 'repo'); assert.equal(ok.code, 0, ok.out); assert.match(ok.out, /say "create the context"/); for (const x of ['.claude/skills', '.github/skills']) { assert.ok(fs.existsSync(path.join(a, x, 'ctx-create-context/SKILL.md'))); assert.ok(!fs.existsSync(path.join(a, x, 'ctx-setup'))); } assert.doesNotMatch(get(a, 'docs/catalog/application.md'), /context-kit|install\.mjs/);
+  const other = path.join(up, 'team-tools'); fs.mkdirSync(other); g(other, 'init', '-q'); g(other, 'remote', 'add', 'origin', 'https://github.com/o/team-tools.git'); copy(path.join(other, 'context-kit')); const b = path.join(up, 'second'); g(up, 'clone', '-q', a, b);
+  assert.equal(run(path.join(other, 'context-kit'), up, 'second').code, 0); assert.doesNotMatch(get(b, '.claude/settings.json'), /team-tools/); assert.ok(fs.existsSync(path.join(b, '.claude/skills/ctx-story/SKILL.md')));
+  copy(path.join(b, 'context-kit')); const w = run(path.join(b, 'context-kit'), up, 'second'); assert.equal(w.code, 1); assert.match(w.out, /The kit lies inside this repository \(context-kit/);
+});
+test('reading: a package with "samples" in its name is real code, stores named only in the settings, and an own access annotation', () => {
+  const c = (n) => `package org.samples.shop;\n@RestController\npublic class ${n} {\n  @Permittable("orders")\n  @GetMapping("/${n}")\n  public Object get() { return null; }\n}\n`;
+  const d = repo({ 'pom.xml': '<project><artifactId>s</artifactId></project>', 'src/main/java/org/samples/shop/AController.java': c('AController'), 'src/main/java/org/samples/shop/BController.java': c('BController'), 'src/main/java/org/samples/shop/App.java': 'package org.samples.shop;\n@SpringBootApplication\npublic class App { }\n', 'src/main/resources/application.properties': 'cassandra.cluster=x\nspring.redis.host=y\n' });
+  ctx(d, ['catalog']); const a = get(d, 'docs/catalog/architecture.md'); assert.match(a, /\| Cassandra \| stores data \|/); assert.match(a, /\| Redis \| stores data \|/); assert.match(get(d, 'docs/catalog/api.md'), /AController/); assert.doesNotMatch(get(d, 'docs/catalog/security.md'), /without an access rule/);
 });

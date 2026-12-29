@@ -5,7 +5,7 @@ You join a team whose repositories already use the kit. You need Git, Node 20 or
 ## 1. Once: get the commands
 
 Many people skip this step: when your organisation installs the plugin for everyone, or when your repositories carry the commands as files, they are already there. Clone your
-repository as always, open it in your AI tool and type `/ctx`. You see thirteen commands? Go to step 2.
+repository as always, open it in your AI tool and type `/ctx`. You see at least fourteen commands? Go to step 2.
 
 Otherwise, once per person. `<kit>` is the address of the kit repository. Your team tells you.
 
@@ -32,7 +32,9 @@ In your own words. You do not have to know the commands:
 | "we want to split this service" | `ctx-design`: as it is, two or three options, a saved decision |
 | "clean this up", "upgrade Spring Boot" | `ctx-refactor`: small steps, each with tests that prove that nothing changed |
 | "extract the business rules", "which libraries do we use", "remember: we never delete orders" | `ctx-rules`: writes rows with their place in the code. You confirm them |
-| "set this up", "refresh the context" | `ctx-create`: the pages, for all open repositories |
+| "create the context", "refresh the context" | `ctx-create-context`: the pages, `AGENTS.md`, three questions to you |
+| "write the detailed pages", "write a page about cancelling an order" | `ctx-detail-pages`: a menu of what is missing, then explanations with file and line |
+| "update the kit from this folder" | `ctx-setup`: a newer version of the kit, your texts stay |
 | "how ready are we for AI" | `ctx-readiness`: the readiness page, and the smallest next step |
 
 The tool chooses by itself, so it can also choose wrongly or not at all. Then type the command in front of your sentence: `/ctx-bug the order page is slow`.
@@ -44,7 +46,7 @@ A skill holds the steps. An agent is who carries them out. You can work with the
 
 | Agent | For | Claude Code | Copilot in VS Code |
 | --- | --- | --- | --- |
-| `ctx-context` | Set-up, creating and refreshing the context, collecting rules. It asks you questions | Start with `claude --agent ctx-context` | Choose it in the agent list of the chat |
+| `ctx-context` | Installing the kit, creating and refreshing the context, collecting rules. It asks you questions | Start with `claude --agent ctx-context` | Choose it in the agent list of the chat |
 | `ctx-dev` | Daily work: story, bug, screen, refactoring, questions | Start with `claude --agent ctx-dev` | Choose it in the agent list of the chat |
 | `ctx-analyst` | Reads a large application and returns rules and questions | The skill starts it. By hand: `@agent-ctx:ctx-analyst` | The skill starts it. It is not in the list |
 | `ctx-reviewer` | Fresh review of a finished change | The skill asks for it on risky work. By hand: `@agent-ctx:ctx-reviewer` | The skill starts it. Say "review this" |
@@ -67,5 +69,5 @@ Installed as files instead of the plugin, the names are without `ctx:`. Do not c
 | How do I call the sign-in service, or another service of another team? | Ask. When its file was added, the answer has the steps, the errors and the contact. No file: say "add the file of the sign-in service" and give a file or a page |
 | Another team wants to use our service | Say "write the file for teams that call us". It is made from the code, and asks you for what is not there |
 | Who checked this page? | It says so at the top, with what is different since then. `node .ctx/ctx.mjs review` lists all pages |
-| Where can I look around myself? | `docs/catalog/architecture.md`, with pictures from the outside to the inside. One table: `docs/catalog/data/<table>.md`. Screens: `components.md` and `styling.md`. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
+| Where can I look around myself? | `docs/catalog/architecture.md`, with pictures from the outside to the inside, what each block is for and where new code goes. One table: `docs/catalog/data/<table>.md`. Screens: `components.md` and `styling.md`. In VS Code open the preview (Cmd or Ctrl, Shift, V) |
 | What did it look up? | `node .ctx/ctx.mjs report` |

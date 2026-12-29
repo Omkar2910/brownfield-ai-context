@@ -20,6 +20,7 @@ Several repositories are open? Run the commands in the folder of the repository 
 `node .ctx/ctx.mjs start -` with the full request on standard input. It prints the rules, known traps, patterns, decisions, flows, likely files, catalogue lines and other applications that fit. Read all of it: do not shorten it with `head`.
 
 - **Confirmed lines are binding.** "Not confirmed" says what the code does today, not that it is right.
+- **"Explained in"** names a part of a page, such as "Where new code goes" in `architecture.md`. Read that part before you plan.
 - **Files are pointers.** Read the code itself. `find <words>` shows more. Do not read whole catalogue pages.
 - **One feature that exists already:** `node .ctx/ctx.mjs feature "POST /orders"` shows its steps, tables, rules, events and tests in one answer.
 - **A word means more than one thing** (under "Words"): ask which one.
@@ -47,7 +48,7 @@ List what the request and the code leave open: exact result, empty or wrong inpu
 ## 5. Look around
 `node .ctx/ctx.mjs impact` on the finished change. Open what it lists if it could be affected. "Retest there" goes into the pull request. Then keep the written pages true:
 
-- The code behind a rule, trap, decision or flow changed: correct its row and run `save <id>`.
+- The code behind a rule, trap, decision, flow or an explanation on a page changed: read what is written there, correct it and run `save <id>`.
 - You repaired a trap: take it out. You finished a row under "To be repaired": set it to `done`.
 - Every new place that refuses something is named in a rule.
 - The person decided about a rule in this work: the row says what the code does now, with the status `confirmed`, the name from `git config user.name` and the date. Other rows with the same question keep it.

@@ -5,11 +5,11 @@ description: Say how ready this application is for work with AI tools and whethe
 
 # Readiness
 
-No `.ctx` folder in the repository? Then the answer is short: not ready, nothing is described yet. Offer to set it up (`ctx-create`).
+No `.ctx` folder in the repository? Then the answer is short: not ready, nothing is described yet. Offer to set it up (`ctx-setup`).
 
 ## How ready is the application?
 1. `node .ctx/ctx.mjs verify`, then `readiness`. It writes `docs/catalog/readiness.md`: a suggested rating per topic, with what is there and what is missing. Never change a rating by hand to look better.
-2. Tell the person the stamp, the three lowest topics, and the smallest step for each. Offer to do them.
+2. Tell the person the stamp, the three lowest topics, and the smallest step for each. Offer to do them. A missing explanation on a page: `ctx-detail-pages`.
 3. A topic reaches "strong" only when a person looked at its page. Go through the page with them: show five lines and the code behind each, and correct what is wrong. After their yes: `node .ctx/ctx.mjs review <page> --by "<their name>"`. Never say it for them.
 
 ## Does the context help?

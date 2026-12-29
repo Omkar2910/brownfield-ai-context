@@ -19,7 +19,7 @@ How deep? Ask, unless the person said it: **quick** (only what the program count
 
    Size is S (one pull request), M (several) or L (first a design). "Done when" can be checked by somebody else.
 5. **Do not copy.** Name the old ways that still stand in the code and the way to use instead. They belong into `patterns.md`, after a person agreed.
-6. Ask which items to keep. Write them under "To be repaired" in `docs/catalog/traps.md`, as `../ctx-rules/references/written-pages.md` describes, and run `node .ctx/ctx.mjs save`. Items that are there already keep their id.
+6. Ask which items to keep. Write them under "To be repaired" in `docs/catalog/traps.md`, as `.ctx/pages/traps.md` shows, and run `node .ctx/ctx.mjs save`. Items that are there already keep their id.
 
 Change no code.
 

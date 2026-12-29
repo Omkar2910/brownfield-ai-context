@@ -10,7 +10,7 @@ export function tbl(head, rows) {
   const l = (r) => `| ${r.filter((_, i) => keep[i]).map(cell).join(' | ')} |`; return [l(head), `|${head.filter((_, i) => keep[i]).map(() => '---').join('|')}|`, ...rows.map(l)].join('\n');
 }
 export const section = (title, ...parts) => { const b = parts.filter(Boolean).join('\n\n'); return b ? `## ${title}\n\n${b}` : ''; };
-export const page = (title, about, ...sections) => { const b = sections.filter(Boolean); return b.length ? `<!-- Made by "ctx catalog" from the code. Do not edit: changes are overwritten. What only people know goes into rules.md, traps.md, glossary.md, patterns.md, decisions.md and flows.md -->\n# ${title}\n\n${about}\n\n${b.join('\n\n')}\n` : ''; };
+export const page = (title, about, ...sections) => { const b = sections.filter(Boolean); return b.length ? `<!-- Made by "ctx catalog" from the code and renewed each time. Only the text between "written" and "/written" is by people and their AI tool, and stays. How this page is built: .ctx/pages -->\n# ${title}\n\n${about}\n\n${b.join('\n\n')}\n` : ''; };
 export const fence = (d) => (d ? `\`\`\`mermaid\n${d}\n\`\`\`` : '');
 const PERSONAL = /(^|_)(surname|family_?name|fore_?name|given_?name|first_?name|last_?name|middle_name|maiden|full_name|email|e_mail|phone|mobile|birth|dob|street|postal|zip|ssn|passport|tax_?id|national_id|iban|nationality|gender|ip_address)(_|$)/;
 
@@ -34,12 +34,12 @@ export function pages(o) {
     section('What the scripts could not read', o.unread.length ? 'What is listed here is on no page. Search the code for it.' : '', tbl(['What', 'Count'], o.unread)));
 
   const S = o.structure, base = (l, k = 4) => some(l.map((f) => f.split('/').pop().replace(/\.\w+$/, '')), k), ways = S.runs.filter((x) => x.hs.length || x.svc.length || x.own.length);
-  out['architecture.md'] = page(`${n}: architecture`, 'From the outside to the inside: what is around the application, the parts that run, the blocks in the code, and how a request goes through them. Who calls this application is in `product.md`. Why it is built like this is in `decisions.md`.',
-    section('Level 1: the application and what is around it', fence(contextPicture(o, S)), tbl(['What', 'How', 'Where'], S.around)),
-    section('Level 2: parts that run', fence(partsPicture(o, S)), tbl(['Part', 'What it is', 'Technology', 'Where'], S.parts)),
-    section('Level 3: blocks inside', o.groups.length > 1 ? 'Boxes are packages or folders. Arrows mean "uses", the number is how many files do.' : '', fence(D.components(o))),
+  out['architecture.md'] = page(`${n}: architecture`, 'What the application is for, what is around it, how it is built inside, how a request goes through it, and where new code goes. Who calls this application is in `product.md`. Decisions with their reason are in `decisions.md`.',
+    section('What is around it', fence(contextPicture(o, S)), tbl(['What', 'How', 'Where'], S.around)),
+    section('Parts that run', fence(partsPicture(o, S)), tbl(['Part', 'What it is', 'Technology', 'Where'], S.parts)),
+    section('Blocks inside', o.groups.length > 1 ? 'Boxes are packages or folders. Arrows mean "uses", the number is how many files do.' : '', fence(D.components(o))),
     section('Patterns found', tbl(['Pattern', 'Seen in the code'], o.patterns)),
-    section('Building blocks', tbl(['Package or folder', 'What it is for', 'Files', 'Main classes'], o.groups.map((g) => [g.name, (ab.blocks || {})[g.name] || purpose(g), g.files.length, ['controller', 'listener', 'command handler', 'service', 'job', 'repository', 'state', 'screen'].flatMap((k) => g.kinds[k] || []).slice(0, 10).join(', ')]))),
+    section('Building blocks', tbl(['Package or folder', 'Kind of code', 'Files', 'Main classes'], o.groups.map((g) => [g.name, purpose(g), g.files.length, ['controller', 'listener', 'command handler', 'service', 'job', 'repository', 'state', 'screen'].flatMap((k) => g.kinds[k] || []).slice(0, 10).join(', ')]))),
     section('How a request runs', ways.length ? 'The picture shows the class with the most endpoints. The table has all of them, read from the links between the classes: a link shows that a way is possible, not that every endpoint takes it.' : '', fence(runPicture(o, S)), tbl(['Class', 'Endpoints', 'Changes go through', 'Reads go through', 'Tables that are changed', 'Tables that are read'], ways.map((x) => [x.name, x.ends.length, x.hs.length ? `${x.cmds.length ? `${x.cmds.length} commands to ` : ''}${base(x.hs)}` : '', base([...x.svc, ...x.more]) || (x.own.length ? 'the class itself' : ''), some(x.hT, 8), some([...new Set([...x.sT, ...x.oT])], 8)]))),
     section('Boundaries', o.boundaries.links.length ? 'Which layer uses which, counted from the code. A rule about it belongs in `decisions.md`.' : '', tbl(['Layer', 'Uses', 'Places'], o.boundaries.links)),
     section('Places that cross a boundary', o.boundaries.skip.length ? 'A class that uses another layer directly, past the one between them.' : '', tbl(['Class', 'Layer', 'Uses directly', 'Layer of that', 'File'], o.boundaries.skip.slice(0, 40).map((x) => [...x.slice(0, 4), s(x[4])]))),
@@ -152,7 +152,7 @@ function seeds(l) {
   return [...by.values()].flatMap((g) => (g.length <= 12 ? g : [...g.slice(0, 3), [g[0][0], '', `and ${g.length - 3} more rows in this file`, g[0][3]]]));
 }
 const some = (l, n) => (l.length > n ? `${l.slice(0, n).join(', ')} and ${l.length - n} more` : l.join(', '));
-// A first answer from the kinds of classes in it. A better one can be written in .ctx/config.json under application.blocks.
+// From the kinds of classes in it. What a block is for in the business is written below the table by the AI tool.
 const FOR = [['controller', 'answers requests'], ['screen', 'screens'], ['listener', 'reacts to messages'], ['command handler', 'carries out changes'], ['service', 'business logic and reading'], ['job', 'runs on a schedule'], ['repository', 'reads and writes stored data'], ['entity', 'stored data'], ['state', 'state of the screens'], ['mapper', 'translates between types'], ['command', 'requests for a change'], ['guard', 'checks access'], ['event', 'messages'], ['settings', 'set-up']];
 const purpose = (g) => FOR.filter(([k]) => g.kinds[k]).sort((a, b) => g.kinds[b[0]].length - g.kinds[a[0]].length).slice(0, 2).map((x) => x[1]).join(', ');
 

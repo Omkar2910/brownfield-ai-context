@@ -7,15 +7,16 @@ description: Show and judge the architecture as it is built today - big picture,
 
 No `.ctx` folder in the repository? Then it does not use the kit yet. Answer from the code without the `ctx.mjs` commands below, and say once, at the end, that "set this up" adds it.
 
-The pictures and tables are made from the code. Your part is to choose the right one, check it, and say what it means.
+The pictures and lists are made from the code, the explanations were written from it. Your part is to choose the right one, check it, and say what it means.
 
 1. Choose the level:
 
    | Question | Where |
    |---|---|
    | How do the applications connect? | `product.md` in the product context: "System overview", "Around each application". `node .ctx/ctx.mjs sync` prints the folder |
-   | What is around this application, which parts run, how is it built inside? | `docs/catalog/architecture.md`: "Level 1", "Level 2", "Level 3", "Building blocks", "Boundaries". These are the first three levels of C4 |
-   | How does a request go through it? | `architecture.md`: "How a request runs" |
+   | What is around this application, which parts run, how is it built inside? | `docs/catalog/architecture.md`: "What is around it", "Parts that run", "Blocks inside", "What each block is for" |
+   | How does a request go through it? | `architecture.md`: "One request, step by step", "How a request runs" |
+   | Where does new code go, and what is odd here? | `architecture.md`: "Where new code goes", "What stands out, and why" |
    | What holds two parts together? | `architecture.md`: "Blocks that need each other", "Places that cross a boundary" |
    | How does the data fit together? | `docs/catalog/data.md`: "Data model". One table: `node .ctx/ctx.mjs impact <table>` |
    | What is wrong or old in the code? | `docs/catalog/health.md`, `security.md`, and "To be repaired" in `traps.md` |
@@ -32,6 +33,6 @@ The pictures and tables are made from the code. Your part is to choose the right
 4. Problems in the existing code: name the three that hurt most and why, not the whole list. Offer to write them under "To be repaired" in `traps.md` (`ctx-health`).
 5. For a rule that must hold ("rest never uses the repository directly"), propose a test in a tool the team can run in its build, such as ArchUnit, Dependency-Cruiser or NetArchTest. A written rule alone is soon broken.
 
-Show the Mermaid picture in your answer, cut to the part that matters, with at most 15 boxes. Keep "as it is" and "as it could be" in two pictures. Change no files unless asked. The program overwrites the pages it makes, so a decision is not written there but goes into `docs/catalog/decisions.md`, after the person agreed.
+Show the Mermaid picture in your answer, cut to the part that matters, with at most 15 boxes. Keep "as it is" and "as it could be" in two pictures. Change no files unless asked. A decision does not go on this page but into `docs/catalog/decisions.md`, after the person agreed.
 
-**Then suggest one next step, and wait:** a health check (`ctx-health`), or `ctx-design` when the person wants another structure.
+**Then suggest one next step, and wait:** an explanation is missing on the page: `ctx-detail-pages`. Else a health check (`ctx-health`), or `ctx-design` when the person wants another structure.

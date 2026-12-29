@@ -4,23 +4,45 @@ One person does this once per application. After that the pages are only updated
 
 ## The short way
 
-1. Put the repositories of the application next to each other in one folder. Two or three that call each other are a good start.
-2. Get the commands: install the plugin for yourself ([First day](FIRST-DAY.md), step 1), or use the copy of the kit you were given: `node <kit>/install.mjs <repository> <repository> --files`.
-3. Open a repository in your AI tool and say **"set this up"**. It shows what it adds, builds the catalogue, gets the test commands running, and asks three rounds of questions with options: owner, id in the
-   application list, criticality, plans, where a person must agree, what reviewers repeat, how branches are named, where plans are kept.
-4. Say **"extract the business rules"**, then **"write down the known traps"**. The rest when you need it: patterns (which library or way to use), glossary, decisions, flows. It writes what it can show in the code. You confirm.
-5. All applications together: `node .ctx/ctx.mjs workspace` writes a short `AGENTS.md` in the folder above, for people who open that folder. No repository for the whole product is needed.
+1. Put the repositories of the application next to each other in one folder. Two or three that call each other are a good start. A kit that came as a zip is unpacked there too, next to them and never inside one.
+2. Get the commands: install the plugin for yourself ([First day](FIRST-DAY.md), step 1), or go on with the folder of the kit.
+3. **Install.** Open the folder above, and say **"set up the kit from the folder context-kit"**. With the plugin: open a repository and say **"set this up"**. It shows what it would add, asks which repositories, and installs.
+   In a terminal it is `node <kit>/install.mjs <repository> <repository> --files`.
+4. **Create the context.** Open a repository and say **"create the context"**. It gets the test commands running, writes the architecture page and `AGENTS.md` from the code, and asks three questions: what happens when the application is down for a day,
+   what is planned for it, and where a person must agree. Owner, users, old code, branch names and the place of plans it finds itself, and shows them as a short list to correct.
+5. Say **"extract the business rules"**, then **"write down the known traps"**. The rest when you need it: patterns (which library or way to use), glossary, decisions, flows. It writes what it can show in the code. You confirm.
+6. Say **"write the detailed pages"**. It shows a menu: which explanations are missing for data, endpoints, screens, security, operations and tests, and which features deserve a page of their own. Take the one you need next, not all at once.
+7. All applications together: `node .ctx/ctx.mjs workspace` writes a short `AGENTS.md` in the folder above, for people who open that folder. No repository for the whole product is needed.
    When you have one, or a folder in a team repository: `node .ctx/ctx.mjs refresh --new ../product-context`. Later only `refresh`. It holds one short file per application, not copies of the pages.
    Name all applications of the product in `product.applications` in `.ctx/config.json`. Then the kit says which ones it could not look at.
    Check the set-up with `node .ctx/ctx.mjs doctor`.
-6. Say **"how ready are we for AI"**. It writes `docs/catalog/readiness.md`: the stamp, a suggested rating for twelve topics, and what is missing.
-7. Commit `docs/catalog`, `.ctx` and `AGENTS.md` through a pull request, like code.
+8. Say **"how ready are we for AI"**. It writes `docs/catalog/readiness.md`: the stamp, a suggested rating for twelve topics, and what is missing.
+9. Commit `docs/catalog`, `.ctx` and `AGENTS.md` through a pull request, like code.
 
 | Then, every day | |
 | --- | --- |
 | Someone changes code with the kit | The pages follow in the same change |
 | Someone changes code without the kit | `start` says that the pages are behind, and still answers from the code as it is now |
 | Once a week, or before a big piece of work | `node .ctx/ctx.mjs refresh` in any of the repositories. It does all that are open, and copies only clean main branches into the product context |
+
+## Which files come from where
+
+| In your repository | Made by | Built as described in |
+| --- | --- | --- |
+| `.ctx/` with the program and `pages/` | The installer | |
+| `AGENTS.md` | The AI tool, with `ctx-create-context`. The installer adds one block | `.ctx/pages/agents.md` |
+| `docs/catalog/application.md`, `architecture.md`, `data.md`, `data/<table>.md`, `api.md`, `screens.md`, `security.md`, `operations.md`, `testing.md` | The program fills the lists. The AI tool writes the explanations, with `ctx-create-context` and `ctx-detail-pages` | `.ctx/pages/<page>.md` |
+| `docs/catalog/events.md`, `config.md`, `components.md`, `styling.md`, `health.md` | The program | `.ctx/pages/<page>.md` |
+| `docs/catalog/rules.md`, `traps.md`, `patterns.md`, `glossary.md`, `decisions.md`, `flows.md` | The AI tool, with `ctx-rules`. You confirm | `.ctx/pages/<page>.md` |
+| `docs/catalog/features/<name>.md` | The AI tool, with `ctx-detail-pages` | `.ctx/pages/feature.md` |
+| `.claude/`, `.github/`: skills, agents, settings | The installer. With the plugin only the settings | |
+
+Your team wants another form of a page? Change its reference page in `.ctx/pages/`. An update of the kit leaves it alone.
+
+## Update the kit
+
+Unpack the new version next to your repositories and say "update the kit from the folder ...", or run the same command as for the installation. With the plugin: update it in your AI tool, then say "update the kit".
+What people wrote stays: rows, explanations, `AGENTS.md`, settings, and reference pages you changed. The lists are made new. Commit it as a change of its own.
 
 ## Names, and where plans are kept
 
@@ -68,7 +90,7 @@ With a clone of the kit, in a terminal, on a branch in each repository:
 node <kit>/install.mjs <repository> <repository> <repository>
 ```
 
-This adds the files and builds the catalogues. The questions of step 3 are still to be answered: say "set this up" in each. What you do not give is found out:
+This adds the files and builds the catalogues. The explanations and the questions of step 4 are still missing: say "create the context" in each. What you do not give is found out:
 
 | Option | Without it |
 | --- | --- |
@@ -140,4 +162,4 @@ wrote at the time.
 
 ## Take it out again
 
-`node <kit>/install.mjs <repository> --remove`. Your rules and settings stay unless you add `--force`.
+`node <kit>/install.mjs <repository> --remove`. Your rules, settings and pages with written text stay unless you add `--force`.

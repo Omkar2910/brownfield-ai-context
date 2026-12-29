@@ -2,7 +2,7 @@
 // The program finds the places where the code decides something. It never writes a rule itself.
 import fs from 'node:fs';
 import path from 'node:path';
-import { read, listFiles, isTest, isCode, readJson, git } from './repo.mjs';
+import { read, listFiles, isAside, isTest, isCode, readJson, git } from './repo.mjs';
 import { rows, RULES } from './pages.mjs';
 
 export const SAVED = '.ctx/rules.json';
@@ -21,7 +21,7 @@ const KINDS = [
 export function points(root, cfg, only = []) {
   const out = [];
   for (const f of listFiles(root, cfg)) {
-    if (!isCode(f) || isTest(f) || f.startsWith('.ctx/') || /(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?|scripts?)\//i.test(f) || (only.length && !only.some((x) => f === x || f.startsWith(`${x.replace(/\/$/, '')}/`) || f.endsWith(`/${x}`)))) continue;
+    if (!isCode(f) || isTest(f) || f.startsWith('.ctx/') || isAside(f) || /(^|\/)scripts?\//i.test(f) || (only.length && !only.some((x) => f === x || f.startsWith(`${x.replace(/\/$/, '')}/`) || f.endsWith(`/${x}`)))) continue;
     let fn = ''; read(root, f).split('\n').forEach((l, i) => {
       const h = l.replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?/g, '').replace(/\/\/.*$/, ''), m = h.match(/^\s*(?:(?:public|private|protected|static|final|async|override|export|function|def|suspend|fun)\s+)+(?:[\w<>,.?[\] ]+\s+)?(\w+)\s*\(/) || h.match(/^\s*(?!return\b|throw\b|new\b|else\b|await\b)[A-Za-z][\w.]*(?:<.*>)?(?:\[\])?\s+(\w+)\s*\([^;=]*[({,)]\s*$/) || h.match(/^\s{2,4}(\w+)\s*\([^;]*\)\s*(?::\s*[\w<>[\]| ]+)?\s*\{\s*$/); if (m && !/^(if|for|while|switch|catch|constructor)$/.test(m[1])) fn = m[1];
       if (COMMENT.test(l) || l.length > 400 || /^\s*import\b/.test(l)) return; // an annotation can demand something, but it does not refuse

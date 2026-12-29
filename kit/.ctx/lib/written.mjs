@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { read, git, matchAny, globRe, readJson } from './repo.mjs';
 import { rows, WRITTEN, RULES } from './pages.mjs';
+import { written as parts, slug } from './layout.mjs';
 import { placer, moved, writeSaved, SAVED, PLACE } from './rules.mjs';
 
 export const PAGES = WRITTEN.filter((f) => f !== RULES);
@@ -28,6 +29,13 @@ export function load(root, cfg, { folder, check = true } = {}) {
       for (const w of e.where.replace(PLACE, '').split(/[,;]/).map((x) => x.replace(/`/g, '').trim()).filter((x) => { const o = f === 'glossary.md' && x.match(/^([\w.-]+):\s*\S/); return !o || o[1] === cfg.application.name; }).map((x) => (f === 'glossary.md' ? x.replace(/^[\w.-]+:\s*(?=\S)/, '') : x)).filter((x) => x && !/\s/.test(x) && !LINE.test(x))) { const bare = w.replace(/\(\)$/, ''); e.names.push(bare); const hit = /[*{]/.test(bare) ? p.all.some((x) => globRe(bare).test(x)) : p.all.includes(bare) || p.all.some((x) => x.startsWith(`${bare.replace(/\/$/, '')}/`) || x.endsWith(`/${bare}`)) || bare.split('.').every(exists); if (!hit) say(`${id}: not found in the code: ${w}`); }
     }
   }
+  // The parts of the other pages that are written, not counted: what a block is for, one request step by step, a page about one feature.
+  if (check && folder === undefined) for (const x of parts(root, cfg)) {
+    const id = `${x.page.replace(/\.md$/, '')}/${slug(x.title)}`, where = x.text.replace(/https?:\/\/\S+/g, ''), status = (x.text.match(/^\**Status:?\**:?\s*(.+)$/im) || [])[1]?.trim() || '', got = p.places(id, where, `${x.page} ${id}`), say = (m) => out.bad.push({ page: x.page, msg: `${id}: ${m}` });
+    const e = { page: x.page, id, title: x.title, part: true, text: `"${x.title}" describes this${x.name ? `. Feature: ${x.name}` : ''}`, name: x.name || '', why: '', where: `${cfg.catalog.folder}/${x.page}`, status, cells: {}, line: '', lines: x.text.split('\n'), places: got.places, names: [] }; [, e.by, e.date] = status.match(CONFIRMED) || [];
+    if (!OK.test(status)) say('end this part with a line "Status: code", or "Status: confirmed <name> <2027-01-31>" after a person said yes'); if (!got.places.length && !got.bad.length && !e.by) say('names no place in the code. Write the file and line behind the statements, such as OrderService.java:88');
+    got.bad.forEach((m) => out.bad.push({ page: x.page, msg: m })); out.entries.push(e); if (!out.files.includes(x.page)) out.files.push(x.page);
+  }
   return out;
 }
 export const changed = (w) => w.entries.filter((e) => e.places.some((p) => p.is === 'changed'));
@@ -36,7 +44,7 @@ export const unsaved = (w) => w.entries.filter((e) => e.places.some((p) => p.is 
 // Remembers the code behind each row and lets line numbers follow it. Changed code is only accepted for the rows that are named.
 export function save(root, cfg, ids = [], { only = false } = {}) {
   let w = load(root, cfg); const mv = w.entries.filter((e) => e.places.some((p) => p.is === 'moved')), all = readJson(path.join(root, SAVED), {}) || {}, out = Object.fromEntries(Object.entries(all).filter(([k]) => !/\.md /.test(k))), held = [];
-  for (const e of mv) { const f = path.join(root, cfg.catalog.folder, e.page); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').map((l) => (l === e.line ? moved(l, e.places) : l)).join('\n')); }
+  for (const e of mv) { const f = path.join(root, cfg.catalog.folder, e.page); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').map((l) => (l === e.line || e.lines?.includes(l.replace(/\r$/, '')) ? moved(l, e.places) : l)).join('\n')); }
   for (const e of w.entries) for (const p of e.places) { const key = `${e.page} ${e.id}`, ok = p.is !== 'changed' || ids.includes(e.id); if (only && p.is === 'new') continue; if (!ok && !held.includes(e.id)) held.push(e.id); (out[key] ||= []).push({ file: p.file, line: p.to || p.line, text: ok ? p.now && (p.is === 'moved' ? p.was : p.now) : p.was }); }
   if (Object.keys(out).length || Object.keys(all).length) writeSaved(root, out); if (mv.length) w = load(root, cfg); return { ...w, held, moved: mv.length };
 }

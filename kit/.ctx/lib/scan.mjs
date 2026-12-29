@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { contract, isContract } from './contract.mjs';
-import { read, listFiles, isTest, isCode } from './repo.mjs';
+import { read, listFiles, isTest, isAside, isCode } from './repo.mjs';
 import { buildIndex, cleanPath } from './index.mjs';
 import { schema } from './schema.mjs';
 import { pathMatch } from './map.mjs';
@@ -34,9 +34,14 @@ const SYSTEMS = [
   ['MongoDB', /com\.mongodb|data\.mongodb|['"]mongo(ose|db)['"]/], ['Cassandra', /com\.datastax|data\.cassandra/], ['SFTP', /com\.jcraft\.jsch|ssh2-sftp/],
 ];
 
+const IN_SETTINGS = [['Cassandra', /^(spring\.(data\.)?)?cassandra\./], ['Redis', /^(spring\.(data\.)?)?redis\./], ['MongoDB', /^(spring\.data\.)?mongodb?\./], ['Kafka', /^(spring\.)?kafka\./], ['RabbitMQ', /^(spring\.)?rabbitmq\./], ['ActiveMQ', /^(spring\.)?activemq\./], ['Elasticsearch', /^(spring\.)?elasticsearch\./]];
+
 export function scan(root, cfg, extra = {}) {
-  const ix = buildIndex(root, cfg), cat = cfg.catalog, folder = `${cat.folder}/`;
-  const all = listFiles(root, cfg).filter((f) => !f.startsWith(folder) && !f.startsWith('.ctx/')), main = all.filter((f) => !isTest(f) && !/(^|\/)(component-test|e2e|test-?data|fixtures|samples?|examples?)\//i.test(f));
+  const ix = buildIndex(root, cfg), folder = `${cfg.catalog.folder}/`;
+  const all = listFiles(root, cfg).filter((f) => !f.startsWith(folder) && !f.startsWith('.ctx/')), main = all.filter((f) => !isTest(f) && !isAside(f));
+  // An annotation of the team's own that clearly gives access, such as @Permittable or @RequiresPermission, is read like the known ones.
+  const own = new Map(); for (const f of main) if (/\.(java|kt|cs|ts)$/.test(f)) for (const m of read(root, f).matchAll(/^\s*[@[](\w*(?:Permitt|Permission|RequiresRole|HasRole|HasAuthority)\w*)\b/gm)) if (!/^(Json|Uses)/.test(m[1])) own.set(m[1], (own.get(m[1]) || 0) + 1);
+  const cat = { ...cfg.catalog, access: uniq([...cfg.catalog.access, ...[...own].filter(([, n]) => n > 1).map(([a]) => a)]) };
   const base = new Map(); for (const f of main) { const b = path.posix.basename(f); base.set(b, (base.get(b) || 0) + 1); }
   const short = (f) => (base.get(path.posix.basename(f)) === 1 ? path.posix.basename(f) : f); // a full path only where two files share a name
   const src = new Map(), text = (f) => { if (!src.has(f)) src.set(f, read(root, f)); return src.get(f); };
@@ -55,6 +60,8 @@ export function scan(root, cfg, extra = {}) {
   o.enums = code.flatMap((f) => enums(text(f), f));
   o.reports = reports(main, text, cat, ix, o.routines); for (const r of o.routines) r.calledIn = code.filter((f) => new RegExp(`\\b${r.name}\\b`, 'i').test(text(f)));
   o.systems = uniq(code.flatMap((f) => { const t = text(f).split('\n').filter((l) => l.length < 500 && /import|using|require|from/.test(l)).join('\n'); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
+  // Used through a library of our own, so that only the settings name them.
+  for (const [k, , f] of o.config) { const s = IN_SETTINGS.find(([, re]) => re.test(k)); if (s && !o.systems.some(([n]) => n === s[0])) o.systems.push([s[0], f]); }
   o.debt = main.filter((f) => isCode(f) || /\.(gradle|ya?ml|xml)$/.test(f)).flatMap((f) => debt(text(f), f));
   Object.assign(o, groups(o));
   o.patterns = patterns(o);
@@ -71,7 +78,7 @@ function inventory(root, main, text) {
   const owners = main.find((f) => /^(\.github\/|docs\/)?CODEOWNERS$/.test(f)), star = owners && (text(owners).match(/^\*\s+(.+)$/m) || [])[1];
   let purpose = g('description'), from = purpose ? bs : '';
   if (!purpose && main.includes('package.json')) try { purpose = JSON.parse(text('package.json')).description || ''; from = 'package.json'; } catch { /* not valid JSON */ }
-  if (!purpose && readme) { const p = text(readme).split('\n').map((l) => l.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()).find((l) => /^[A-Z][^#|!<`]{25,}/.test(l) && !/licen[cs]e|badge|contribut|copyright|\.\.\.$/i.test(l)); if (p) { purpose = p.split(/(?<=\.)\s/)[0].slice(0, 220); from = readme; } }
+  if (!purpose && readme) { const p = text(readme).split('\n').map((l) => l.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim()).find((l) => /^[A-Z][^#|!<`]{25,}/.test(l) && !/licen[cs]e|badge|contribut|copyright|\.\.\.$|:$|^(See|Run|Click|Please|Note)\b/i.test(l)); if (p) { purpose = p.split(/(?<=\.)\s/)[0].slice(0, 220); from = readme; } }
   return { purpose, purposeFrom: from, owner: g('owner') || star || '', ownerFrom: g('owner') ? bs : star ? owners : '', lifecycle: g('lifecycle') };
 }
 

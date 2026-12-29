@@ -11,7 +11,7 @@ No `.ctx` folder in the repository? Then it does not use the kit yet. Take the s
 2. **As it is.** Read `docs/catalog/architecture.md` and `decisions.md`, and `node .ctx/ctx.mjs impact` for the parts in question. There may be a reason why it is like this. Open the code at the two or three places that decide. Show one picture with at most 15 boxes, and mark what hurts.
 3. **Two or three options.** One of them is always the smallest change that helps. For each: a picture, what gets better, what gets worse, which applications and tables it touches, the first step, and how to go back. Compare them in one table by what the person said in step 1. Facts about a product or a version: from its official documentation, with the link.
 4. **Recommend one** and say what would change your mind. The person decides.
-5. **Save the decision** in `docs/catalog/decisions.md`: what, why, what was refused, who, when. See `../ctx-rules/references/written-pages.md`. Then `node .ctx/ctx.mjs save`.
+5. **Save the decision** in `docs/catalog/decisions.md`: what, why, what was refused, who, when. The form of a row is in `.ctx/pages/decisions.md`. Then `node .ctx/ctx.mjs save`.
 6. **The way there**, in steps that each leave a working application. Old and new run side by side until the last user has moved. Shared tables are the hard part: say who owns each table on the way. Write larger steps under "To be repaired" in `traps.md`.
 7. A border that must hold becomes a test, such as ArchUnit, Dependency-Cruiser or NetArchTest.
 

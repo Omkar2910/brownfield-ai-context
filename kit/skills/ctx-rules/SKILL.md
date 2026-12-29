@@ -7,16 +7,16 @@ description: Write down what this application decides and what only people know 
 
 You write what you can show in the code, with status `code`. Only a person makes it `confirmed`. You never invent a rule or a meaning.
 
-No `.ctx` folder in the repository? Then it does not use the kit yet. Offer to set it up first (`ctx-create`), because the pages need its program.
+No `.ctx` folder in the repository? Then it does not use the kit yet. Offer to set it up first (`ctx-setup`), because the pages need its program.
 
 Which page? Named in the request: that one. Not named: ask with choices (rules and traps, only rules, patterns, glossary, decisions, flows).
 
 ## Write down the business rules
-`docs/catalog/rules.md` holds what the code decides, each rule with its place and test, and the questions only a person can answer. Follow `references/business-rules.md`.
+`docs/catalog/rules.md` holds what the code decides, each rule with its place and test, and the questions only a person can answer. Follow `references/find-business-rules.md`. The form of the page is `.ctx/pages/rules.md`.
 In a large application, let the `ctx-analyst` agent read, one per part of the code, so that this chat stays small. It returns rows and open questions. You save the rows and ask the person yourself: an agent cannot.
 
 ## Write down traps, patterns, glossary, decisions and flows
-Follow `references/written-pages.md`. It has the format of each page and where to look. You write what you can show, with status `code`. Only a person makes it `confirmed`.
+Each page has a reference page with its form, an example and where to look: `.ctx/pages/traps.md`, `patterns.md`, `glossary.md`, `decisions.md` and `flows.md`. What `Where` and `Status` mean stands in `.ctx/pages/README.md`. After writing: `node .ctx/ctx.mjs save`. You write what you can show, with status `code`. Only a person makes it `confirmed`.
 
 ## Save a rule or correction
 A rule the code already shows belongs in `docs/catalog/rules.md`: give its row the status `confirmed <name> <date>`. For anything else choose the form that fits: a test or lint rule when a machine can check it. "It looks right but it is not": `traps.md`. "We do it this way because": `decisions.md`.
