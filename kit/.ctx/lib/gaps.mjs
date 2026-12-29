@@ -26,6 +26,7 @@ const SIGNS = {
     return 0;
   },
   Tables(f, s) {
+    if (/\.xml$/.test(f)) return count(s, /<entity-mappings\b/g); if (/\.(vm|ftl)$/.test(f)) return count(s, /\bcreate\s+table\b/gi);
     if (/\.prisma$/.test(f)) return count(s, /^model\s+\w+/gm);
     if (WEB.test(f)) return count(s, /^\s*@Entity\s*\(|\b(?:pg|mysql|sqlite)Table\s*\(|sequelize\.define\s*\(|new\s+(?:mongoose\.)?Schema\s*[<(]|SchemaFactory\.createForClass|extends\s+Model\s*[<{]|\bcreateTable\s*\(|defineTable\s*\(/gm);
     if (/\.cs$/.test(f)) return count(s, /\bDbSet<\w+>\s+\w+/g) + count(s, /IEntityTypeConfiguration<\w+>/g) + count(s, /\bCreateTable\s*\(/g);
@@ -33,7 +34,7 @@ const SIGNS = {
     return /\.(java|kt|scala|groovy)$/.test(f) ? count(s, /^\s*@(?:Entity|Table|Document|MappedEntity)\b/gm) + count(s, /\bobject\s+\w+\s*:\s*\w*Table\b/g) : 0;
   },
   Screens(f, s) {
-    if (/\.(jsp|razor|xhtml|aspx|ftl|vm|cshtml|xaml|twig|erb|hbs|mustache|blade\.php)$/i.test(f)) return /(^|\/)(_\w+|fragments?|includes?|partials?|layouts?|shared|tags|common|email\w*|mail\w*)([./]|$)/i.test(f) ? 0 : /\.razor$/.test(f) ? count(s, /^@page\b/gm) : 1;
+    if (/\.(jsp|razor|xhtml|aspx|ftl|vm|cshtml|xaml|twig|erb|hbs|mustache|blade\.php)$/i.test(f)) return /\bcreate\s+table\b|\balter\s+table\b/i.test(s) || /(^|\/)(_\w+|fragments?|includes?|partials?|layouts?|shared|tags|common|email\w*|mail\w*)([./]|$)/i.test(f) ? 0 : /\.razor$/.test(f) ? count(s, /^@page\b/gm) : 1;
     if (/\.html$/.test(f)) return /(^|\/)templates\//.test(f) && /\sth:\w+=/.test(s) && !/(fragments?|layouts?|mail)\b/i.test(f) ? 1 : 0;
     if (/\.cs$/.test(f)) return count(s, /\bclass\s+\w+\s*:\s*(?:Form|Window|ContentPage|UserControl)\b/g); if (/\.(java|kt)$/.test(f)) return count(s, /\bextends\s+(?:JFrame|AppCompatActivity|Activity|Fragment|VerticalLayout)\b|@Composable\b/g);
     return WEB.test(f) ? count(s, /\bRouterModule\s*\.\s*for(?:Root|Child)\s*\(\s*\[|:\s*Routes\s*=\s*\[|\bcreate(?:Browser|Hash|Memory)?Router\s*\(|<Route\s|\buseRoutes\s*\(|new\s+(?:Vue)?Router\s*\(\s*\{|\$(?:route|state)Provider\b|createFileRoute\s*\(/g) : 0;
@@ -55,15 +56,16 @@ const NAMED = {
   Tables: (f, n) => /\.entity\.[jt]s$/.test(f) || BACK.test(f) && (/Entity$/.test(n) || /(^|\/)entities\/[^/]+$/i.test(f)),
   Screens: (f, n) => WEB.test(f) && /(Page|Screen|View)$/.test(n), Calls: () => false, Events: () => false,
 };
-export const WHERE = { Endpoints: 'api.md', Access: 'security.md', Calls: 'api.md', Tables: 'data.md', Screens: 'screens.md', Events: 'events.md', Code: 'application.md' };
+export const WHERE = { Endpoints: 'api.md', Access: 'security.md', Addresses: 'api.md', Calls: 'api.md', Tables: 'data.md', Screens: 'screens.md', Events: 'events.md', Code: 'application.md' };
 const SAYS = {
   Endpoints: 'answer requests', Tables: 'describe stored data', Screens: 'show screens', Calls: 'call other services', Events: 'send or receive messages',
+  Addresses: 'get the start of their address from another file, so the address on the page is too short and callers of the full address are not found',
   Access: 'hold access rules that the program cannot give to one endpoint. An endpoint without a rule on these pages can still be protected there', Code: 'are written in a language that the program does not read',
 };
 const RULED = /\.RequireAuthorization\s*\(|FallbackPolicy|(?:ant|mvc|request|path)Matchers\s*\(|authorize(?:Http)?Requests|authorizeExchange|<(?:security:)?intercept-url|<security-constraint|permission_classes|@login_required|Depends\s*\(\s*\w*(?:user|auth|token|admin)|UseGuards\s*\(|setGlobalPrefix|APP_GUARD|AuthorizeFilter|\.use\s*\([^)\n]*(?:auth|passport|guard)|OncePerRequestFilter|HandlerInterceptor\b/i;
 
 export function gaps(o, text) {
-  const files = o.main.filter((f) => isCode(f) || /\.(prisma|jsp|razor|xhtml|aspx|ftl|vm|cshtml|xaml|twig|erb|hbs|mustache)$/i.test(f)), out = [], T = Object.entries(o.tables), known = new Set(T.flatMap(([n, t]) => [norm(n), ...(t.entity ? [norm(t.entity)] : [])])), n = (l, f) => l.filter((x) => x === f).length;
+  const files = o.main.filter((f) => isCode(f) || (/\.xml$/.test(f) && /<entity-mappings\b/.test(text(f))) || /\.(prisma|jsp|razor|xhtml|aspx|ftl|vm|cshtml|xaml|twig|erb|hbs|mustache)$/i.test(f)), out = [], T = Object.entries(o.tables), known = new Set(T.flatMap(([n, t]) => [norm(n), ...(t.entity ? [norm(t.entity)] : [])])), n = (l, f) => l.filter((x) => x === f).length;
   const tableFiles = new Set(T.flatMap(([, t]) => [t.file, t.entityFile, ...(t.changed || [])])), got = { Endpoints: [...o.endpoints.map((e) => e.file), ...o.graphql.fields.map((g) => g.file)], // An address without one fixed word is a helper that others give the address to. What they give is not known.
     Calls: [...o.calls, ...o.clients].filter((c) => /[a-z]/i.test(c.path.replace(/\{[^}]*\}/g, ''))).map((c) => c.file), Events: [...o.sends, ...o.listens].map((x) => x[3]), Screens: [...o.screens.flatMap((x) => [x.from, x.file]), ...(o.routeFiles || [])] };
   // How many rows a file has. A table can stand in a migration and its class in another file, so the names are compared.
@@ -78,15 +80,26 @@ export function gaps(o, text) {
     // A name alone is a weak sign. It counts when most of the files with such a name gave nothing.
     const l = [...sure, ...(likely.length > all ? likely : [])]; if (l.length) out.push(row(o, k, l));
   }
+  const short = shortened(o, text); if (short.length) out.push(row(o, 'Addresses', short));
   const open = o.endpoints.filter((e) => !e.access), rules = open.length ? o.main.filter((f) => (isCode(f) || /\.xml$/.test(f)) && RULED.test(text(f))) : []; if (rules.length) out.push(row(o, 'Access', rules));
   const far = o.main.filter((f) => OTHER[B.extname(f).toLowerCase()] || (isCode(f) && text(f).length > MAX)); if (far.length) out.push(row(o, 'Code', far));
   // Nothing at all was recognised in an application of some size: the way it is written is not known here.
   const code = o.code.length; if (code > 4 && !out.length && !(o.endpoints.length + o.calls.length + T.length + o.screens.length + o.sends.length + o.listens.length + o.graphql.fields.length + o.clients.length) && !libraryLike(o)) out.push({ area: 'Code', files: o.code, says: 'gave no endpoint, call, table or screen. The program may not know the way this application is written', short: o.short });
   return out;
 }
+// Files whose endpoints are hung under an address that another file gives: MapGroup in C#, use('/x', router), include_router(prefix="/x").
+function shortened(o, text) {
+  const at = [...new Set(o.endpoints.map((e) => e.file))], out = new Set(), of = (re) => o.main.filter((f) => re.test(f));
+  const cs = at.some((f) => /\.cs$/.test(f)) ? of(/\.cs$/).filter((f) => /I?EndpointRouteBuilder|RouteGroupBuilder|MapGroup\s*\(/.test(text(f))) : [];
+  // The start can be handed on through several files.
+  if (cs.some((f) => /MapGroup\s*\(\s*\$?"[^"]*\w/.test(text(f)))) for (let n = -1; n !== out.size;) { n = out.size; for (const f of cs) if (!out.has(f)) { const names = [...text(f).matchAll(/\b(\w+)\s*(?:<[^>]*>)?\(\s*(?:this\s+)?(?:IEndpointRouteBuilder|RouteGroupBuilder)\s+\w+/g)].map((m) => m[1]); if (names.length && cs.some((g) => g !== f && (out.has(g) || /MapGroup\s*\(|RouteGroupBuilder/.test(text(g))) && names.some((x) => [...text(g).matchAll(new RegExp(`(\\w+|\\))\\s*[.?!]+\\s*${x}\\s*(?:<[^>]*>)?\\(\\s*(\\w*)`, 'g'))].some((m) => !(m[1] === 'app' && !m[2]) && m[2] !== 'app')))) out.add(f); } }
+  const web = at.filter((f) => WEB.test(f) && /\bRouter\s*\(/.test(text(f))), use = /\.use\(\s*['"`]\/(?!(?:api|rest|v\d+)?\/?['"`])[^'"`]+['"`]\s*,\s*(?!express\b|\w+\.static)[\w(]/; if (web.length) { const by = of(WEB).filter((f) => use.test(text(f))); for (const f of web) if (by.some((g) => g !== f)) out.add(f); }
+  const py = at.filter((f) => /\.py$/.test(f) && /\b(APIRouter|Blueprint)\s*\(/.test(text(f))), under = /(?:include_router|register_blueprint)\([^)]*\b(?:url_)?prefix\s*=\s*(?!\s*["'](?:\/?(?:api|rest|v\d+))?\/?["'])/; if (py.length) { const by = of(/\.py$/).filter((f) => under.test(text(f))); for (const f of py) if (by.some((g) => g !== f)) out.add(f); }
+  return at.filter((f) => out.has(f));
+}
 const libraryLike = (o) => (o.modules || []).some((m) => m[1]) && !o.libs.some(([a]) => /express|nest|spring-boot-starter-web|AspNetCore|django|flask|fastapi|angular|react|vue/i.test(a));
 const row = (o, area, files) => ({ area, files, says: SAYS[area], short: o.short });
 const some = (g) => `${g.files.slice(0, 4).map(g.short).join(', ')}${g.files.length > 4 ? ` and ${g.files.length - 4} more` : ''}`;
-export const cells = (g) => [g.area, g.files.length, `${g.area === 'Access' || g.area === 'Code' ? '' : 'seem to '}${g.says}`, some(g)];
+export const cells = (g) => [g.area, g.files.length, `${/Access|Addresses|Code/.test(g.area) ? '' : 'seem to '}${g.says}`, some(g)];
 export const HEAD = ['Missing', 'Files', 'These files', 'For example'], TITLE = 'Not complete', ABOUT = 'The code holds more than this page shows. A row that is missing here does not mean "there is none": search the code.';
-export const unread = (g) => [`${g.area}: code that was not read (see ${WHERE[g.area]})`, `${g.files.length} file${g.files.length > 1 ? 's' : ''}: ${some(g)}`];
+export const unread = (g) => [`${g.area}: ${g.area === 'Addresses' ? "only the last part is known" : "code that was not read"} (see ${WHERE[g.area]})`, `${g.files.length} file${g.files.length > 1 ? 's' : ''}: ${some(g)}`];

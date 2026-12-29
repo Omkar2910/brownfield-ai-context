@@ -103,7 +103,7 @@ export function verify(root, cfg, { now = today() } = {}) {
     if (f.body.split('\n').length > cfg.limits.factLines) say('warn', f.file, 0, 'long. One fact per file, a few lines each');
     const key = (f.rule || '').toLowerCase(); if (key && seen.has(key)) say('warn', f.file, 1, `same rule as ${seen.get(key)}`); seen.set(key, f.file);
   }
-  for (const c of [...cfg.checks, ...cfg.tests]) { const p = c.run && commandProblem(root, c.run.replace(/\{\w+\}/g, 'x'), { ...pc, modules: /\{module\}/.test(c.run) ? new Set() : pc.modules }); if (p) say('error', '.ctx/config.json', 0, `check "${c.name || c.match}" does not work: ${p}`); }
+  for (const c of [...cfg.checks, ...cfg.tests]) { const p = c.run && commandProblem(root, c.run.replace(/\{\w+\}/g, 'x'), { ...pc, ...(/\{module\}/.test(c.run) ? { modules: new Set(), mvn: { has: () => true } } : {}) }); if (p) say('error', '.ctx/config.json', 0, `check "${c.name || c.match}" does not work: ${p}`); }
   for (const g of [...cfg.ask, ...cfg.legacy]) if (!all.some((f) => matchAny(f, [g]))) say('warn', '.ctx/config.json', 0, `matches no file: ${g}`);
   return { out, files: ctx.length, facts: facts(root).length };
 }

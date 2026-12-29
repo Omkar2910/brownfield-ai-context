@@ -89,7 +89,7 @@ export const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const matchAny = (f, globs) => (globs || []).some((g) => globRe(g).test(f));
 
 // Class names are compared with their capitals, because Visit, Credit and Latest are no tests. What lies in src/main is the application, whatever its name.
-export const isTest = (f) => { const main = f.search(/(^|\/)src\/main\//), p = main < 0 ? f : f.slice(0, main + 1); return /(^|\/)(test|tests|__tests__|spec|e2e|integration-tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$/i.test(p) || (main < 0 && /(Tests?|TestCase|IT|ITCase|Spec)\.(java|kt|cs|scala)$/.test(p)); };
+export const isTest = (f) => { const main = f.search(/(^|\/)src\/main\//), p = main < 0 ? f : f.slice(0, main + 1); return /\.(spec|test)\.[cm]?[jt]sx?$/i.test(f) || /(^|\/)(test|tests|__tests__|spec|e2e|integration-tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$/i.test(p) || (main < 0 && /(Tests?|TestCase|IT|ITCase|Spec)\.(java|kt|cs|scala)$/.test(p)); };
 export const isCode = (f) => /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|go|rb|php|html|cshtml|sql)$/i.test(f);
 
 // The source with its comments as blanks, so that lines and positions stay. What somebody commented out does nothing.

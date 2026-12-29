@@ -172,7 +172,7 @@ const found = (s, names) => [...s.matchAll(new RegExp(`(?:[@[]|(?<=\\[[^\\]\\n]*
 // An address given in one statement: app.MapPost("/orders", (CreateOrder request) => ...).RequireAuthorization()
 function mapped(l, line, names) {
   let s = '', d = 0; for (let i = line - 1; i < Math.min(l.length, line + 80); i++) { s += `${l[i]}\n`; const t = l[i].replace(/"(?:\\.|[^"\\])*"/g, ''); d += (t.match(/[({]/g) || []).length - (t.match(/[)}]/g) || []).length; if (d <= 0 && /;\s*$/.test(l[i])) break; }
-  const head = s.slice(0, s.indexOf('=>') >>> 0), rules = [...found(s, names), ...[...s.matchAll(/\.(RequireAuthorization|AllowAnonymous)\s*\(([^()]*)\)/g)].map((m) => (m[2].trim() ? `${m[1]} ${m[2].replace(/"/g, '').trim()}` : m[1]))];
+  const head = s.slice(0, s.indexOf('=>') >>> 0), rules = [...found(s, names), ...[...s.matchAll(/\.((?!RequireCors|RequireRateLimiting|RequireHost|RequireAntiforgery)Require[A-Z]\w*|AllowAnonymous)\s*\(([^()]*)\)/g)].map((m) => (m[2].trim() ? `${m[1]} ${m[2].replace(/"/g, '').trim()}` : m[1]))];
   return { name: '', takes: (head.match(/(?:\(|,)\s*(?:\[FromBody\]\s*)?([A-Z]\w*(?:Model|Request|Dto|DTO|Command|Input|Body))\s+\w+/) || [])[1] || '', returns: (s.match(/\.Produces<([^>]+>?)>\s*\(/) || [])[1] || '', access: uniq(rules).join('; ') };
 }
 // up: the lines of the class above, for rules that a class hands down.
@@ -254,8 +254,10 @@ function callersOf(fn, code, text) {
 }
 // Many classes have a method of the same name. The ones that name this file are meant, when there are any.
 const near = (l, f, ix) => { const n = l.filter((u) => ix.uses.get(u)?.has(f)); return n.length ? n : l; };
+// A screen and a service in one repository often have methods of the same name. They do not call each other by it.
+const family = (f) => (/\.([cm]?[jt]sx?|vue|svelte|html)$/.test(f) ? 'web' : /\.py$/.test(f) ? 'py' : 'back');
 function usedIn(f, fn, code, ix, text) {
-  const by = fn ? near(callersOf(fn, code, text).filter((u) => u !== f), f, ix) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
+  const by = fn ? near(callersOf(fn, code, text).filter((u) => u !== f && family(u) === family(f)), f, ix) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
   while (edge.length && far++ < 5 && out.length < 6) { const next = []; for (const u of edge) { if (seen.has(u) || isTest(u)) continue; seen.add(u); const n = (ix.files[u]?.decl || [])[0]; if (n && ENTRY.has(kindOf(n, u))) out.push(n); else next.push(...(ix.usedBy.get(u) || [])); } edge = next; }
   if (!out.length) for (const u of by) if ((ix.files[u]?.decl || [])[0]) out.push(ix.files[u].decl[0]);
   return uniq(out).sort().slice(0, 6);

@@ -8,7 +8,7 @@ import { past } from './index.mjs';
 import { contract } from './contract.mjs';
 import { pathMatch } from './map.mjs';
 import { rows, PAGE_FILES, MADE, WRITTEN } from './pages.mjs';
-import { readApps, readApp, productPage } from './product.mjs';
+import { readApps, readApp, productPage, WEB } from './product.mjs';
 import * as W from './written.mjs';
 import { cut, whole, wholeIn } from './parts.mjs';
 import { wordIndex } from './words.mjs';
@@ -51,13 +51,15 @@ export function scope(cat, { short = false } = {}) {
   else if (short) out.push(`Looked at ${n} other application${n > 1 ? 's' : ''}: ${few([...cat.open, ...cat.copied, ...own])}. An application that is not in this list was not looked at.`);
   else { if (cat.open.length) out.push(`Open on this computer: ${few(cat.open)}.`); if (cat.copied.length) out.push(`Known only by their connections, their code is not on this computer: ${few(cat.copied)}.`); if (own.length) out.push(`Services of other teams, known by their shared file: ${few(own)}.`); }
   if (cat.missing.length) out.push(`MISSING here, nothing is known about them: ${few(cat.missing)}. Ask the person before you say that nobody else is affected.`);
-  for (const a of new Set(cat.rows.map((r) => r.app))) if (a !== cat.name) { const l = holes(cat, ['Calls', 'Tables', 'Events'], a); if (l.length) out.push(`NOT COMPLETE for ${a}: ${l.map((r) => `files that ${r.cells['These files']} (${r.cells.Files}): ${r.cells['For example']}`).join('; ')}. It may use this application without being named here. Search its code.`); }
+  const part = [...new Set(cat.rows.map((r) => r.app))].filter((a) => a !== cat.name).map((a) => [a, holes(cat, ['Calls', 'Tables', 'Events'], a)]).filter(([, l]) => l.length);
+  if (part.length > 2) out.push(`NOT COMPLETE for ${part.length} applications: ${part.map(([a, l]) => `${a} (${l.map((r) => `${r.cells.Missing.toLowerCase()} in ${r.cells.Files} files`).join(', ')})`).join('; ')}. They may use this application without being named here. The files are named in their pages, under "Not complete". Search their code.`);
+  else for (const [a, l] of part) out.push(`NOT COMPLETE for ${a}: ${l.map((r) => `files that ${r.cells['These files']} (${r.cells.Files}): ${r.cells['For example']}`).join('; ')}. It may use this application without being named here. Search its code.`);
   return out;
 }
 // Where the pages of an application are known to be incomplete. Said with every answer that a missing row could turn round.
 export const holes = (cat, areas, app = cat.name) => cat.rows.filter((r) => r.app === app && r.section === 'Not complete' && (!areas || areas.includes(r.cells.Missing) || r.cells.Missing === 'Code')).filter((r, i, l) => l.findIndex((x) => x.cells.Missing === r.cells.Missing) === i);
 export function holeLines(cat, areas) {
-  const l = holes(cat, areas).map((r) => `- ${r.cells.Missing === 'Access' ? 'access rules' : r.cells.Missing.toLowerCase()}: files that ${r.cells['These files']}${r.cells.Missing === 'Access' ? '' : ', and gave no row, or not all'} (${r.cells.Files}): ${r.cells['For example']}`);
+  const l = holes(cat, areas).map((r) => `- ${r.cells.Missing === 'Access' ? 'access rules' : r.cells.Missing.toLowerCase()}: files that ${r.cells['These files']}${/Access|Addresses/.test(r.cells.Missing) ? '' : ', and gave no row, or not all'} (${r.cells.Files}): ${r.cells['For example']}`);
   return l.length ? [...l, 'A missing row does not mean "there is none". Search these files before you say so.'] : l;
 }
 // Calls and events of this application whose other side is in no application known here.
@@ -74,6 +76,8 @@ export function neighbours(cat) {
 }
 export const readers = (cat, table) => cat.links.filter((r) => r.section === 'Tables read by another application' && r.cells['Owned by'] === cat.name && r.cells.Table === table);
 export const callers = (cat, endpoint) => cat.links.filter((r) => r.section === 'Calls between applications' && r.cells.Of === cat.name && r.cells.Endpoint === endpoint);
+// Calls from this repository to its own endpoint, such as a screen beside its service. A service that calls a named address means another one.
+export const callersHere = (cat, endpoint) => { const [verb, p] = endpoint.split(' '); return cat.rows.filter((r) => r.app === cat.name && r.section === 'Calls it makes').filter((r) => { const [v, q] = r.cells.Call.split(' '); return (v === verb || v === 'ANY' || verb === 'ANY') && (WEB.test(r.cells.File) || !r.cells['Base address']) && pathMatch(q, p) > 0 && !cat.links.some((l) => l.section === 'Calls between applications' && l.cells['Called by'] === cat.name && l.cells.Files === r.cells.File && pathMatch(q, l.cells.Endpoint.split(' ')[1] || '') > 0); }); };
 // Said when the asked files have no user: the table can still have readers, and its class was perhaps not among the files.
 export const readHere = (cat) => { const t = [...new Set(cat.links.filter((r) => r.section === 'Tables read by another application' && r.cells['Owned by'] === cat.name).map((r) => r.cells.Table))]; return t.length ? [`  But other applications read these tables of this one directly: ${t.slice(0, 8).join(', ')}${t.length > 8 ? ` and ${t.length - 8} more` : ''}. Is your change about one of them? Ask for it by name: impact <table>`] : []; };
 const readerLine = (r) => `- table ${r.cells.Table} is read directly by **${r.cells['Read by']}**: ${r.cells.Files}`;
@@ -242,6 +246,7 @@ export function column(root, ix, cat, t, c) {
   const types = own.filter((r) => /^Types in (the (endpoints|messages)|GraphQL)$/.test(r.section) && names.some((n) => new RegExp(`(^|, )${n}: `).test(r.cells.Fields))), ends = own.filter((r) => /^(Endpoints|GraphQL)$/.test(r.section) && types.some((x) => new RegExp(`\\b${x.cells.Type}\\b`).test(`${r.cells.Takes} ${r.cells.Returns}`)));
   if (types.length) out.push('', '## In the API, a field with the same name', ...types.map((r) => `- ${r.cells.Type} (${r.cells.File}): ${ends.filter((e) => new RegExp(`\\b${r.cells.Type}\\b`).test(`${e.cells.Takes} ${e.cells.Returns}`)).map((e) => e.cells.Endpoint || `GraphQL ${e.cells.Field}`).slice(0, 8).join(', ') || (r.section === 'Types in GraphQL' ? 'in the GraphQL schema' : 'in messages')}`));
   const far = [...readers(cat, t).map((r) => { const l = reportsOf(cat, r.cells['Read by'], t); return `- **${r.cells['Read by']}** reads the table directly: ${r.cells.Files}${l.length ? ` (${l.join(', ')})` : ''}`; })], by = new Map(); for (const e of ends) for (const r of callers(cat, e.cells.Endpoint)) (by.get(r.cells['Called by']) || by.set(r.cells['Called by'], new Set()).get(r.cells['Called by'])).add(r.cells['Used in'] || r.cells.Files);
+  const here = [...new Set(ends.filter((e) => e.cells.Endpoint).flatMap((e) => callersHere(cat, e.cells.Endpoint)).map((r) => r.cells['Used in'] || r.cells.File))]; if (here.length) out.push('', '## Called in this repository, through the API', ...cap(here.map((x) => `- ${x}`), 8));
   for (const [a, s] of by) far.push(`- **${a}** gets it through the API: ${[...new Set([...s].flatMap((x) => x.split(', ')))].slice(0, 8).join(', ')}`);
   out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found in what could be read'] : []), ...scope(cat, { short: true })])); return out;
 }
@@ -268,17 +273,17 @@ function ends(own, f, e, text) {
 
 // What is known about these files, and who outside this repo depends on them.
 export function about(root, ix, cat, files, cfg) {
-  const lines = new Set(), out = new Set(), again = new Map(), retest = (app, what) => what && (again.get(app) || again.set(app, new Set()).get(app)).add(what), own = cat.rows.filter((r) => r.app === cat.name), tables = [...new Set(own.filter((r) => r.section === 'Tables').map((r) => r.sub))];
+  const here = [], lines = new Set(), out = new Set(), again = new Map(), retest = (app, what) => what && (again.get(app) || again.set(app, new Set()).get(app)).add(what), own = cat.rows.filter((r) => r.app === cat.name), tables = [...new Set(own.filter((r) => r.section === 'Tables').map((r) => r.sub))];
   const biz = load(root, cfg).rules.filter((r) => r.places.some((p) => files.includes(p.file))).map(ruleLine);
   for (const f of files) {
     const n = path.posix.basename(f), s = read(root, f), e = ix.files[f] || {};
     for (const r of own) if (Object.values(r.cells).some((c) => c.split(', ').some((x) => x === n || x === f))) lines.add(show(r, cat.name));
     for (const t of tables) if (new RegExp(`\\b${t}\\b`).test(s)) { lines.add(`- [data.md > ${t}] this file uses the table`); for (const r of readers(cat, t)) { out.add(readerLine(r)); retest(r.cells['Read by'], reportsOf(cat, r.cells['Read by'], t).join(', ') || r.cells.Files); } }
-    for (const [end, how] of ends(own, f, e, (x) => read(root, x))) { const c = callers(cat, end); if (c.length) out.add(`- ${end}${how} is called by ${[...new Set(c.map((r) => `**${r.cells['Called by']}** (${r.cells.Files})`))].join(', ')}`); for (const r of c) retest(r.cells['Called by'], r.cells['Used in'] || r.cells.Files); }
+    for (const [end, how] of ends(own, f, e, (x) => read(root, x))) { const c = callers(cat, end), h = callersHere(cat, end); if (h.length) here.push(`- ${end}${how} is called in this repository by ${[...new Set(h.map((r) => `${r.cells.File}${r.cells['Used in'] ? ` (used in ${r.cells['Used in']})` : ''}`))].join(', ')}`); if (c.length) out.add(`- ${end}${how} is called by ${[...new Set(c.map((r) => `**${r.cells['Called by']}** (${r.cells.Files})`))].join(', ')}`); for (const r of c) retest(r.cells['Called by'], r.cells['Used in'] || r.cells.Files); }
     for (const r of cat.links) if (r.section === 'Events between applications' && ((r.cells['Sent by'] === cat.name && own.some((x) => x.section === 'Sends' && x.cells.File === n && x.cells.Event === r.cells.Event)) || (r.cells['Heard by'] === cat.name && r.cells.Files === n))) { out.add(`- event ${r.cells.Event}: ${r.cells['Sent by']} sends it, ${r.cells['Heard by']} listens (${r.cells.Files})`); if (r.cells['Heard by'] !== cat.name) retest(r.cells['Heard by'], `${r.cells.Files} (event ${r.cells.Event})`); }
   }
   const list = (s) => { const l = [...new Set([...s].flatMap((x) => x.split(', ')))]; return l.length > 8 ? `${l.slice(0, 8).join(', ')} and ${l.length - 8} more` : l.join(', '); };
-  return { rules: cap(biz, 12), lines: cap([...lines], 12), out: cap([...out], 12), again: [...again].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([a, s]) => `- **${a}**: ${list(s)}`) };
+  return { rules: cap(biz, 12), lines: [...cap(here, 12), ...cap([...lines], 12)], out: cap([...out], 12), again: [...again].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([a, s]) => `- **${a}**: ${list(s)}`) };
 }
 
 // Compares the catalogue of the starting commit with the new one: what other applications use and this change takes away.

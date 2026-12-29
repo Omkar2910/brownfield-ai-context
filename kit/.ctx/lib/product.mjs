@@ -19,6 +19,7 @@ export function readApps(dir) {
   return out;
 }
 
+export const WEB = /\.([cm]?[jt]sx?|vue|svelte|html)$/;
 export function join(apps) {
   const names = Object.keys(apps), of = (a, s) => apps[a].filter((r) => r.section === s), info = (a, f) => of(a, 'Inventory').find((r) => r.cells.Field === f)?.cells.Value || '';
   const list = names.map((name) => ({ name, type: info(name, 'Type') })), calls = [], events = [], tables = [], libs = [], lost = [];
@@ -32,6 +33,8 @@ export function join(apps) {
   for (const a of names) for (const r of of(a, 'Calls it makes')) {
     const [verb, p] = r.cells.Call.split(' '), named = byName(r.cells['Base address']); let best = [];
     for (const s of serves) if (s.app !== a && (!named || s.app === named) && (s.verb === verb || s.verb === 'ANY' || verb === 'ANY')) { const m = pathMatch(p, s.path) + (s.service ? 0 : -1); if (m > 0 && (!best.length || m >= best[0].m)) best = best.length && m === best[0].m ? [...best, { ...s, m }] : [{ ...s, m }]; }
+    // A screen beside its own service: the call stays inside this repository, also when another application has the same address.
+    const own = !named && serves.reduce((x, s) => (s.app === a && (s.verb === verb || s.verb === 'ANY' || verb === 'ANY') ? Math.max(x, pathMatch(p, s.path)) : x), 0); if (own && (WEB.test(r.cells.File) ? !best.length || own >= best[0].m : !best.length && !r.cells['Base address'])) continue;
     const to = named || (new Set(best.map((b) => b.app)).size === 1 ? best[0].app : null);
     if (to && to !== a) calls.push([a, to, best[0] ? `${best[0].verb} ${best[0].path}` : `${verb} ${p}`, best[0] ? 'HTTP' : 'HTTP, no such endpoint found there', r.cells.File, r.cells['Used in'] || '']); else if (!to) lost.push([a, r.cells.Call, r.cells.File]);
   }

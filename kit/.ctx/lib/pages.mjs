@@ -3,6 +3,7 @@ import * as D from './diagrams.mjs';
 import { cells, HEAD, TITLE, ABOUT, WHERE } from './gaps.mjs';
 import { contextPicture, partsPicture, runPicture } from './structure.mjs';
 
+const OWN_TOO = 'Some of these can be tables of this application itself: files that seem to describe its tables could not be read, see "Not complete" in `data.md`.';
 const uniq = (a) => [...new Set(a)];
 const cell = (c) => String(c ?? '').replace(/\r?\n/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim();
 // Columns that are empty in every row are left out.
@@ -74,7 +75,7 @@ export function pages(o) {
     section('Data model', D.dataModel(o.tables).map(fence).join('\n\n')),
     section('Tables', names.map((x) => { const t = o.tables[x]; return `### ${x}\n\n${t.entity ? `${t.entityFile ? `Class ${t.entity}, ${s(t.entityFile)}` : `Entity ${t.entity}`}. ` : ''}${t.store === 'type' ? 'A type inside other tables. ' : t.store ? `${t.store}. ` : ''}${(o.meanings || {})[x] ? `${o.meanings[x]} ` : ''}${t.fromCode ? 'No migration creates it: read from the class.' : `${o.exported.includes(t.file) ? 'From the export' : t.declared ? 'Declared' : 'Created'} in ${s(t.file)}.`}\n\n${tbl(['Column', 'Type', 'Required', 'Key', 'Field in code', 'Meaning', 'Personal data or class'], cols(t).map(([c, v]) => [c, v.type, v.required ? 'yes' : '', key(t, c), v.field, (o.meanings || {})[`${x}.${c}`] || v.note, (o.dataClass || {})[`${x}.${c}`] || (PERSONAL.test(c) ? 'maybe' : '')]))}${tableNotes(o, S.use.by[x], x)}`; }).join('\n\n')),
     section('Logic in the database', tbl(['Name', 'Kind', 'On', 'Reads', 'Writes', 'Calls', 'Called in', 'File'], o.routines.map((r) => [r.name, r.kind, r.on, r.reads.join(', '), r.writes.join(', '), r.calls.join(', '), files(r.calledIn), s(r.file)]))),
-    section('Tables of other applications that are read here', tbl(['Table', 'Files'], o.foreignTables.map(([t, f]) => [t, files(f)]))),
+    section('Tables of other applications that are read here', o.foreignTables.length && o.gaps.some((g) => g.area === 'Tables') ? OWN_TOO : '', tbl(['Table', 'Files'], o.foreignTables.map(([t, f]) => [t, files(f)]))),
     section('Reference values in the database', tbl(['Table', 'Columns', 'Values', 'File'], seeds(o.seeds).map(([a, b, c, f]) => [a, b, /passw|secret|token/i.test(b) ? '(hidden)' : c, f && s(f)]))),
     section('Reference values in code', tbl(['Name', 'Values', 'File'], o.enums.map(([a, b, f]) => [a, b, s(f)]))),
     section('Reports', tbl(['Report', 'What', 'Fields', 'Tables', 'File'], o.reports.map((r) => [...r.slice(0, 4), s(r[4])]))));
@@ -141,7 +142,7 @@ export function pages(o) {
   const h = o.problems, talk = {}; for (const [k, , f] of o.debt) { const y = (talk[f] ||= { n: 0, k: new Set() }); y.n++; y.k.add(k); }
   out['health.md'] = page(`${n}: problems in the code`, 'What makes changes here slower or riskier. Counted from the code, the most serious first. What to repair is decided by people, in `traps.md` under "To be repaired". Blocks that need each other and places that skip a layer are in `architecture.md`.',
     section('Versions and the last day of free support', tbl(['What', 'Version', 'Support ends', 'File'], h.support.map(([a, b, c, f]) => [a, b, c, s(f)]))),
-    section('Tables of other applications that are read here', o.foreignTables.length ? 'A change there breaks this application without a warning.' : '', tbl(['Table', 'Files'], o.foreignTables.map(([a, f]) => [a, files(f)]))),
+    section('Tables of other applications that are read here', o.foreignTables.length ? `A change there breaks this application without a warning.${o.gaps.some((g) => g.area === 'Tables') ? ` ${OWN_TOO}` : ''}` : '', tbl(['Table', 'Files'], o.foreignTables.map(([a, f]) => [a, files(f)]))),
     section('Large files', tbl(['File', 'Lines', 'Used by files'], h.big.map(([f, a, b]) => [s(f), a, b]))),
     section('Two ways for the same thing', h.ways.length ? 'New code should follow one of them. Which one is a decision for `decisions.md`.' : '', tbl(['What', 'Ways', 'Example of the rarer one'], h.ways)),
     section('Same code in two places', tbl(['Place', 'Place', 'Lines'], h.copies)),

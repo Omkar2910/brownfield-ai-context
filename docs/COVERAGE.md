@@ -47,10 +47,11 @@ The program knows the usual ways, not all of them. For the rest it looks for sig
 | What | Read | Only named, with the files |
 | --- | --- | --- |
 | Endpoints | Spring MVC, JAX-RS, ASP.NET controllers, `MapGet("/address", ...)`, Express, Flask and FastAPI, OpenAPI and RAML, GraphQL schemas | NestJS, Fastify and other Node frameworks, servlets, Struts, Micronaut, Ktor, WebFlux routes, `MapGet(Method)` and FastEndpoints, Django |
-| Tables | SQL, Liquibase, JPA, XML of Hibernate and OFBiz, Entity Framework snapshots, Cassandra | TypeORM, Prisma, Sequelize, Mongoose, Drizzle, Django and SQLAlchemy models, a `DbSet` without a snapshot |
+| Start of an address | On the class, on a group or router in the same file | Given by another file: `MapGroup`, `app.use("/shop", ...)`, `include_router(prefix=...)`. The page then shows the last part only |
+| Tables | SQL, Liquibase, JPA, XML of Hibernate and OFBiz, Entity Framework snapshots, Cassandra | TypeORM, Prisma, Sequelize, Mongoose, Drizzle, Django and SQLAlchemy models, a `DbSet` without a snapshot, JPA mappings in XML, scripts made from templates |
 | Screens | Angular, AngularJS, React Router, Next.js, Razor pages | JSP, JSF, Thymeleaf, Blazor, TanStack Router, templates of other languages, desktop and mobile screens |
 | Calls to others | Feign, RestTemplate, WebClient, HttpClient in .NET and Angular, axios, fetch, requests | Generated clients, wrappers that put the address together, Blazor pages |
-| Access rules | Annotations and attributes at the method, the class or the class above it, `RequireAuthorization` at one address | Rules in a security configuration, a filter, a guard for all, or for a group of addresses |
+| Access rules | Annotations and attributes at the method, the class or the class above it, `Require...` at one address | Rules in a security configuration, a filter, a guard for all, or for a group of addresses |
 | Languages | Java, Kotlin, Scala, C#, TypeScript, JavaScript, Python, SQL | Go, PHP, Ruby, COBOL, Visual Basic, Groovy, C and C++, Rust, Swift, Dart |
 
 This is a search for signs, so it can miss a framework that looks like none of these. When a page is empty and you know better, tell the AI tool to search the code.
