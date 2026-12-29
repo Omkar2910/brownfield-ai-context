@@ -2,6 +2,11 @@
 
 What the application offers to others and what it calls.
 
+## Not complete
+Filled by: the program
+
+Only there when files in the code look as if they belong on this page and gave no row. It names them, so that a missing row is not read as "there is none".
+
 ## How this API behaves
 Filled by: the AI tool, from the code
 

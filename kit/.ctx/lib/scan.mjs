@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { contract, isContract } from './contract.mjs';
-import { read, listFiles, isTest, isAside, isCode } from './repo.mjs';
+import { read, listFiles, isTest, isAside, isCode, noComments, COMMENTED } from './repo.mjs';
+import { gaps, unread } from './gaps.mjs';
 import { buildIndex, cleanPath } from './index.mjs';
 import { schema } from './schema.mjs';
 import { pathMatch } from './map.mjs';
@@ -41,27 +42,29 @@ export function scan(root, cfg, extra = {}) {
   const ix = buildIndex(root, cfg), folder = `${cfg.catalog.folder}/`;
   const all = listFiles(root, cfg).filter((f) => !f.startsWith(folder) && !f.startsWith('.ctx/')), main = all.filter((f) => !isTest(f) && !isAside(f));
   // An annotation of the team's own that clearly gives access, such as @Permittable or @RequiresPermission, is read like the known ones.
-  const own = new Map(); for (const f of main) if (/\.(java|kt|cs|ts)$/.test(f)) for (const m of read(root, f).matchAll(/^\s*[@[](\w*(?:Permitt|Permission|RequiresRole|HasRole|HasAuthority)\w*)\b/gm)) if (!/^(Json|Uses)/.test(m[1])) own.set(m[1], (own.get(m[1]) || 0) + 1);
+  const own = new Map(); for (const f of main) if (/\.(java|kt|cs|ts)$/.test(f)) for (const m of noComments(read(root, f)).matchAll(/^\s*[@[](\w*(?:Permitt|Permission|RequiresRole|HasRole|HasAuthority)\w*)\b/gm)) if (!/^(Json|Uses)/.test(m[1])) own.set(m[1], (own.get(m[1]) || 0) + 1);
   const cat = { ...cfg.catalog, access: uniq([...cfg.catalog.access, ...[...own].filter(([, n]) => n > 1).map(([a]) => a)]) };
   const base = new Map(); for (const f of main) { const b = path.posix.basename(f); base.set(b, (base.get(b) || 0) + 1); }
   const short = (f) => (base.get(path.posix.basename(f)) === 1 ? path.posix.basename(f) : f); // a full path only where two files share a name
   const src = new Map(), text = (f) => { if (!src.has(f)) src.set(f, read(root, f)); return src.get(f); };
+  // What is commented out does nothing, so everything but the notes in the code is read without it.
+  const bareText = new Map(), clean = (f) => { if (!COMMENTED.test(f)) return text(f); if (!bareText.has(f)) bareText.set(f, noComments(text(f))); return bareText.get(f); };
   const code = main.filter((f) => ix.files[f] && isCode(f) && !/\.(html|sql)$/.test(f));
   const o = { root, ix, all, main, code, short, name: cfg.application.name || path.basename(root), about: cfg.application, unread: [] };
 
-  const consts = constants(code.filter((f) => /\.(java|kt|scala)$/.test(f)), text, ix);
+  const consts = constants(code.filter((f) => /\.(java|kt|scala)$/.test(f)), clean, ix);
   Object.assign(o, inventory(root, main, text), { stack: stack(main, text), libs: libraries(main, text) });
   o.modules = modules(main, text);
   // A MyBatis mapper holds the queries. It is no translator between two types.
   const sqlMaps = new Set(main.filter((f) => /\.xml$/.test(f)).flatMap((f) => [...text(f).matchAll(/<mapper\s+namespace="(?:[\w.]*\.)?(\w+)"/g)].map((m) => m[1])));
   o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => { const kind = kindOf(name, f); return { name, file: f, kind: kind === 'screen' && noScreen(f, text(f)) ? 'other' : kind === 'mapper' && (sqlMaps.has(name) || /org\.apache\.ibatis\.annotations/.test(text(f))) ? 'repository' : kind }; }));
-  Object.assign(o, api(code, ix, text, cat, main));
-  o.graphql = graphql(main, code, text, (s, line, f) => method(s, line, cat.access, f.endsWith('.cs')).access);
-  o.uses = inHouse(code, ix, text);
-  Object.assign(o, events(code, ix, text, cat, consts, o));
+  Object.assign(o, api(code, ix, clean, cat, main));
+  o.graphql = graphql(main, code, clean, (s, line, f) => method(s, line, cat.access, f.endsWith('.cs')).access);
+  o.uses = inHouse(code, ix, clean);
+  Object.assign(o, events(code, ix, clean, cat, consts, o));
   Object.assign(o, settings(main, text, consts));
-  Object.assign(o, schema(main, text, ix, consts, cat.schema));
-  o.enums = code.flatMap((f) => enums(text(f), f));
+  Object.assign(o, schema(main, clean, ix, consts, cat.schema));
+  o.enums = code.flatMap((f) => enums(clean(f), f));
   o.reports = reports(main, text, cat, ix, o.routines); for (const r of o.routines) r.calledIn = code.filter((f) => new RegExp(`\\b${r.name}\\b`, 'i').test(text(f)));
   o.systems = uniq(code.flatMap((f) => { const t = text(f).split('\n').filter((l) => l.length < 500 && /import|using|require|from/.test(l)).join('\n'); return SYSTEMS.filter(([, re]) => new RegExp(`(import|using|require|from)[^\\n]*(${re.source})`, re.flags).test(t)).map(([s]) => [s, f]); }));
   // Used through a library of our own, so that only the settings name them.
@@ -69,11 +72,12 @@ export function scan(root, cfg, extra = {}) {
   o.debt = main.filter((f) => isCode(f) || /\.(gradle|ya?ml|xml)$/.test(f)).flatMap((f) => debt(text(f), f));
   Object.assign(o, groups(o));
   o.patterns = patterns(o);
-  o.unread.push(...counts(o, text, cat));
+  o.unread.push(...counts(o, clean, cat));
   o.adr = all.filter((f) => /(^|\/)(adrs?|decisions?|architecture-decisions)\/.*\.(md|adoc)$/i.test(f)).length;
-  Object.assign(o, more(o, cfg, text)); o.rules = extra.rules || []; o.structure = structure(o, text); o.looks = looks(o, text); if (o.onlyContract?.length) o.unread.push(['Endpoints that are in a contract, with no place in the code found (see api.md)', o.onlyContract.length]); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
+  Object.assign(o, more(o, cfg, text, clean)); o.rules = extra.rules || []; o.structure = structure(o, clean); o.looks = looks(o, text); if (o.onlyContract?.length) o.unread.push(['Endpoints that are in a contract, with no place in the code found (see api.md)', o.onlyContract.length]); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
   // Files that belong to another repository and were not fetched: whatever stands in them is on no page.
   if (fs.existsSync(path.join(root, '.gitmodules'))) for (const m of read(root, '.gitmodules').matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) { let n = 0; try { n = fs.readdirSync(path.join(root, m[1])).length; } catch { /* not there */ } o.unread.push([`Git submodule "${m[1]}": not read`, n ? 'it is a repository of its own. Install the kit there as well if the team changes it' : 'its files are not on this computer: git submodule update --init']); }
+  o.gaps = gaps(o, clean); o.unread.unshift(...o.gaps.map(unread));
   o.unread.push(...census(root, cfg, text, (f) => { try { return fs.statSync(path.join(root, f)).size; } catch { return 0; } }));
   return o;
 }
@@ -165,23 +169,32 @@ function aboveClass(l, line, names) {
   return found(l.slice(a, i).map((x) => x.replace(/^\s*(?:\/\/|\*|\/\*).*/, '')).join('\n'), names);
 }
 const found = (s, names) => [...s.matchAll(new RegExp(`(?:[@[]|(?<=\\[[^\\]\\n]*),\\s*)(${names.join('|')})\\b\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?`, 'g'))].map((m) => (m[2] ? m[2].replace(/\w+\s*=\s*/g, '').replace(/\b(?:\w+\.)+(\w+)/g, '$1').replace(/["{}\n]/g, '').replace(/\s+/g, ' ').trim() : m[1]));
-function method(s, line, access, cs = false) {
+// An address given in one statement: app.MapPost("/orders", (CreateOrder request) => ...).RequireAuthorization()
+function mapped(l, line, names) {
+  let s = '', d = 0; for (let i = line - 1; i < Math.min(l.length, line + 80); i++) { s += `${l[i]}\n`; const t = l[i].replace(/"(?:\\.|[^"\\])*"/g, ''); d += (t.match(/[({]/g) || []).length - (t.match(/[)}]/g) || []).length; if (d <= 0 && /;\s*$/.test(l[i])) break; }
+  const head = s.slice(0, s.indexOf('=>') >>> 0), rules = [...found(s, names), ...[...s.matchAll(/\.(RequireAuthorization|AllowAnonymous)\s*\(([^()]*)\)/g)].map((m) => (m[2].trim() ? `${m[1]} ${m[2].replace(/"/g, '').trim()}` : m[1]))];
+  return { name: '', takes: (head.match(/(?:\(|,)\s*(?:\[FromBody\]\s*)?([A-Z]\w*(?:Model|Request|Dto|DTO|Command|Input|Body))\s+\w+/) || [])[1] || '', returns: (s.match(/\.Produces<([^>]+>?)>\s*\(/) || [])[1] || '', access: uniq(rules).join('; ') };
+}
+// up: the lines of the class above, for rules that a class hands down.
+function method(s, line, access, cs = false, up = () => null) {
   const names = [...ACCESS, ...access];
-  const l = s.split('\n'); let a = line - 1; while (a > 0 && !/[;{}]\s*$/.test(l[a - 1])) a--;
+  const l = s.split('\n'); if (cs && /\.Map(Get|Post|Put|Delete|Patch)\s*\(/.test(l[line - 1])) return mapped(l, line, names); let a = line - 1; while (a > 0 && !/[;{}]\s*$/.test(l[a - 1])) a--;
   const block = l.slice(a, line + 45).join('\n'), end = block.search(/\b[\w<>[\],.? ]+\s+\w+\s*\((?=[^)]*(?:\)|@|\n))[^;{]*[;{]/m);
-  const sig = block.slice(Math.max(0, end)).replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?/g, (m) => (/^@RequestBody|^@Body|FromBody/.test(m) ? ' BODY ' : ' ')).match(/(?:public|protected|private)?\s*(?:static\s+|final\s+|async\s+)*([\w.]+(?:<[^;{(]*>)?(?:\[\])?)\s+(\w+)\s*\(([\s\S]*?)\)\s*(?:throws[^{;]*)?[{;]/);
+  const sig = block.slice(Math.max(0, end)).replace(/\[FromBody\]/g, ' BODY ').replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?/g, (m) => (/^@RequestBody|^@Body|FromBody/.test(m) ? ' BODY ' : ' ')).match(/(?:public|protected|private)?\s*(?:static\s+|final\s+|async\s+)*([\w.]+(?:<[^;{(]*>)?(?:\[\])?)\s+(\w+)\s*\(([\s\S]*?)\)\s*(?:throws[^{;]*)?[{;]/);
   const rules = found(block.slice(0, sig ? block.indexOf(`${sig[2]}(`) >>> 0 : 600), names);
   // What stands above the class counts for all its methods. A rule of the method replaces it, in C# both count.
-  const own = rules.some((x) => /^(PermitAll|AllowAnonymous|permitAll)/.test(x)); if (!own && (!rules.length || cs)) rules.push(...aboveClass(l, line, names));
+  const own = rules.some((x) => /^(PermitAll|AllowAnonymous|permitAll)/.test(x)); if (!own && (!rules.length || cs)) for (let c = { l, line }, n = 0; c && n < 5; c = up(c), n++) { const got = aboveClass(c.l, c.line, names); rules.push(...got); if (got.length && !cs) break; }
   const body = sig && ((sig[3].match(/BODY\s*\]?\s*(?:final\s+)?([\w<>.,\s]+?)\s+\w+\s*(?:,|$)/) || [])[1] || (cs && (sig[3].match(/(?:^|,)\s*([A-Z]\w*(?:Model|Request|Dto|DTO|Command|Input|Body))\s+\w+/) || [])[1])), ret = sig && sig[1].replace(/^Task<(.*)>$/, '$1').replace(/^(?:ResponseEntity|ActionResult|Mono|CompletableFuture)<(.*)>$/, '$1');
   return { name: sig?.[2] || '', takes: (body || '').replace(/\s+/g, ' ').trim(), returns: !ret || /^(void|Void|\?|Object|return|new|await|var|const|let)$/.test(ret) ? '' : ret, access: uniq(rules).join('; ') };
 }
 
 function api(code, ix, text, cat, main) {
+  const owner = new Map(); for (const f of code) for (const d of ix.files[f].decl || []) if (!owner.has(d)) owner.set(d, f);
+  const up = ({ l, line }) => { let i = line - 1; while (i >= 0 && !/\bclass\s+\w/.test(l[i])) i--; const n = i >= 0 && (l.slice(i, i + 3).join(' ').split('{')[0].match(/\bclass\s+\w+(?:<[^>]*>)?(?:\([^)]*\))?\s*(?::|extends)\s*(\w+)/) || [])[1], f = n && owner.get(n); if (!f) return null; const x = text(f).split('\n'), k = x.findIndex((y) => new RegExp(`\\bclass\\s+${n}\\b`).test(y)); return k < 0 || (x === l && k === i) ? null : { l: x, line: k + 1 }; };
   const endpoints = [], clients = [], calls = []; let notRead = 0;
   for (const f of code) {
     const e = ix.files[f], s = text(f), who = targetName(s); notRead += e.unknown || 0;
-    for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access, f.endsWith('.cs')) });
+    for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access, f.endsWith('.cs'), up) });
     const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(s);
     for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else { const fn = functionAt(s, l); calls.push({ verb: v, path: p, target: who, file: f, fn, usedIn: usedIn(f, fn, code, ix, text) }); } }
   }

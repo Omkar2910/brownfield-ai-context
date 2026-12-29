@@ -24,7 +24,7 @@ The pictures and lists are made from the code, the explanations were written fro
    | Where does it run? | `docs/catalog/operations.md` |
    | Who sends and hears which event? | `docs/catalog/events.md`, and "Events between applications" in `product.md` |
 
-2. Check it. Open the code behind the two or three links that matter most for the question. A number on an arrow counts files, not importance. Read "What the scripts could not read" (`application.md`) and "Not matched" first: they show where the picture has holes.
+2. Check it. Open the code behind the two or three links that matter most for the question. A number on an arrow counts files, not importance. Read "What the scripts could not read" (`application.md`), "Not complete" on the pages, and "Not matched" first: they show where the picture has holes.
 3. Say what it means:
    - Blocks that use each other in both directions, and links that skip a layer.
    - Applications that read tables of others directly. They break without a compile error.

@@ -2,6 +2,11 @@
 
 Messages between applications.
 
+## Not complete
+Filled by: the program
+
+Only there when files in the code look as if they belong on this page and gave no row. It names them, so that a missing row is not read as "there is none".
+
 ## Overview
 Filled by: the program
 

@@ -40,6 +40,21 @@ Also there, because work on an old application needs it:
 
 Not collected: customer journeys, engineering standards, data lineage outside the code, and infrastructure that is not in the repository.
 
+## Which ways of writing code are read
+
+The program knows the usual ways, not all of them. For the rest it looks for signs, such as a class called controller or an entity, and compares them with what it could list. When files have signs and gave no row, they are named: in the section "Not complete" of the page, in `doctor`, and with every answer of `start`, `find`, `impact` and `feature`. An answer about another application says so too when the calls of that application could not be read.
+
+| What | Read | Only named, with the files |
+| --- | --- | --- |
+| Endpoints | Spring MVC, JAX-RS, ASP.NET controllers, `MapGet("/address", ...)`, Express, Flask and FastAPI, OpenAPI and RAML, GraphQL schemas | NestJS, Fastify and other Node frameworks, servlets, Struts, Micronaut, Ktor, WebFlux routes, `MapGet(Method)` and FastEndpoints, Django |
+| Tables | SQL, Liquibase, JPA, XML of Hibernate and OFBiz, Entity Framework snapshots, Cassandra | TypeORM, Prisma, Sequelize, Mongoose, Drizzle, Django and SQLAlchemy models, a `DbSet` without a snapshot |
+| Screens | Angular, AngularJS, React Router, Next.js, Razor pages | JSP, JSF, Thymeleaf, Blazor, TanStack Router, templates of other languages, desktop and mobile screens |
+| Calls to others | Feign, RestTemplate, WebClient, HttpClient in .NET and Angular, axios, fetch, requests | Generated clients, wrappers that put the address together, Blazor pages |
+| Access rules | Annotations and attributes at the method, the class or the class above it, `RequireAuthorization` at one address | Rules in a security configuration, a filter, a guard for all, or for a group of addresses |
+| Languages | Java, Kotlin, Scala, C#, TypeScript, JavaScript, Python, SQL | Go, PHP, Ruby, COBOL, Visual Basic, Groovy, C and C++, Rust, Swift, Dart |
+
+This is a search for signs, so it can miss a framework that looks like none of these. When a page is empty and you know better, tell the AI tool to search the code.
+
 ## Skills
 
 | Skill | Command | Result | Tools looked at |

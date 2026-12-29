@@ -92,6 +92,23 @@ export const matchAny = (f, globs) => (globs || []).some((g) => globRe(g).test(f
 export const isTest = (f) => { const main = f.search(/(^|\/)src\/main\//), p = main < 0 ? f : f.slice(0, main + 1); return /(^|\/)(test|tests|__tests__|spec|e2e|integration-tests?)\/|\.(spec|test)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(py|go)$/i.test(p) || (main < 0 && /(Tests?|TestCase|IT|ITCase|Spec)\.(java|kt|cs|scala)$/.test(p)); };
 export const isCode = (f) => /\.(java|kt|kts|scala|cs|ts|tsx|js|jsx|mjs|cjs|vue|svelte|py|go|rb|php|html|cshtml|sql)$/i.test(f);
 
+// The source with its comments as blanks, so that lines and positions stay. What somebody commented out does nothing.
+export function noComments(s) {
+  if (!s.includes('//') && !s.includes('/*')) return s; const out = []; let from = 0, i = 0; const n = s.length;
+  const blank = (a, b) => { out.push(s.slice(from, a), s.slice(a, b).replace(/[^\r\n]/g, ' ')); from = i = b; };
+  while (i < n) {
+    const c = s[i];
+    if (c === '"' && s.startsWith('"""', i)) { const e = s.indexOf('"""', i + 3); i = e < 0 ? n : e + 3; continue; }
+    if (c === '"' || c === "'" || c === '`') { let k = i + 1; while (k < n && s[k] !== c && (c === '`' || s[k] !== '\n')) k += s[k] === '\\' ? 2 : 1; i = k + 1; continue; }
+    // "://" and "\\//" stand in an address or a pattern.
+    if (c === '/' && s[i + 1] === '/' && s[i - 1] !== '\\' && s[i - 1] !== ':') { const e = s.indexOf('\n', i); blank(i, e < 0 ? n : e); continue; }
+    if (c === '/' && s[i + 1] === '*' && s[i - 1] !== '\\') { const e = s.indexOf('*/', i + 2); blank(i, e < 0 ? n : e + 2); continue; }
+    i++;
+  }
+  out.push(s.slice(from)); return out.join('');
+}
+export const COMMENTED = /\.(java|kt|kts|scala|cs|[cm]?[jt]sx?)$/;
+
 // The branch the work started from. Falls back to HEAD when nothing better is known.
 export function baseCommit(root, cfg, state) {
   if (state?.base && git(root, ['cat-file', '-t', state.base]).trim() === 'commit') return state.base;

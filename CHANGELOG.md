@@ -12,6 +12,7 @@ The kit as it stands for a first team. Beta means: try it with one or two teams,
 - **Set-up in clear steps:** `ctx-setup` installs or updates the kit, also from an unpacked zip. `ctx-create-context` writes the first pages and `AGENTS.md`, and asks three questions. `ctx-detail-pages` shows what is missing and writes it.
 - **Fifteen skills, four agents, three hooks** for Claude Code and GitHub Copilot, as a plugin or as files (as files fourteen, `ctx-setup` stays in the kit's folder). Every skill ends with one suggested next step.
 - **Finished means proven:** `check` and `done` ask for a test for each point, and name callers in other applications that a change would break.
+- **Says what it could not read:** files that look like endpoints, tables, screens or calls and gave no row are named on the page and in every answer, so that a missing row is not read as "there is none".
 - **Is it working?** `doctor` for the set-up, `readiness` for the state of the application, `report` for the use, `evaluate` for the lookup and for ten questions of the team.
 
 Not tried yet in every AI tool: the finish hook, and the skills in the chat of VS Code on Windows.

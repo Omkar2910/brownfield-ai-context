@@ -51,7 +51,14 @@ export function scope(cat, { short = false } = {}) {
   else if (short) out.push(`Looked at ${n} other application${n > 1 ? 's' : ''}: ${few([...cat.open, ...cat.copied, ...own])}. An application that is not in this list was not looked at.`);
   else { if (cat.open.length) out.push(`Open on this computer: ${few(cat.open)}.`); if (cat.copied.length) out.push(`Known only by their connections, their code is not on this computer: ${few(cat.copied)}.`); if (own.length) out.push(`Services of other teams, known by their shared file: ${few(own)}.`); }
   if (cat.missing.length) out.push(`MISSING here, nothing is known about them: ${few(cat.missing)}. Ask the person before you say that nobody else is affected.`);
+  for (const a of new Set(cat.rows.map((r) => r.app))) if (a !== cat.name) { const l = holes(cat, ['Calls', 'Tables', 'Events'], a); if (l.length) out.push(`NOT COMPLETE for ${a}: ${l.map((r) => `files that ${r.cells['These files']} (${r.cells.Files}): ${r.cells['For example']}`).join('; ')}. It may use this application without being named here. Search its code.`); }
   return out;
+}
+// Where the pages of an application are known to be incomplete. Said with every answer that a missing row could turn round.
+export const holes = (cat, areas, app = cat.name) => cat.rows.filter((r) => r.app === app && r.section === 'Not complete' && (!areas || areas.includes(r.cells.Missing) || r.cells.Missing === 'Code')).filter((r, i, l) => l.findIndex((x) => x.cells.Missing === r.cells.Missing) === i);
+export function holeLines(cat, areas) {
+  const l = holes(cat, areas).map((r) => `- ${r.cells.Missing === 'Access' ? 'access rules' : r.cells.Missing.toLowerCase()}: files that ${r.cells['These files']}${r.cells.Missing === 'Access' ? '' : ', and gave no row, or not all'} (${r.cells.Files}): ${r.cells['For example']}`);
+  return l.length ? [...l, 'A missing row does not mean "there is none". Search these files before you say so.'] : l;
 }
 // Calls and events of this application whose other side is in no application known here.
 const unmatched = (cat) => cat.links.filter((r) => r.section === 'Not matched' && r.cells.Application === cat.name);
@@ -171,7 +178,7 @@ function sure(w, terms) {
 }
 
 // Sections with detail for one question. "start" would fill up with them, "find" and "impact" show them.
-const DEEP = ['Code that uses the table', 'Rules about the table', 'How a request runs', 'Parts that run', 'Parts from libraries', 'Fixed colours that have a name', 'Fixed colours without a name', 'Screen widths, spacing and fonts'];
+const DEEP = ['Not complete', 'Code that uses the table', 'Rules about the table', 'How a request runs', 'Parts that run', 'Parts from libraries', 'Fixed colours that have a name', 'Fixed colours without a name', 'Screen widths, spacing and fonts'];
 export function start(root, cfg, ix, cat, facts, late, text, { before, own: mineW = { entries: [] }, shared = { entries: [] } } = {}) {
   // A number such as R-02 stands for the row with that number, so the lookup is made with its words.
   const ids = new Set(text.match(/\b[A-Z]{1,4}-\d+\b/g) || []), out = [], book = load(root, cfg), asked_ = !ids.size ? [] : [...book.rules.filter((r) => ids.has(r.id)).map((r) => [ruleLine(r), `${r.rule} ${r.where}`, r.places]), ...book.questions.filter((x) => ids.has(x.id)).map((x) => [`- ${x.id}: ${x.text}`, x.text, []]), ...mineW.entries.filter((e) => ids.has(e.id)).map((e) => [W.entryLine(e), `${e.text} ${e.where}`, e.places]), ...shared.entries.filter((e) => ids.has(e.id)).map((e) => [W.entryLine(e, 'all applications'), e.text, []])];
@@ -181,7 +188,7 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
   const via = throughContracts(root, ix, cat, all), terms = termsIn([...mineW.entries.map((e) => ({ e })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], q, cat.name), files = likelyFiles(root, ix, text, 8, cfg, before, namesOf(terms, cat.name));
   const rules = rank(facts.map((f) => ({ f, boost: files.slice(0, 5).some((x) => matchAny(x.file, f.applies)) ? 3 : 0, t: words(`${f.rule} ${f.words.join(' ')} ${f.code.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f)));
   // At most four lines of one page, so that a long page does not hide a setting or an event. The best line of a page may be weaker.
-  const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || WRITTEN.includes(r.file)) return false; const g = /GraphQL$/.test(r.section), k = g ? 'GraphQL' : r.file, n = seen.get(k) || 0; if (n > (g ? 1 : 3) || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(k, n + 1); return true; }).slice(0, 9), theirs = [...all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), ...all.filter((r) => HOW.includes(r.section) && r.file === 'external.md').slice(0, 3)], other = [...theirs, ...all.filter((r) => r.app !== cat.name && !WRITTEN.includes(r.file) && !HOW.includes(r.section) && r.score > best * 0.6).slice(0, 5)];
+  const seen = new Map(), own = all.filter((r) => { if (r.app !== cat.name || WRITTEN.includes(r.file) || /code that was not read/.test(r.cells.What || '')) return false; const g = /GraphQL$/.test(r.section), k = g ? 'GraphQL' : r.file, n = seen.get(k) || 0; if (n > (g ? 1 : 3) || r.score < best * (n ? 0.45 : 0.3)) return false; seen.set(k, n + 1); return true; }).slice(0, 9), theirs = [...all.filter((r) => r.app !== cat.name && r.file === 'rules.md' && r.cells.Rule && r.hit.length > 1).slice(0, 2), ...all.filter((r) => HOW.includes(r.section) && r.file === 'external.md').slice(0, 3)], other = [...theirs, ...all.filter((r) => r.app !== cat.name && !WRITTEN.includes(r.file) && !HOW.includes(r.section) && r.score > best * 0.6).slice(0, 5)];
   // An endpoint whose address says what the request says: the class that answers belongs to the likely files, also when its size hides the words.
   const door = own.find((r) => r.section === 'Endpoints' && r.hit.length > 2), at = door && Object.keys(ix.files).filter((f) => f === door.cells.File || f.endsWith(`/${door.cells.File}`)); if (at?.length === 1 && !files.some((x) => x.file === at[0])) { files.splice(1, 0, { file: at[0], why: `answers ${door.cells.Endpoint}` }); if (files.length > 8) files.length = 8; }
   const tables = new Set(own.filter((r) => r.file === 'data.md' && r.sub).map((r) => r.sub)), mine = [...new Set(cat.rows.filter((r) => r.app === cat.name && r.section === 'Tables').map((r) => r.sub))];
@@ -196,11 +203,12 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
   out.push(...noted(ix, mineW, shared, q, files, cat));
   out.push('## Likely files', ...(files.length ? files.map((x) => `- ${x.file}${x.also ? ` and ${x.also.join(', ')}` : ''}  (${x.why})`) : ['- no match: search the code yourself']), ...sure(files.words, terms), '');
   if (own.length) out.push('## Catalogue', ...own.map((r) => show(r, cat.name)), '');
+  const gap = holeLines(cat); if (gap.length) out.push('## Not complete', ...gap, '');
   if (tables.size) out.push(`Tables near this: ${cap([...tables], 8).join(', ').replace(',   and', ' and')}. For the code that changes one, what each method leaves out, its rules and other readers: node .ctx/ctx.mjs impact <table>`, '');
   if (files.slice(0, 5).some((x) => /\.(html|[jt]sx|vue|s?css|less)$/.test(x.file) || (x.also || []).some((e) => /html|css/.test(e))) && cat.rows.some((r) => r.app === cat.name && r.file === 'components.md')) out.push(`Screens: ${cfg.catalog.folder}/components.md has the parts to use and the nearest screens to copy${cat.rows.some((r) => r.app === cat.name && r.file === 'styling.md') ? ', styling.md the names for colours and sizes' : '. There is no styling.md, because no styles were found in this repository'}.`, '');
   const n = neighbours(cat), direct = [...tables].flatMap((t) => readers(cat, t)).map(readerLine);
   out.push('## Other applications');
-  if (cat.links.length) out.push(`Uses: ${n.uses.join(', ') || 'none found'}.`, `Used by: ${n.usedBy.join(', ') || 'none found'}.`, ...direct, ...via, ...other.map((r) => show(r, cat.name)));
+  if (cat.links.length) out.push(`Uses: ${n.uses.join(', ') || 'none found in what could be read'}.`, `Used by: ${n.usedBy.join(', ') || 'none found in what could be read'}.`, ...direct, ...via, ...other.map((r) => show(r, cat.name)));
   out.push(...scope(cat)); const lost = unmatched(cat).filter((r) => words(`${r.cells.What} ${r.cells.File}`).some((w) => q.includes(w))).slice(0, 4); if (lost.length) out.push(`The other side is not known: ${lost.map((r) => `${r.cells.What} (${r.cells.File})`).join('; ')}.`);
   const ask = files.map((x) => x.file).filter((f) => matchAny(f, cfg.ask)), old = files.map((x) => x.file).filter((f) => matchAny(f, cfg.legacy));
   if (ask.length) out.push('', `A person must agree to the plan before you change: ${ask.join(', ')}`); if (old.length) out.push('', `Old code, do not copy its style: ${old.join(', ')}`);
@@ -211,7 +219,7 @@ export function start(root, cfg, ix, cat, facts, late, text, { before, own: mine
 export const glossary = (own, shared, cat) => checkTerms([...own.entries.filter((e) => e.page === 'glossary.md').map((e) => term(e, cat.name)), ...shared.entries.filter((e) => e.page === 'glossary.md').map((e) => term(e, ''))], cat, words);
 
 export function find(root, cat, facts, late, text, { own = { entries: [] }, shared = { entries: [] } } = {}) {
-  const q = words(text), out = ['## Catalogue', ...cap(rank([...cat.rows, ...cat.links.filter((r) => /Events between|Tables read|Calls between/.test(r.section)).map((r) => ({ ...r, t: words(r.line) }))], q).map((r) => show(r, cat.name)), 20)]; if (out.length === 1) out.push('- nothing');
+  const q = words(text), out = ['## Catalogue', ...cap(rank([...cat.rows, ...cat.links.filter((r) => /Events between|Tables read|Calls between/.test(r.section)).map((r) => ({ ...r, t: words(r.line) }))], q).map((r) => show(r, cat.name)), 20)]; if (out.length === 1) out.push('- nothing', ...holeLines(cat));
   const terms = termsIn([...own.entries.map((e) => ({ e })), ...shared.entries.map((e) => ({ e, app: 'all applications' }))], q, cat.name); if (terms.length) out.unshift('## Words', ...lines(cat, terms), '');
   const rules = rank(facts.map((f) => ({ f, t: words(`${f.rule} ${f.words.join(' ')} ${f.applies.join(' ')}`) })), q).map((d) => factLine(d.f, late(d.f))); if (rules.length) out.push('', '## Rules that people confirmed', ...cap(rules, 8));
   // Exact text in this repo and in the repos next to it.
@@ -235,16 +243,17 @@ export function column(root, ix, cat, t, c) {
   if (types.length) out.push('', '## In the API, a field with the same name', ...types.map((r) => `- ${r.cells.Type} (${r.cells.File}): ${ends.filter((e) => new RegExp(`\\b${r.cells.Type}\\b`).test(`${e.cells.Takes} ${e.cells.Returns}`)).map((e) => e.cells.Endpoint || `GraphQL ${e.cells.Field}`).slice(0, 8).join(', ') || (r.section === 'Types in GraphQL' ? 'in the GraphQL schema' : 'in messages')}`));
   const far = [...readers(cat, t).map((r) => { const l = reportsOf(cat, r.cells['Read by'], t); return `- **${r.cells['Read by']}** reads the table directly: ${r.cells.Files}${l.length ? ` (${l.join(', ')})` : ''}`; })], by = new Map(); for (const e of ends) for (const r of callers(cat, e.cells.Endpoint)) (by.get(r.cells['Called by']) || by.set(r.cells['Called by'], new Set()).get(r.cells['Called by'])).add(r.cells['Used in'] || r.cells.Files);
   for (const [a, s] of by) far.push(`- **${a}** gets it through the API: ${[...new Set([...s].flatMap((x) => x.split(', ')))].slice(0, 8).join(', ')}`);
-  out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found'] : []), ...scope(cat, { short: true })])); return out;
+  out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found in what could be read'] : []), ...scope(cat, { short: true })])); return out;
 }
 
 // Everything about one table: its columns, the code that changes it, the rules, and who else reads it.
 export function table(cat, t) {
   const own = cat.rows.filter((r) => r.app === cat.name && r.sub === t), of = (s) => own.filter((r) => r.section === s), c = of('Tables'); if (!c.length) return null;
-  const line = (r) => { const v = Object.values(r.cells).filter(Boolean); return `- ${v[0]}${v[1] ? `: ${v.slice(1, 3).join(': ')}` : ''}${r.cells['Leaves out'] ? `. LEAVES OUT ${r.cells['Leaves out']}` : ''}`; }, out = [`# Table ${t}`, '', `Page: docs/catalog/${c[0].at || c[0].file}`, '', '## Columns', ...cap(c.map((r) => `- ${r.cells.Column} (${[r.cells.Type, r.cells.Required && 'required', r.cells.Key, r.cells.Meaning, r.cells['Personal data or class']].filter(Boolean).join('; ')})`), 60)];
+  const gap = holeLines(cat, ['Tables']), line = (r) => { const v = Object.values(r.cells).filter(Boolean); return `- ${v[0]}${v[1] ? `: ${v.slice(1, 3).join(': ')}` : ''}${r.cells['Leaves out'] ? `. LEAVES OUT ${r.cells['Leaves out']}` : ''}`; }, out = [`# Table ${t}`, '', `Page: docs/catalog/${c[0].at || c[0].file}`, '', '## Columns', ...cap(c.map((r) => `- ${r.cells.Column} (${[r.cells.Type, r.cells.Required && 'required', r.cells.Key, r.cells.Meaning, r.cells['Personal data or class']].filter(Boolean).join('; ')})`), 60)];
   const code = of('Code that uses the table'), rules = of('Rules about the table'); if (code.length) out.push('', '## Code that uses it', ...cap(code.map(line), 25)); if (rules.length) out.push('', '## Business rules', ...rules.map((r) => `- ${r.cells.Id} ${r.cells.Rule}`));
+  if (gap.length) out.push('', '## Not complete', ...gap);
   const far = readers(cat, t).map((r) => { const l = reportsOf(cat, r.cells['Read by'], t); return `- **${r.cells['Read by']}** reads the table directly: ${r.cells.Files}${l.length ? ` (${l.join(', ')})` : ''}`; });
-  out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found that reads the table directly'] : []), ...scope(cat, { short: true })])); return out;
+  out.push('', '## Other applications', ...(far.length ? far : [...(cat.links.length ? ['- none found, in what could be read, that reads the table directly'] : []), ...scope(cat, { short: true })])); return out;
 }
 
 // The endpoints a file has a part in: the ones it answers, the ones a contract describes, and the ones that take or give a class of it.

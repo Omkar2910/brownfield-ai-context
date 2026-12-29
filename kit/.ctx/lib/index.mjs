@@ -1,10 +1,10 @@
 // The code index: what each file declares, uses, serves and calls. Cached in .git/ctx, rebuilt per changed file.
 import fs from 'node:fs';
 import path from 'node:path';
-import { listFiles, readJson, writeJson, stateDir, git, isTest, read } from './repo.mjs';
+import { listFiles, readJson, writeJson, stateDir, git, isTest, read, noComments, COMMENTED } from './repo.mjs';
 import { contract } from './contract.mjs';
 
-const VERSION = 13;
+const VERSION = 14;
 export const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
@@ -104,12 +104,16 @@ function csharp(src, f, r) {
   r.imports = uniq([...src.matchAll(/^\s*using\s+([\w.]+)\s*;/gm)].map((m) => m[1]));
   r.decl = uniq([...src.matchAll(/\b(?:class|interface|enum|record|struct)\s+([A-Z]\w*)/g)].map((m) => m[1]));
   r.refs = uniq([...src.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((m) => m[0])).filter((n) => !r.decl.includes(n));
+  r.supers = uniq([...src.matchAll(/\b(?:class|record|interface)\s+\w+(?:<[^{>]*>)?(?:\([^)]*\))?\s*:\s*([^{;]+)[{;]/g)].flatMap((m) => m[1].match(/\b[A-Z]\w+/g) || []));
+  // Several controllers can stand in one file. Each has its own address.
+  const at = [...src.matchAll(/((?:^[ \t]*\[[^\n]*\n)*)^[ \t]*(?:(?:public|internal|abstract|sealed|partial)\s+)*class\s+(\w+)/gm)].map((m) => ({ i: m.index, name: m[2], base: (m[1].match(/\bRoute\(\s*"([^"]*)"/) || [])[1] })), here = (i) => at.filter((x) => x.i <= i).pop();
   const head = src.search(/\bclass\s+[A-Z]/); const name = (r.decl[0] || '').replace(/Controller$/, '');
   const rt = head < 0 ? null : src.slice(0, head).match(/\bRoute\(\s*"([^"]*)"/);
-  const base = rt ? rt[1] : '', ctl = (src.match(/class\s+(\w+)Controller\b/) || [, name])[1];
+  const base0 = rt ? rt[1] : '', ctl0 = (src.match(/class\s+(\w+)Controller\b/) || [, name])[1], many = at.filter((x) => /Controller$/.test(x.name)).length > 1, baseAt = (i) => (many ? here(i)?.base || '' : base0), ctlAt = (i) => (many ? here(i)?.name.replace(/Controller$/, '') : ctl0);
   for (const m of src.matchAll(/\[Http(Get|Post|Put|Delete|Patch)(?:\(\s*(?:"([^"]*)")?[^)]*\))?\s*[\],]/g)) {
+    const base = baseAt(m.index), ctl = ctlAt(m.index);
     // Without a route, the default is /Controller/Action.
-    const act = !m[2] && !/\[Route\(/.test(src) ? src.slice(m.index).match(/public\s+(?:async\s+)?(?:virtual\s+)?[\w<>[\],.? ]+?\s+(\w+)\s*\(/)?.[1] : '', c = (src.match(/class\s+(\w+)Controller\b/) || [])[1];
+    const act = !m[2] && !/\[Route\(/.test(src) ? src.slice(m.index).match(/public\s+(?:async\s+)?(?:virtual\s+)?[\w<>[\],.? ]+?\s+(\w+)\s*\(/)?.[1] : '', c = /class\s+\w+Controller\b/.test(src) ? ctl : '';
     // [controller] and [action] stand for the names of the class and the method. A route on the method, or one that starts with /, replaces the one of the class.
     const after = src.slice(m.index + m[0].length), fn = (after.match(/\bpublic\s+[^;{=]*?\b(\w+)\s*\(/) || [, ''])[1], own = m[2] ?? (after.slice(0, Math.max(0, after.search(/\bpublic\b/))).match(/\bRoute\(\s*"([^"]*)"/) || [])[1];
     const p = act && c ? `/${c}/${act}` : /^~?\//.test(own || '') ? cleanPath(own.replace(/^~/, '')) : join(base, own);
@@ -117,7 +121,7 @@ function csharp(src, f, r) {
   }
   // MVC actions without a verb answer every verb, at /Class/Method.
   if (/class\s+\w+Controller\b/.test(src)) for (const m of src.matchAll(/((?:^[ \t]*\[[^\n]*\n)*)^[ \t]*public\s+(?:(?:async|virtual|override)\s+)*(?:Task<)?(?:I?ActionResult|ViewResult|JsonResult|FileResult)(?:<[^\n(]*>)?>?\s+(\w+)\s*\(/gm)) {
-    if (/\b(Http(Get|Post|Put|Delete|Patch|Head|Options)|NonAction|AcceptVerbs)\b/.test(m[1])) continue; const own = (m[1].match(/\bRoute\(\s*"([^"]*)"/) || [])[1], act = m[2].replace(/Async$/, ''), p = /^~?\//.test(own || '') ? cleanPath(own.replace(/^~/, '')) : own !== undefined || /\[action\]/i.test(base) ? join(base, own) : base ? '' : `/${ctl}/${act}`;
+    if (/\b(Http(Get|Post|Put|Delete|Patch|Head|Options)|NonAction|AcceptVerbs)\b/.test(m[1])) continue; const base = baseAt(m.index), ctl = ctlAt(m.index), own = (m[1].match(/\bRoute\(\s*"([^"]*)"/) || [])[1], act = m[2].replace(/Async$/, ''), p = /^~?\//.test(own || '') ? cleanPath(own.replace(/^~/, '')) : own !== undefined || /\[action\]/i.test(base) ? join(base, own) : base ? '' : `/${ctl}/${act}`;
     if (p) r.serves.push(['ANY', p.replace(/\[controller\]/gi, ctl).replace(/\[action\]/gi, act), lineAt(src, m.index + m[0].length)]);
   }
   const group = new Map(); for (const m of src.matchAll(/\b(\w+)\s*=\s*(\w+)\s*\.MapGroup\(\s*"([^"]*)"/g)) group.set(m[1], join(group.get(m[2]) || '', m[3]));
@@ -186,7 +190,7 @@ function sqlTables(src, r, kind, strict) {
 
 export function extract(f, src) {
   const r = { decl: [], refs: [], imports: [], supers: [], pkg: '', serves: [], calls: [], tables: [], topics: [], comps: [], screens: [], consts: [], root: [], unknown: 0 };
-  if (src.length > MAX) return r;
+  if (src.length > MAX) return r; if (COMMENTED.test(f)) src = noComments(src);
   if (/\.(java|kt|kts|scala)$/.test(f)) jvm(src, f, r);
   else if (/\.cs$/.test(f)) csharp(src, f, r);
   else if (/\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte)$/.test(f)) web(src, f, r);

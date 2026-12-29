@@ -25,6 +25,7 @@ Several repositories are open? Run the commands in the folder of the repository 
 - **One feature that exists already:** `node .ctx/ctx.mjs feature "POST /orders"` shows its steps, tables, rules, events and tests in one answer.
 - **A word means more than one thing** (under "Words"): ask which one.
 - **`MISSING`**, or an application whose code is not on this computer: it goes into your plan and into the last message.
+- **"Not complete"** names files that the program could not read. Open the ones that fit the request before you say that something does not exist, is not used or is not protected.
 - **`WEAK MATCH`:** the program does not know what the request is about. Do not plan on its list.
   - The glossary explains the word: use that meaning, and say so in your first message ("I read blocked as LOCKED").
   - Look for the thing under another name: `find` with the names on a screen or in a message.

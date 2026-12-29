@@ -23,7 +23,7 @@ Several repositories: one after the other, the one that others depend on first.
 ## Create it
 
 1. **Make the pages.** `node .ctx/ctx.mjs catalog`. It is safe to repeat.
-2. **Close the gaps.** Read "What the scripts could not read" in `docs/catalog/application.md`. Tell the person the first three kinds of files, and that these parts are on no page.
+2. **Close the gaps.** Read "What the scripts could not read" in `docs/catalog/application.md`. Tell the person the first three kinds of files, and that these parts are on no page. A page with a section "Not complete" names files that look like endpoints, tables, screens or calls: open them, and write what they offer into a part of that page that is written by hand.
    - Tables are missing: ask for an export of the structure, without data. Put it into the repository and name it in `catalog.schema` in `.ctx/config.json`.
    - The team marks events, reports or access with its own annotations: name them, for example `"catalog": { "events": [{ "annotation": "SendsEvent", "event": "name", "topic": "TOPIC" }], "reports": [{ "annotation": "Report" }], "access": ["AllowedFor"] }`.
    - Run `catalog` again after each of them.

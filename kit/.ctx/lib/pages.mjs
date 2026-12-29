@@ -1,5 +1,6 @@
 // Turns what scan.mjs found into short Markdown pages with diagrams, and reads such pages back for the lookups.
 import * as D from './diagrams.mjs';
+import { cells, HEAD, TITLE, ABOUT, WHERE } from './gaps.mjs';
 import { contextPicture, partsPicture, runPicture } from './structure.mjs';
 
 const uniq = (a) => [...new Set(a)];
@@ -16,11 +17,12 @@ const PERSONAL = /(^|_)(surname|maiden|email|e_mail|mobile|birth|birthday|dob|st
 
 export function pages(o) {
   const n = o.name, s = o.short, out = {}, ab = o.about, cols = (t) => Object.entries(t.cols);
-  const type = o.endpoints.length ? 'service' : o.classes.some((c) => c.kind === 'screen') ? 'web app' : 'library';
+  const gap = (p) => { const l = (o.gaps || []).filter((g) => WHERE[g.area] === p); return section(TITLE, l.length ? ABOUT : '', tbl(HEAD, l.map(cells))); }, type = o.endpoints.length || (o.gaps || []).some((g) => g.area === 'Endpoints') ? 'service' : o.classes.some((c) => c.kind === 'screen') ? 'web app' : 'library';
   const files = (l) => uniq(l.map(s)).join(', ');
   const kinds = {}; for (const c of o.classes) (kinds[c.kind] ||= []).push(c.name);
 
   out['application.md'] = page(`${n}: application`, 'What it is, how it is built and what it depends on.',
+    gap('application.md'),
     section('Inventory', tbl(['Field', 'Value', 'From'], [
       ['Application', n, '.ctx/config.json'], ['Application ID', ab.id || 'not filled in', ab.id ? '.ctx/config.json' : ''], ['Type', type, ''], ['Purpose', ab.purpose || o.purpose || 'not filled in', ab.purpose ? '.ctx/config.json' : o.purposeFrom], ['Owner', ab.owner || o.owner || 'not filled in', ab.owner ? '.ctx/config.json' : o.ownerFrom],
       ['Business criticality', ab.criticality || 'not filled in', ab.criticality ? '.ctx/config.json' : ''], ['Lifecycle', ab.lifecycle || o.lifecycle || 'not filled in', ab.lifecycle ? '.ctx/config.json' : ''],
@@ -46,6 +48,7 @@ export function pages(o) {
     section('Blocks that need each other', S.cycles.length ? 'Neither can be changed, tested or moved without the other. The places are the shorter direction, so the cheaper one to cut.' : '', tbl(['Block', 'Uses', 'Files', 'Files the other way', 'For example'], S.cycles)));
 
   out['api.md'] = page(`${n}: APIs`, 'Endpoints it offers and calls it makes.',
+    gap('api.md'),
     section('Overview', o.endpoints.length + o.calls.length ? 'From left to right: what callers ask for, the class that answers, what it uses, other applications.' : '', fence(D.apis(o))),
     section('Endpoints', tbl(['Endpoint', 'Takes', 'Returns', 'Access', 'File'], o.endpoints.map((e) => [`${e.verb} ${e.path}`, e.takes, e.returns, e.access, s(e.file)]))),
     section('Types in the endpoints', tbl(['Type', 'Fields', 'File'], o.types.map(([a, b, f]) => [a, b, s(f)]))),
@@ -57,6 +60,7 @@ export function pages(o) {
     section('Specification files', tbl(['File'], o.specs.map((f) => [f]))));
 
   out['events.md'] = page(`${n}: events`, 'Messages it sends and listens to.',
+    gap('events.md'),
     section('Overview', fence(D.events(o))),
     section('Topics', tbl(['Topic', 'Name in code'], o.topics)),
     section('Sends', tbl(['Event', 'Topic', 'Message', 'Name in code', 'File'], o.sends.map(([t, e, k, f, m]) => [e || t, t, m, k, s(f)]))),
@@ -66,6 +70,7 @@ export function pages(o) {
   const key = (t, c) => uniq([t.pk.includes(c) && 'primary key', ...t.fk.filter((k) => k.cols.includes(c)).map((k) => `to ${k.to}`), ...t.uq.filter((k) => k.cols.includes(c)).map((k) => (k.cols.length > 1 ? `unique with ${k.cols.filter((x) => x !== c).join(', ')}` : 'unique'))].filter(Boolean)).join('; ');
   const names = Object.keys(o.tables).sort();
   out['data.md'] = page(`${n}: data`, `Tables, what the columns mean, reference values and reports.${names.length ? ' Each table has a file of its own in `data/`, with its columns, the code that changes it and the rules about it. Who else reads it: `node .ctx/ctx.mjs impact <table>`. "maybe" means that the column name looks like personal data. A meaning and a class come from `glossary.md`.' : ''}`,
+    gap('data.md'),
     section('Data model', D.dataModel(o.tables).map(fence).join('\n\n')),
     section('Tables', names.map((x) => { const t = o.tables[x]; return `### ${x}\n\n${t.entity ? `${t.entityFile ? `Class ${t.entity}, ${s(t.entityFile)}` : `Entity ${t.entity}`}. ` : ''}${t.store === 'type' ? 'A type inside other tables. ' : t.store ? `${t.store}. ` : ''}${(o.meanings || {})[x] ? `${o.meanings[x]} ` : ''}${t.fromCode ? 'No migration creates it: read from the class.' : `${o.exported.includes(t.file) ? 'From the export' : t.declared ? 'Declared' : 'Created'} in ${s(t.file)}.`}\n\n${tbl(['Column', 'Type', 'Required', 'Key', 'Field in code', 'Meaning', 'Personal data or class'], cols(t).map(([c, v]) => [c, v.type, v.required ? 'yes' : '', key(t, c), v.field, (o.meanings || {})[`${x}.${c}`] || v.note, (o.dataClass || {})[`${x}.${c}`] || (PERSONAL.test(c) ? 'maybe' : '')]))}${tableNotes(o, S.use.by[x], x)}`; }).join('\n\n')),
     section('Logic in the database', tbl(['Name', 'Kind', 'On', 'Reads', 'Writes', 'Calls', 'Called in', 'File'], o.routines.map((r) => [r.name, r.kind, r.on, r.reads.join(', '), r.writes.join(', '), r.calls.join(', '), files(r.calledIn), s(r.file)]))),
@@ -82,6 +87,7 @@ export function pages(o) {
   // The words that almost every screen shares are said once.
   const w = o.screens, every = w.length > 5 ? uniq(w.flatMap((x) => x.who.split(', '))).filter((g) => g && w.filter((x) => x.who.split(', ').includes(g)).length > w.length * 0.8) : [];
   out['screens.md'] = page(`${n}: screens`, 'Every screen with its address, the class that draws it, the endpoints it calls and the fields on it.',
+    gap('screens.md'),
     section('Screens', every.length ? `Almost all of them also need: ${every.join(', ')}.` : '', tbl(['Address', 'Title', 'Class', 'Needs', 'Calls', 'Fields', 'File'], w.map((x) => [x.path, x.title, x.comp, x.who.split(', ').filter((g) => !every.includes(g)).join(', '), some(x.calls, 12), some(x.fields, 20), x.file && s(x.file)]))));
 
   const l = o.looks;
@@ -100,6 +106,7 @@ export function pages(o) {
 
   const q = o.security, personal = names.map((x) => [x, Object.keys(o.tables[x].cols).filter((c) => PERSONAL.test(c)).join(', '), s(o.tables[x].file || o.tables[x].entityFile || '')]).filter((x) => x[1]);
   out['security.md'] = page(`${n}: security`, 'What the code shows about access, personal data and secrets. The places to look at are found by pattern: a person has to judge them.',
+    gap('security.md'),
     section('How people and applications sign in', tbl(['What', 'Library'], q.signIn)),
     section('Access rules of the endpoints', tbl(['Rule', 'Endpoints', 'Which'], q.by.map(([a, l]) => [a, l.length, some(l, 6)]))),
     section('Endpoints without an access rule next to them', q.open.length ? `${q.open.length} of ${o.endpoints.length}. The rule can be in the settings of the framework, in a gateway, or missing.` : '', tbl(['Endpoint', 'File'], q.open.slice(0, 40).map((e) => [`${e.verb} ${e.path}`, s(e.file)]))),

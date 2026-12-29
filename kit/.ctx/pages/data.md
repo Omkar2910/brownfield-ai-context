@@ -2,6 +2,11 @@
 
 Which data the application owns, and what a developer must know before touching it.
 
+## Not complete
+Filled by: the program
+
+Only there when files in the code look as if they belong on this page and gave no row. It names them, so that a missing row is not read as "there is none".
+
 ## What the data is about
 Filled by: the AI tool, from the code
 

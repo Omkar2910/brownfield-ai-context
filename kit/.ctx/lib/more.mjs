@@ -7,8 +7,9 @@ const isTest = testFile, uniq = (a, key = JSON.stringify) => [...new Map(a.map((
 const B = path.posix, base = (f) => B.basename(f), noTalk = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:"'])\/\/.*$/gm, (m, a) => a + ' '.repeat(m.length - a.length));
 const lineOf = (s, i) => s.slice(0, i).split('\n').length;
 
-export function more(o, cfg, text) {
-  return { ...screens(o, text), security: security(o, text), ops: operations(o, text), tests: tests(o, cfg, text), problems: problems(o, cfg, text), boundaries: boundaries(o) };
+// clean: the text of a file without what is commented out.
+export function more(o, cfg, text, clean = text) {
+  return { ...screens(o, clean), security: security(o, text, clean), ops: operations(o, text), tests: tests(o, cfg, text), problems: problems(o, cfg, text), boundaries: boundaries(o) };
 }
 
 // ---------- screens ----------
@@ -35,7 +36,7 @@ function screens(o, text) {
   const web = o.code.filter((f) => /\.(ts|tsx|js|jsx|mjs|vue)$/.test(f)), out = [], cls = new Map(); for (const f of web) for (const d of o.ix.files[f]?.decl || []) if (!cls.has(d)) cls.set(d, f);
   const lists = new Map(); // file -> route lists in it
   for (const f of web) {
-    const s = text(f); if (!/\bpath\b/.test(s) || !/Routes?\b|createBrowserRouter|createRouter|useRoutes/.test(s)) continue; const c = noTalk(s), found = [];
+    const s = text(f); if (!/\bpath\b/.test(s) || !/Routes?\b|RouterModule|createBrowserRouter|createRouter|useRoutes/.test(s)) continue; const c = noTalk(s), found = [];
     for (const m of c.matchAll(/(?:\bRoutes\s*=\s*|\broutes\s*(?::\s*[\w<>[\]]+)?\s*[=:]\s*|for(?:Root|Child)\s*\(\s*|createBrowserRouter\s*\(\s*|useRoutes\s*\(\s*)(?=\[)/g)) found.push(m.index + m[0].length);
     if (found.length) lists.set(f, { c, found });
   }
@@ -78,7 +79,7 @@ function screens(o, text) {
   const parts = (f, depth = 0, got = new Set()) => { if (got.has(f)) return got; got.add(f); const html = uses(f).filter((u) => /\.html$/.test(u)); html.forEach((h) => got.add(h)); if (depth < 2) for (const h of [f, ...html]) for (const u of uses(h)) if (comps.has(u) && u !== f && count(u) < 4) parts(u, depth + 1, got); if (/\.[jt]sx$/.test(f) && depth < 4) for (const u of uses(f)) if (/\.[jt]sx?$/.test(u) && !isTest(u) && (o.ix.usedBy.get(u) || new Set()).size < 5) parts(u, depth + 1, got); return got; };
   const calls = (fs) => uniq(fs.flatMap((f) => [...(fnCalls.get(f) || []), ...through(text(f), uses(f).filter((u) => fnCalls.has(u))), ...(/\.html$/.test(f) ? [] : store(f))]).map((c) => `${c.verb} ${c.path}`));
   const rows = uniq(out, (x) => `${x.path} ${x.comp}`).map((x) => { const f = x.file || cls.get(x.comp) || '', all = f ? [...parts(f)] : [], guards = x.who.split(', ').filter((g) => !/^(Protect|Require|Private)/.test(g)).map((g) => cls.get(g)).filter(Boolean); return { ...x, file: f, calls: calls([...all, ...guards]), fields: uniq(all.flatMap((h) => [...text(h).matchAll(/(?<!<partial[^>]*)\b(?:formControlName|controlName|name)=["']([\w.-]{2,40})["']/g)].map((m) => m[1]).filter((n) => !/^(button|submit)$/.test(n)))) }; }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { screens: rows, lostRoutes: [...lists.keys()].filter((f) => !used.has(f)) };
+  return { screens: rows, routeFiles: [...used], lostRoutes: [...lists.keys()].filter((f) => !used.has(f)) };
 }
 
 // ---------- security ----------
@@ -88,8 +89,9 @@ const WEAK = [
   ['Database statement put together from text', /(?:createQuery|createNativeQuery|prepareStatement|executeQuery|execute|query|FromSqlRaw|ExecuteSqlRaw)\(\s*(?:"[^"\n]*(?:select|insert|update|delete)[^"\n]*"\s*\+\s*[a-z]|\$"[^"\n]*\{|`[^`\n]*\$\{)/i], ['Certificate check is switched off', /rejectUnauthorized\s*:\s*false|TrustAllCerts|NoopHostnameVerifier|ServerCertificateCustomValidationCallback\s*=|verify\s*=\s*False/],
   ['Text is run as code', /(?<![\w.])eval\(|new Function\(|ObjectInputStream\(|BinaryFormatter|yaml\.load\((?![^)]*Safe)|pickle\.loads?\(/],
 ];
+const OFF = /^\s*(?:\/\/|\/?\*+)\s*(?:@(?:PreAuthorize|Secured|RolesAllowed|UseGuards)\s*\(|\[Authorize\b)/;
 const KEYED = /\b\w*(?:passw(?:or)?d|secret|api_?key|access_?key|private_?key|auth_?token)\w*\s*[:=]\s*["'](?!\s*["'])(?![<${*%])([^"'\s]{8,})["']/i;
-function security(o, text) {
+function security(o, raw, text) {
   const by = new Map(); for (const e of o.endpoints) if (e.access) (by.get(e.access) || by.set(e.access, []).get(e.access)).push(`${e.verb} ${e.path}`);
   const setup = [], weak = [], keys = [];
   for (const f of o.main) {
@@ -98,7 +100,7 @@ function security(o, text) {
       if (/WebSecurityConfigurerAdapter|SecurityFilterChain|@EnableWebSecurity|\bHttpSecurity\b|AddAuthentication\(|UseAuthorization\(|AddJwtBearer|passport\.use|HTTP_INTERCEPTORS|OAuth2|ResourceServerConfigurer|implements CanActivate|CanActivateFn|OncePerRequestFilter|HandlerInterceptor\b|extends AbstractAuthenticationProcessingFilter/.test(s)) setup.push([(o.ix.files[f]?.decl || [])[0] || base(f), uniq([...s.matchAll(/\b(WebSecurityConfigurerAdapter|SecurityFilterChain|AddJwtBearer|AddAuthentication|OAuth2\w*|CanActivate|OncePerRequestFilter|HandlerInterceptor|HTTP_INTERCEPTORS|ResourceServerConfigurer|UseAuthorization)\b/g)].map((m) => m[1])).slice(0, 4).join(', '), uniq([...s.matchAll(/(?:antMatchers|requestMatchers|mvcMatchers)\(([^)]*)\)\s*\.\s*(\w+)\(([^)]*)\)/g)].map((m) => `${m[1].replace(/["\s]/g, '')} ${m[2]}${m[3] ? ` ${m[3].replace(/"/g, '')}` : ''}`)).slice(0, 8).join('; '), f]);
       const l = noTalk(s).split('\n'); l.forEach((x, i) => { if (x.length > 600) return; const w = WEAK.find(([, re]) => re.test(x)); if (w) weak.push([w[0], `${f}:${i + 1}`]); });
     }
-    if (!/(^|\/)(package-lock|i18n|locales?|translations?|lang)\b|messages[\w-]*\.(properties|json)$/i.test(f)) s.split('\n').forEach((x, i) => { const m = x.length < 400 && x.match(KEYED); if (m && !/example|changeme|placeholder|your[-_ ]|\bxxx|test|dummy|\.(get|read)|^[a-z]+([._-][a-z]+)+$|^[A-Za-z]+$/i.test(m[1])) keys.push([(x.match(/([\w.-]+)["']?\s*[:=]\s*["']/) || [, ''])[1], `${f}:${i + 1}`]); });
+    if (!/(^|\/)(package-lock|i18n|locales?|translations?|lang)\b|messages[\w-]*\.(properties|json)$/i.test(f)) raw(f).split('\n').forEach((x, i) => { if (OFF.test(x) && isCode(f)) weak.push(['An access rule is commented out', `${f}:${i + 1}`]); const m = x.length < 400 && x.match(KEYED); if (m && !/example|changeme|placeholder|your[-_ ]|\bxxx|test|dummy|\.(get|read)|^[a-z]+([._-][a-z]+)+$|^[A-Za-z]+$/i.test(m[1])) keys.push([(x.match(/([\w.-]+)["']?\s*[:=]\s*["']/) || [, ''])[1], `${f}:${i + 1}`]); });
   }
   const signIn = [['Spring Security', /spring-(?:boot-starter-|cloud-starter-)?security/], ['OAuth 2 or OpenID Connect', /oauth2|openid|oidc|OpenIdConnect/i], ['Keycloak', /keycloak/i], ['JSON Web Tokens', /jjwt|jsonwebtoken|java-jwt|JwtBearer|jose\b|pyjwt/i], ['Microsoft Entra ID', /msal|azure-ad|Microsoft\.Identity/i], ['SAML', /saml/i], ['Auth0 or Okta', /auth0|okta/i], ['LDAP', /ldap/i]].map(([n, re]) => [n, o.libs.filter((x) => re.test(x[0])).map((x) => x[0]).slice(0, 4).join(', ')]).filter((x) => x[1]);
   return { by: [...by].sort((a, b) => b[1].length - a[1].length), open: o.endpoints.filter((e) => !e.access), setup, weak: weak.slice(0, 80), more: Math.max(0, weak.length - 80), keys, signIn, secretSettings: o.config.filter(([, v]) => v === '(hidden)').map(([k, , f]) => [k, f]) };

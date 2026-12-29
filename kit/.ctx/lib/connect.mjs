@@ -3,7 +3,7 @@ import { rows, page, tbl, section, PAGE_FILES } from './pages.mjs';
 
 export const CONNECT = 'connections.md';
 // What is offered to others and what is used from them. The rest stays in the repository of the application.
-const KEEP = ['Endpoints', 'Types in the endpoints', 'Client classes for other applications', 'Uses from our other repositories', 'Calls it makes', 'Topics', 'Sends', 'Listens to', 'Types in the messages', 'Tables of other applications that are read here', 'Modules', 'Libraries'];
+const KEEP = ['Not complete', 'Endpoints', 'Types in the endpoints', 'Client classes for other applications', 'Uses from our other repositories', 'Calls it makes', 'Topics', 'Sends', 'Listens to', 'Types in the messages', 'Tables of other applications that are read here', 'Modules', 'Libraries'];
 const drop = { Libraries: ['File'], Endpoints: ['Access'] };
 
 export function connections(name, pages) {

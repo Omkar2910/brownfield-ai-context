@@ -18,7 +18,7 @@ No `.ctx` folder in the repository? Then it does not use the kit yet. Search the
    | A library or framework | `docs/catalog/application.md`, "Libraries", then `find <name>` in all applications |
 
 3. Open the places that decide the answer. Names in texts, native SQL, scripts, reports and configuration do not fail at compile time: `git grep` the name, also in the other repositories.
-4. Say what you could not see. An application under `MISSING`, or whose code is not on this computer, is a gap, not a "no". Outside users of an API or a file are never in the code: name who would know.
+4. Say what you could not see. An application under `MISSING`, or whose code is not on this computer, is a gap, not a "no". The same for files named under "Not complete": search them first. Outside users of an API or a file are never in the code: name who would know.
 
 Answer in this order: **short answer** (safe, safe with steps, or not safe), **what breaks here**, **what breaks in other applications**, with file and line, **what to test there**, **the safe order** (add the new form, move the users, remove the old form), **not seen**.
 

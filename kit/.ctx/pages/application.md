@@ -2,6 +2,11 @@
 
 What the application is, for somebody who sees it for the first time.
 
+## Not complete
+Filled by: the program
+
+Only there when files in the code look as if they belong on this page and gave no row. It names them, so that a missing row is not read as "there is none".
+
 ## What it is for
 Filled by: the AI tool, from the code
 

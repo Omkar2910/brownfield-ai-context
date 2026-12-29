@@ -69,5 +69,6 @@ export function productPage(name, apps, from = {}) {
     section('Calls between applications', tbl(['Endpoint', 'Of', 'Called by', 'Through', 'Files', 'Used in'], j.calls.map(([a, b, e, t, f, u]) => [e, b, a, t, f, u]).sort((a, b) => (a.join() < b.join() ? -1 : 1)))),
     section('Events between applications', tbl(['Event', 'Topic', 'Sent by', 'Heard by', 'Files', 'Message', 'Read as'], j.events)),
     section('Tables read by another application', tbl(['Table', 'Owned by', 'Read by', 'Files'], j.tables)),
+    section('Not read completely', ...((l) => [l.length ? 'These files were not read, so an arrow can be missing.' : '', tbl(['Application', 'Missing', 'Files', 'For example'], l)])(j.list.flatMap((a) => uniq(j.of(a.name, 'Not complete').map((r) => [a.name, r.cells.Missing, r.cells.Files, r.cells['For example']])).filter((r) => r[1] !== 'Access' && r[1] !== 'Screens')))),
     section('Not matched', j.lost.length ? 'Either the other repository is not in this product, or the address is built in a way the scripts cannot read.' : '', tbl(['Application', 'What', 'File'], j.lost)));
 }
