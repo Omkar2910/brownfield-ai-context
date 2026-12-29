@@ -10,6 +10,7 @@ import { more } from './more.mjs';
 import { structure } from './structure.mjs';
 import { looks } from './looks.mjs';
 import { census } from './census.mjs';
+import { graphql } from './graphql.mjs';
 
 const uniq = (a, key = JSON.stringify) => [...new Map(a.map((x) => [key(x), x])).values()];
 const SECRET = /passw|pwd|secret|token|api[-_.]?key|credential|private|connection-?string|sid$/i;
@@ -55,6 +56,7 @@ export function scan(root, cfg, extra = {}) {
   const sqlMaps = new Set(main.filter((f) => /\.xml$/.test(f)).flatMap((f) => [...text(f).matchAll(/<mapper\s+namespace="(?:[\w.]*\.)?(\w+)"/g)].map((m) => m[1])));
   o.classes = code.flatMap((f) => (ix.files[f].decl || []).slice(0, 1).map((name) => { const kind = kindOf(name, f); return { name, file: f, kind: kind === 'screen' && noScreen(f, text(f)) ? 'other' : kind === 'mapper' && (sqlMaps.has(name) || /org\.apache\.ibatis\.annotations/.test(text(f))) ? 'repository' : kind }; }));
   Object.assign(o, api(code, ix, text, cat, main));
+  o.graphql = graphql(main, code, text, (s, line, f) => method(s, line, cat.access, f.endsWith('.cs')).access);
   o.uses = inHouse(code, ix, text);
   Object.assign(o, events(code, ix, text, cat, consts, o));
   Object.assign(o, settings(main, text, consts));
@@ -70,6 +72,8 @@ export function scan(root, cfg, extra = {}) {
   o.unread.push(...counts(o, text, cat));
   o.adr = all.filter((f) => /(^|\/)(adrs?|decisions?|architecture-decisions)\/.*\.(md|adoc)$/i.test(f)).length;
   Object.assign(o, more(o, cfg, text)); o.rules = extra.rules || []; o.structure = structure(o, text); o.looks = looks(o, text); if (o.onlyContract?.length) o.unread.push(['Endpoints that are in a contract, with no place in the code found (see api.md)', o.onlyContract.length]); for (const f of o.lostRoutes) o.unread.push(['Screen addresses that could not be placed', f]);
+  // Files that belong to another repository and were not fetched: whatever stands in them is on no page.
+  if (fs.existsSync(path.join(root, '.gitmodules'))) for (const m of read(root, '.gitmodules').matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)) { let n = 0; try { n = fs.readdirSync(path.join(root, m[1])).length; } catch { /* not there */ } o.unread.push([`Git submodule "${m[1]}": not read`, n ? 'it is a repository of its own. Install the kit there as well if the team changes it' : 'its files are not on this computer: git submodule update --init']); }
   o.unread.push(...census(root, cfg, text, (f) => { try { return fs.statSync(path.join(root, f)).size; } catch { return 0; } }));
   return o;
 }
@@ -98,7 +102,7 @@ function stack(main, text) {
       add('Node', j.engines?.node, f);
     } else if (/gradle-wrapper\.properties$/.test(f)) add('Gradle', (text(f).match(/gradle-([\d.]+)-/) || [])[1], f);
     else if (/(^|\/)Dockerfile$/.test(f)) add('Container base image', [...text(f).matchAll(/^FROM\s+(\S+)/gm)].pop()?.[1], f);
-    else if (/\.csproj$/.test(f)) add('.NET', (text(f).match(/<TargetFrameworks?>([^<]+)/) || [])[1], f);
+    else if (/\.csproj$|(^|\/)Directory\.\w+\.props$/.test(f)) add('.NET', (text(f).match(/<TargetFrameworks?>([^<]+)/) || [])[1], f);
     else if (/(^|\/)pyproject\.toml$/.test(f)) add('Python', (text(f).match(/requires-python\s*=\s*"([^"]+)/) || text(f).match(/^python\s*=\s*"([^"]+)/m) || [])[1], f);
     else if (/(^|\/)\.nvmrc$/.test(f)) add('Node', text(f), f);
   }
@@ -154,20 +158,30 @@ function constants(files, text, ix) {
 
 // The method that follows an annotation: its access rule, what it takes and what it returns.
 const ACCESS = ['PreAuthorize', 'Secured', 'RolesAllowed', 'PermitAll', 'DenyAll', 'Authorize', 'AllowAnonymous', 'UseGuards'];
-function method(s, line, access) {
+// The access rules above the class around a line, or of the class that this file is about.
+function aboveClass(l, line, names) {
+  let i = line - 1; while (i >= 0 && !/^\s*(?:(?:export|default|public|internal|abstract|sealed|final|static|partial|open)\s+)*class\s+\w/.test(l[i])) i--; if (i < 0) return [];
+  let a = i; while (a > 0 && i - a < 30 && !/^\s*(?:import|using|package|namespace)\b|[;{}]\s*(?:\/\/.*)?$/.test(l[a - 1])) a--;
+  return found(l.slice(a, i).map((x) => x.replace(/^\s*(?:\/\/|\*|\/\*).*/, '')).join('\n'), names);
+}
+const found = (s, names) => [...s.matchAll(new RegExp(`(?:[@[]|(?<=\\[[^\\]\\n]*),\\s*)(${names.join('|')})\\b\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?`, 'g'))].map((m) => (m[2] ? m[2].replace(/\w+\s*=\s*/g, '').replace(/\b(?:\w+\.)+(\w+)/g, '$1').replace(/["{}\n]/g, '').replace(/\s+/g, ' ').trim() : m[1]));
+function method(s, line, access, cs = false) {
+  const names = [...ACCESS, ...access];
   const l = s.split('\n'); let a = line - 1; while (a > 0 && !/[;{}]\s*$/.test(l[a - 1])) a--;
   const block = l.slice(a, line + 45).join('\n'), end = block.search(/\b[\w<>[\],.? ]+\s+\w+\s*\((?=[^)]*(?:\)|@|\n))[^;{]*[;{]/m);
   const sig = block.slice(Math.max(0, end)).replace(/@\w+(?:\((?:[^()]|\([^()]*\))*\))?/g, (m) => (/^@RequestBody|^@Body|FromBody/.test(m) ? ' BODY ' : ' ')).match(/(?:public|protected|private)?\s*(?:static\s+|final\s+|async\s+)*([\w.]+(?:<[^;{(]*>)?(?:\[\])?)\s+(\w+)\s*\(([\s\S]*?)\)\s*(?:throws[^{;]*)?[{;]/);
-  const rules = [...block.slice(0, sig ? block.indexOf(`${sig[2]}(`) >>> 0 : 600).matchAll(new RegExp(`[@[](${[...ACCESS, ...access].join('|')})\\b\\s*(?:\\(((?:[^()]|\\([^()]*\\))*)\\))?`, 'g'))].map((m) => (m[2] ? m[2].replace(/\w+\s*=\s*/g, '').replace(/\b(?:\w+\.)+(\w+)/g, '$1').replace(/["{}\n]/g, '').replace(/\s+/g, ' ').trim() : m[1]));
-  const body = sig && (sig[3].match(/BODY\s+(?:final\s+)?([\w<>.,\s]+?)\s+\w+\s*(?:,|$)/) || [])[1], ret = sig && sig[1].replace(/^(?:ResponseEntity|ActionResult|Mono|CompletableFuture)<(.*)>$/, '$1');
-  return { name: sig?.[2] || '', takes: (body || '').replace(/\s+/g, ' ').trim(), returns: !ret || /^(void|Void|\?|Object|return|new)$/.test(ret) ? '' : ret, access: uniq(rules).join('; ') };
+  const rules = found(block.slice(0, sig ? block.indexOf(`${sig[2]}(`) >>> 0 : 600), names);
+  // What stands above the class counts for all its methods. A rule of the method replaces it, in C# both count.
+  const own = rules.some((x) => /^(PermitAll|AllowAnonymous|permitAll)/.test(x)); if (!own && (!rules.length || cs)) rules.push(...aboveClass(l, line, names));
+  const body = sig && ((sig[3].match(/BODY\s*\]?\s*(?:final\s+)?([\w<>.,\s]+?)\s+\w+\s*(?:,|$)/) || [])[1] || (cs && (sig[3].match(/(?:^|,)\s*([A-Z]\w*(?:Model|Request|Dto|DTO|Command|Input|Body))\s+\w+/) || [])[1])), ret = sig && sig[1].replace(/^Task<(.*)>$/, '$1').replace(/^(?:ResponseEntity|ActionResult|Mono|CompletableFuture)<(.*)>$/, '$1');
+  return { name: sig?.[2] || '', takes: (body || '').replace(/\s+/g, ' ').trim(), returns: !ret || /^(void|Void|\?|Object|return|new|await|var|const|let)$/.test(ret) ? '' : ret, access: uniq(rules).join('; ') };
 }
 
 function api(code, ix, text, cat, main) {
   const endpoints = [], clients = [], calls = []; let notRead = 0;
   for (const f of code) {
     const e = ix.files[f], s = text(f), who = targetName(s); notRead += e.unknown || 0;
-    for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access) });
+    for (const [v, p, l] of e.serves || []) endpoints.push({ verb: v, path: p, file: f, ...method(s, l, cat.access, f.endsWith('.cs')) });
     const feign = /@(FeignClient|HttpExchange|RegisterRestClient)\b/.test(s);
     for (const [v, p, l] of e.calls || []) { if (feign) clients.push({ cls: (e.decl || [])[0], verb: v, path: p, file: f, target: who, method: method(s, l, []).name }); else { const fn = functionAt(s, l); calls.push({ verb: v, path: p, target: who, file: f, fn, usedIn: usedIn(f, fn, code, ix, text) }); } }
   }
@@ -181,17 +195,42 @@ function api(code, ix, text, cat, main) {
   const offered = new Set(clients.filter((c) => c.own).map((c) => c.cls)); for (const c of clients) if (c.own) c.path = c.own;
   for (const c of clients) if (!offered.has(c.cls)) calls.push({ verb: c.verb, path: c.path, target: c.target, file: c.file });
   const specs = uniq([...contracts, ...[...ix.all].filter((f) => /\.(ya?ml|json)$/.test(f) && /openapi|swagger|asyncapi/i.test(f))]);
-  const types = typeRows(endpoints.flatMap((e) => `${e.takes} ${e.returns}`.match(/\b[A-Z]\w+/g) || []), code, ix, text);
+  const types = typeRows(endpoints.flatMap((e) => (`${e.takes} ${e.returns}`.match(/\b[A-Z]\w*/g) || []).map((n) => [n, e.file])), code, ix, text);
   return { endpoints, clients: clients.filter((c) => offered.has(c.cls)), calls: uniq(calls), callsNotRead: notRead, specs, types, onlyContract };
 }
-// The fields of the classes with these names.
+// The fields of the classes with these names. list: names, or pairs of a name and the file that uses it.
 function typeRows(list, code, ix, text) {
-  const names = new Set(list), types = [];
-  for (const f of code) for (const n of (ix.files[f].decl || []).slice(0, 1)) if (names.has(n)) { const fields = [...text(f).matchAll(/^\s*(?:private|protected|public)\s+(?:final\s+)?([\w<>,.[\] ]+?)\s+(\w+)\s*(?:=[^;(]*)?;/gm)].filter((m) => !/static/.test(m[1])).map((m) => `${m[2]}: ${m[1]}`); if (fields.length) types.push([n, fields.join(', '), f]); }
+  const names = new Map(); for (const x of list) { const [n, f] = [x].flat(); (names.get(n) || names.set(n, new Set()).get(n)).add(f); }
+  const first = new Map(), all = new Map(), types = []; for (const f of code) (ix.files[f].decl || []).forEach((n, i) => { if (!i) first.set(n, f); if (!all.has(n)) all.set(n, f); });
+  // With the fields of the class above, because they are part of the answer as well.
+  const full = (n, f, depth = 0) => { const s = text(f), up = depth < 4 && (bare(s).match(new RegExp(`\\b(?:class|record|interface)\\s+${n}\\b(?:<[^{]*?>)?(?:\\([^)]*\\))?\\s*(?:extends\\s+|:\\s*)(\\w+)`)) || [])[1], from = up && up !== n && (ix.files[f].decl?.includes(up) ? f : first.get(up) || all.get(up)); return [...new Set([...fieldsOf(s, n, f), ...(from ? full(up, from, depth + 1) : [])])]; };
+  for (const f of code) for (const [i, n] of (ix.files[f].decl || []).entries()) {
+    // A second class of a file counts where that file uses it, or when no other file is about it.
+    if (!names.has(n) || (i && !names.get(n).has(f) && (first.has(n) || all.get(n) !== f))) continue; const l = full(n, f); if (l.length) types.push([n, l.join(', '), f]);
+  }
   return types;
 }
+const bare = (s) => s.replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+const MODS = '(?:(?:private|protected|public|internal|final|readonly|required|virtual|override|transient|volatile|var|val|vararg|new|init)\\s+)*';
+export function fieldsOf(src, name, f = '') {
+  const s = bare(src).replace(/@(?!interface)(?:field:|get:)?\w+(?:\.\w+)*(?:\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?/g, ' '), m = s.match(new RegExp(`\\b(?:class|record|struct|interface)\\s+${name}\\b(?:<[^{(]*>)?\\s*`)); if (!m) return [];
+  let i = m.index + m[0].length; const out = [], kt = /\.kts?$/.test(f), cs = /\.cs$/.test(f);
+  const parts = (x) => { const l = []; let d = 0, from = 0; for (let k = 0; k < x.length; k++) { if ('<([{'.includes(x[k])) d++; else if ('>)]}'.includes(x[k])) d--; else if (x[k] === ',' && !d) { l.push(x.slice(from, k)); from = k + 1; } } l.push(x.slice(from)); return l; };
+  // What the head lists: record Point(int x, int y), data class Point(val x: Int)
+  if (s[i] === '(') { let d = 0, k = i; for (; k < s.length; k++) { if (s[k] === '(') d++; if (s[k] === ')' && !--d) break; } for (const x of parts(s.slice(i + 1, k))) { const t = x.replace(/\s+/g, ' ').replace(/^\s*\[[^\]]*\]/, '').trim(), a = kt ? t.match(/^(?:.*\b)?(?:val|var)\s+(\w+)\s*:\s*([^=]+)/) : t.match(/^([\w.]+(?:<.*>)?(?:\[\])?\??)\s+(\w+)/); if (a && (kt || /\brecord\b/.test(m[0]))) out.push(kt ? `${a[1]}: ${a[2].trim()}` : `${a[2]}: ${a[1]}`); } i = k + 1; }
+  const open = s.slice(i).search(/[{;]/); if (open < 0 || s[i + open] === ';' || (kt && /\b(class|object|interface|fun)\b/.test(s.slice(i, i + open)))) return out; i += open + 1;
+  // Only what stands directly in this class: the inside of methods and of classes in it is skipped.
+  let d = 0, body = ''; for (; i < s.length; i++) { const c = s[i]; if (c === '{') { if (!d++) body += '{'; continue; } if (c === '}') { if (!d) break; if (!--d) body += '}\n'; continue; } if (!d) body += c; }
+  if (kt) { for (const x of body.matchAll(/^\s*(?:(?:override|lateinit|private|public|internal|protected)\s+)*(?:val|var)\s+(\w+)\s*:\s*([^=\n{]+)/gm)) out.push(`${x[1]}: ${x[2].trim()}`); return out; }
+  for (const x of body.split(/;|(?<=\{\})/)) {
+    const t = x.replace(/\s+/g, ' ').replace(/^(?:\s*\[[^\]]*\]\s*)+/, '').trim(), prop = cs && /\{\}$/.test(t); if (!t || (cs && !/^(?:public|internal|required)\b/.test(t)) || /\bstatic\b|\bconst\b|^(?:abstract |public |private |protected |internal |sealed |final )*(?:class|interface|enum|record|struct|event|delegate|return|package|import)\b/.test(t) || (/\{\}$/.test(t) && !prop && !/=/.test(t))) continue;
+    const a = t.replace(/\s*(?:=(?!>).*|\{\})$/, '').match(new RegExp(`^${MODS}([\\w.]+(?:<.*>)?(?:\\[\\])?\\??)\\s+(\\w+)((?:\\s*,\\s*\\w+)*)$`)); if (a && !/^(return|throw|new|else|using|case)$/.test(a[1])) for (const n of [a[2], ...a[3].split(',').map((y) => y.trim()).filter(Boolean)]) out.push(`${n}: ${a[1]}`);
+  }
+  return out;
+}
 // The function around a line.
-export function functionAt(s, line) { return s.split('\n').slice(0, line).reverse().map((l) => l.match(/^\s*(?:(?:public|private|protected|async|static|export|function|const)\s+)*(\w+)\s*(?:=\s*(?:async\s*)?)?\(.*[{>]\s*$/)?.[1]).find((n) => n && !/^(if|for|while|switch|catch|constructor)$/.test(n)) || ''; }
+// Also a method that is written in one line.
+export function functionAt(s, line) { const one = (s.split('\n')[line - 1] || '').match(/^\s*(?:(?:public|private|protected|async|static|export|function)\s+)*(\w+)\s*\([^()]*\)\s*(?::\s*[^={]+)?\{.*\}\s*;?\s*$/)?.[1]; return one && !/^(if|for|while|switch|catch|constructor)$/.test(one) ? one : s.split('\n').slice(0, line).reverse().map((l) => l.match(/^\s*(?:(?:public|private|protected|async|static|export|function|const)\s+)*(\w+)\s*(?:=\s*(?:async\s*)?)?\(.*[{>]\s*$/)?.[1]).find((n) => n && !/^(if|for|while|switch|catch|constructor)$/.test(n)) || ''; }
 // From a function up to the screens, endpoints, jobs and listeners that lead to it: what a person retests when the called application changes.
 const ENTRY = new Set(['screen', 'controller', 'listener', 'job']);
 // Files that call a method of this name. All files are read once, because many calls ask for this.
@@ -200,8 +239,10 @@ function callersOf(fn, code, text) {
   let m = callers.get(code); if (!m) { callers.set(code, m = new Map()); for (const u of code) for (const n of new Set([...text(u).matchAll(/\.(\w+)\s*\(/g)].map((x) => x[1]))) (m.get(n) || m.set(n, []).get(n)).push(u); }
   return m.get(fn) || [];
 }
+// Many classes have a method of the same name. The ones that name this file are meant, when there are any.
+const near = (l, f, ix) => { const n = l.filter((u) => ix.uses.get(u)?.has(f)); return n.length ? n : l; };
 function usedIn(f, fn, code, ix, text) {
-  const by = fn ? callersOf(fn, code, text).filter((u) => u !== f) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
+  const by = fn ? near(callersOf(fn, code, text).filter((u) => u !== f), f, ix) : [], out = [], seen = new Set([f]); let edge = by.length ? by : fn ? [] : [...(ix.usedBy.get(f) || [])], far = 0;
   while (edge.length && far++ < 5 && out.length < 6) { const next = []; for (const u of edge) { if (seen.has(u) || isTest(u)) continue; seen.add(u); const n = (ix.files[u]?.decl || [])[0]; if (n && ENTRY.has(kindOf(n, u))) out.push(n); else next.push(...(ix.usedBy.get(u) || [])); } edge = next; }
   if (!out.length) for (const u of by) if ((ix.files[u]?.decl || [])[0]) out.push(ix.files[u].decl[0]);
   return uniq(out).sort().slice(0, 6);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { listFiles, readJson, writeJson, stateDir, git, isTest, read } from './repo.mjs';
 import { contract } from './contract.mjs';
 
-const VERSION = 12;
+const VERSION = 13;
 export const MAX = 600_000;
 const uniq = (a) => [...new Set(a)];
 const lineAt = (s, i) => { let n = 1; for (let k = s.indexOf('\n'); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) n++; return n; };
@@ -105,12 +105,20 @@ function csharp(src, f, r) {
   r.decl = uniq([...src.matchAll(/\b(?:class|interface|enum|record|struct)\s+([A-Z]\w*)/g)].map((m) => m[1]));
   r.refs = uniq([...src.matchAll(/\b[A-Z][A-Za-z0-9_]{2,}\b/g)].map((m) => m[0])).filter((n) => !r.decl.includes(n));
   const head = src.search(/\bclass\s+[A-Z]/); const name = (r.decl[0] || '').replace(/Controller$/, '');
-  const rt = head < 0 ? null : src.slice(0, head).match(/\[Route\("([^"]*)"\)\]/);
-  const base = rt ? rt[1].replace(/\[controller\]/i, name) : '';
-  for (const m of src.matchAll(/\[Http(Get|Post|Put|Delete|Patch)(?:\("([^"]*)"[^)]*\))?\]/g)) {
+  const rt = head < 0 ? null : src.slice(0, head).match(/\bRoute\(\s*"([^"]*)"/);
+  const base = rt ? rt[1] : '', ctl = (src.match(/class\s+(\w+)Controller\b/) || [, name])[1];
+  for (const m of src.matchAll(/\[Http(Get|Post|Put|Delete|Patch)(?:\(\s*(?:"([^"]*)")?[^)]*\))?\s*[\],]/g)) {
     // Without a route, the default is /Controller/Action.
     const act = !m[2] && !/\[Route\(/.test(src) ? src.slice(m.index).match(/public\s+(?:async\s+)?(?:virtual\s+)?[\w<>[\],.? ]+?\s+(\w+)\s*\(/)?.[1] : '', c = (src.match(/class\s+(\w+)Controller\b/) || [])[1];
-    r.serves.push([m[1].toUpperCase(), act && c ? `/${c}/${act}` : join(base, m[2]), lineAt(src, m.index)]);
+    // [controller] and [action] stand for the names of the class and the method. A route on the method, or one that starts with /, replaces the one of the class.
+    const after = src.slice(m.index + m[0].length), fn = (after.match(/\bpublic\s+[^;{=]*?\b(\w+)\s*\(/) || [, ''])[1], own = m[2] ?? (after.slice(0, Math.max(0, after.search(/\bpublic\b/))).match(/\bRoute\(\s*"([^"]*)"/) || [])[1];
+    const p = act && c ? `/${c}/${act}` : /^~?\//.test(own || '') ? cleanPath(own.replace(/^~/, '')) : join(base, own);
+    r.serves.push([m[1].toUpperCase(), p.replace(/\[controller\]/gi, ctl).replace(/\[action\]/gi, fn.replace(/Async$/, '')), lineAt(src, m.index)]);
+  }
+  // MVC actions without a verb answer every verb, at /Class/Method.
+  if (/class\s+\w+Controller\b/.test(src)) for (const m of src.matchAll(/((?:^[ \t]*\[[^\n]*\n)*)^[ \t]*public\s+(?:(?:async|virtual|override)\s+)*(?:Task<)?(?:I?ActionResult|ViewResult|JsonResult|FileResult)(?:<[^\n(]*>)?>?\s+(\w+)\s*\(/gm)) {
+    if (/\b(Http(Get|Post|Put|Delete|Patch|Head|Options)|NonAction|AcceptVerbs)\b/.test(m[1])) continue; const own = (m[1].match(/\bRoute\(\s*"([^"]*)"/) || [])[1], act = m[2].replace(/Async$/, ''), p = /^~?\//.test(own || '') ? cleanPath(own.replace(/^~/, '')) : own !== undefined || /\[action\]/i.test(base) ? join(base, own) : base ? '' : `/${ctl}/${act}`;
+    if (p) r.serves.push(['ANY', p.replace(/\[controller\]/gi, ctl).replace(/\[action\]/gi, act), lineAt(src, m.index + m[0].length)]);
   }
   const group = new Map(); for (const m of src.matchAll(/\b(\w+)\s*=\s*(\w+)\s*\.MapGroup\(\s*"([^"]*)"/g)) group.set(m[1], join(group.get(m[2]) || '', m[3]));
   for (const m of src.matchAll(/(\w+)?\s*\.Map(Get|Post|Put|Delete|Patch)\(\s*"([^"]*)"/g)) r.serves.push([m[2].toUpperCase(), group.has(m[1]) ? join(group.get(m[1]), m[3]) : cleanPath(m[3]), lineAt(src, m.index + m[0].indexOf('.Map'))]);
@@ -119,6 +127,12 @@ function csharp(src, f, r) {
   for (const m of src.matchAll(/DbSet<\w+>\s+(\w+)/g)) r.tables.push([m[1].toLowerCase(), 'entity']);
 }
 
+const TEXT = /'[^'\n]*'|"[^"\n]*"|`[^`$\n]*`/.source, FORK = new RegExp(`^((?:${TEXT}|[\\w.\\s+])*?)(\\(\\s*)?((?:[\\w.!=&|<>\\s]|\\?\\.|\\([^()?:]*\\)|(?<=[=]\\s*)(?:${TEXT}))+?)\\?(?!\\.)\\s*(${TEXT})\\s*:\\s*(${TEXT})(\\s*\\))?`);
+// get('/articles' + (own ? '/feed' : '')) calls two addresses. Gives the text once for each of them, with the position kept.
+function forks(src, i) {
+  const s = src.slice(i, i + 500), m = s.match(FORK); if (!m || (m[2] && !m[6]) || !(m[4] + m[5]).includes('/')) return null;
+  const from = i + m[1].length, to = i + m[0].length - (m[2] ? 0 : (m[6] || '').length); return [m[4], m[5]].map((x) => src.slice(0, from) + x + src.slice(to));
+}
 function web(src, f, r) {
   r.imports = uniq([...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm)].map((m) => m[1]));
   for (const m of src.matchAll(/\b(?:templateUrl|styleUrls?)\s*:\s*\[?\s*['"]([^'"]+)['"]/g)) r.imports.push(m[1]);
@@ -128,8 +142,8 @@ function web(src, f, r) {
   if (/\.[jt]sx$/.test(f)) for (const d of r.decl) if (/^[A-Z][a-z]/.test(d)) r.comps.push(d);
   // Path constants of this file, so `${this.ordersPath}/open` is read as /orders/open.
   const known = new Map([...src.matchAll(/\b(\w+)\s*(?::\s*string)?\s*=\s*(['"`])((?:(?!\2)[^\n])*)\2/g)].filter((m) => /[/]/.test(m[3])).map((m) => [m[1], m[3]]));
-  const fill = (p, at, d = 0) => {
-    if (!p || !p.startsWith('{}')) return p; const x = src.slice(at, at + 400).match(/^\s*(?:`\$\{\s*((?:\w+\.)*\w+)\s*(?:\([^)}]*\)\s*)?\}|((?:\w+\.)*\w+)\s*\+)/); if (!x) return p;
+  const fill = (p, at, d = 0, src_ = src) => {
+    if (!p || !p.startsWith('{}')) return p; const x = src_.slice(at, at + 400).match(/^\s*(?:`\$\{\s*((?:\w+\.)*\w+)\s*(?:\([^)}]*\)\s*)?\}|((?:\w+\.)*\w+)\s*\+)/); if (!x) return p;
     const all = x[1] || x[2], n = all.split('.').pop(), own = /^(?:this\.|[A-Z]\w*\.)?\w+$/.test(all), v = own && known.get(n), rest = p.slice(2);
     if (v) return v.replace(/\$\{[^}]*\}/g, '{}').replace(/^\{\}(?=\/)/, '') + rest;
     const e = own && given(n, at, d); if (e) return e + rest;
@@ -143,6 +157,7 @@ function web(src, f, r) {
   };
   for (const m of src.matchAll(/\b(\w*http\w*|axios|api|client|request)\s*(?:\.\s*disableApiPrefix\(\))?\s*\.\s*(get|post|put|delete|patch)\s*(?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)?\s*\(/gi)) {
     let i = m.index + m[0].length; while (/[\s(]/.test(src[i] || '')) i++;
+    const two = forks(src, i); if (two) { const l = two.map((s) => fill(stringExpr(s, i), i, 0, s)).filter((x) => x && /[a-z]/i.test(x.replace(/\{\}/g, ''))); if (l.length === 2) { for (const x of l) r.calls.push([m[2].toUpperCase(), cleanPath(x.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]); continue; } }
     let p = fill(stringExpr(src, i), i);
     if (!p) { const v = src.slice(i).match(/^\s*(?:this\.)?(\w+)\s*[,)]/); if (v) p = known.get(v[1])?.replace(/\$\{[^}]*\}/g, '{}') || given(v[1], m.index); }
     if (p && /[a-z]/i.test(p.replace(/\{\}/g, ''))) r.calls.push([m[2].toUpperCase(), cleanPath(p.replace(/^\{\}(?=\/)/, '')), lineAt(src, m.index)]);

@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { NG_TEST, NG_RUN, wrongTests } from './.ctx/lib/doctor.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), kit = here, argv = process.argv.slice(2);
 const opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; }, has = (n) => argv.includes(`--${n}`);
@@ -75,6 +76,7 @@ const once = (f, s) => { if (readR(f) !== null) return false; log.push(`added   
 function T(f) { return fs.readFileSync(path.join(kit, 'templates', f), 'utf8'); }
 once('.ctx/facts/_example.md', T('fact.md')); 
 const product = opt('product') || (readR('.ctx/config.json') === null ? neighbour() : ''); once('.ctx/config.json', `${JSON.stringify(detect(), null, 2)}\n`);
+{ let c = null; try { c = JSON.parse(readR('.ctx/config.json')); } catch { /* doctor says so */ } const w = wrongTests(readR('angular.json'), c?.tests); if (w) log.push(`note    .ctx/config.json: ${w}. Write "run": "${NG_RUN}"`); }
 const block = T('AGENTS.block.md'), cur = readR('AGENTS.md'), re = /<!-- ctx:start -->[\s\S]*?<!-- ctx:end -->\n?/;
 if (cur === null) once('AGENTS.md', T('AGENTS.new.md') + block);
 else if (!re.test(cur)) { log.push('changed AGENTS.md (one block added at the end)'); write('AGENTS.md', `${cur.replace(/\n*$/, '\n\n')}${block}`); }
@@ -96,7 +98,7 @@ if (setFile) settings(setFile, (j) => {
 }
 if (!dry) write('.ctx/manifest.json', `${JSON.stringify({ version, tools, plugin, ...(man.claude ? { claude: true } : {}), files: next }, null, 1)}\n`);
 console.log(log.length ? short(log).join('\n') : 'Already up to date.');
-if (!dry && !has('no-catalog')) { const c = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'catalog'], { cwd: root, encoding: 'utf8' }); console.log(c.status ? `note    the catalogue could not be made: ${(c.stderr || c.stdout).trim().split('\n')[0]}` : 'made    docs/catalog (from the code)'); }
+if (!dry && !has('no-catalog')) { const c = spawnSync(process.execPath, ['.ctx/ctx.mjs', 'catalog'], { cwd: root, encoding: 'utf8' }), mixed = log.filter((x) => /^kept    \.ctx\/(lib\/|ctx\.mjs)/.test(x)).map((x) => x.split(' ').filter(Boolean)[1]); console.log(c.status ? `note    the catalogue could not be made: ${mixed.length ? `${mixed.join(', ')} was changed here and does not fit this version of the program. Keep a copy of your change, then run this again with --force` : (c.stderr || c.stdout).trim().split('\n').find((l) => /Error|^ctx:/.test(l)) || (c.stderr || c.stdout).trim().split('\n')[0]}` : 'made    docs/catalog (from the code)'); }
 console.log(`\n${dry ? 'Nothing was written. ' : ''}Kit ${version}${man.version && man.version !== version ? ` (was ${man.version})` : ''}${kept ? `, ${kept} edited files kept` : ''}.\nNext: open the repository in your AI tool, in a new chat, and say "${fs.existsSync(R('docs/catalog/rules.md')) ? 'refresh the context' : 'create the context'}".${product || man.version ? '' : '\nNo product context: repositories that lie next to each other read each other directly. For people who open only one: node .ctx/ctx.mjs refresh --new ../product-context'}${plugin ? `\nEach person installs the plugin once:${tools.includes('claude') ? `\n  Claude Code: claude plugin install ctx --marketplace ${plugin}` : ''}${tools.includes('copilot') ? `\n  Copilot CLI: copilot plugin marketplace add ${plugin} && copilot plugin install ctx@ctx-kit\n  VS Code: command "Chat: Install Plugin from Source", then ${plugin}` : ''}` : ''}`);
 
 // The address people install the plugin from: where this copy of the kit came from. Without one, the files are copied.
@@ -165,12 +167,13 @@ function detect() {
     if (d.typescript) { const ng = (readR('angular.json') || '').match(/"tsConfig"\s*:\s*"([^"]+)"/); const t = [ng?.[1], 'tsconfig.app.json', 'tsconfig.json'].find((x) => x && readR(x) !== null); if (t) c.checks.push({ name: 'types', run: `npx tsc --noEmit -p ${t}`, paths: ['**/*.ts', '**/*.tsx'] }); }
     if (d.eslint) c.checks.push({ name: 'lint', run: 'npx eslint {files}', paths: ['**/*.{ts,tsx,js,jsx}'] }); else if (s.lint) c.checks.push({ name: 'lint', run: 'npm run lint', when: 'full' });
     if (s.build) c.checks.push({ name: 'build', run: 'npm run build', when: 'full' });
-    const ng = /"(?:@angular\/build:unit-test|@angular(?:-devkit)?\/build(?:-angular)?:karma)"/.test(readR('angular.json') || ''); const r = ng ? 'npx ng test --watch=false --include {files:each}' : d.vitest ? 'npx vitest run {files}' : d.jest || d['jest-preset-angular'] || d['@angular-builders/jest'] ? 'npx jest {files}' : null; if (r) c.tests.push({ match: '**/*.{spec,test}.{ts,tsx,js,jsx}', run: r });
+    const ng = NG_TEST.test(readR('angular.json') || ''); const r = ng ? NG_RUN : d.vitest ? 'npx vitest run {files}' : d.jest || d['jest-preset-angular'] || d['@angular-builders/jest'] ? 'npx jest {files}' : null; if (r) c.tests.push({ match: '**/*.{spec,test}.{ts,tsx,js,jsx}', run: r });
   }
   const gw = readR('gradlew') !== null, g = readR('build.gradle') !== null || readR('build.gradle.kts') !== null;
   if (g) { const x = gw ? './gradlew' : 'gradle', multi = readR('settings.gradle') || readR('settings.gradle.kts'); c.tests.push(multi && /include/.test(multi) ? { match: '**/src/test/**/*.{java,kt}', run: `${x} :{module}:test --tests {classes:each}`, moduleSeparator: ':' } : { match: '**/src/test/**/*.{java,kt}', run: `${x} test --tests {classes:each}` }); }
   if (readR('pom.xml') !== null) { const x = readR('mvnw') !== null ? './mvnw' : 'mvn'; c.tests.push({ match: '**/src/test/**/*.{java,kt}', run: /<modules>/.test(readR('pom.xml')) ? `${x} -q -pl {module} -am test -Dtest={classes} -Dsurefire.failIfNoSpecifiedTests=false` : `${x} test -Dtest={classes}` }); }
   if (['pytest.ini', 'pyproject.toml', 'setup.cfg'].some((f) => readR(f) !== null)) c.tests.push({ match: '**/{test_*,*_test}.py', run: 'python -m pytest -q {files}' });
   const top = fs.readdirSync(root); if (top.some((f) => /\.(sln|slnx|csproj)$/.test(f))) c.checks.push({ name: 'build', run: 'dotnet build --nologo -v q' }, { name: 'tests', run: 'dotnet test --nologo', when: 'full' });
+  if (top.some((f) => /\.(sln|slnx)$/.test(f)) && execFileSync('git', ['ls-files', '--', '*.csproj'], { cwd: root, encoding: 'utf8' }).split('\n').some((f) => f && /Microsoft\.NET\.Test\.Sdk/.test(readR(f) || ''))) c.tests.push({ match: '**/*.cs', run: 'dotnet test --nologo --filter {classes:dotnet}' });
   return c;
 }

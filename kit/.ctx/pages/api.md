@@ -35,6 +35,16 @@ Filled by: the program
 
 Fields of the inputs and outputs.
 
+## GraphQL
+Filled by: the program
+
+What can be asked for through GraphQL, with the method that answers and the schema file.
+
+## Types in GraphQL
+Filled by: the program
+
+Fields of the types and inputs in the schema files.
+
 ## Client classes for other applications
 Filled by: the program
 

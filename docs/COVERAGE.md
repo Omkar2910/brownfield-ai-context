@@ -15,7 +15,7 @@ Every page is made from code and settings. "Partly" says what is still missing.
 | Technology stack | `application.md`: Technology, Libraries. `health.md`: versions without free support | Code | Support dates only for the most used platforms |
 | Application dependency map | `product.md`: System overview, Links, Around each application | Code of all repositories | |
 | Technical debt | `health.md`: old versions, blocks that use each other both ways, large files, copied code, two ways for the same thing, errors that are dropped, notes in the code. Backlog: `traps.md`, "To be repaired" | Code. Order and plan: person | |
-| API catalogue | `api.md`: picture, endpoints with input, output and access, types, specification files, how the API behaves and what is odd | Code, RAML, OpenAPI. Behaviour: AI tool | |
+| API catalogue | `api.md`: picture, endpoints and GraphQL fields with input, output and access, types, specification files, how the API behaves and what is odd | Code, RAML, OpenAPI, GraphQL schema. Behaviour: AI tool | |
 | Integration architecture | `product.md`: System overview. `application.md`: Systems outside. `flows.md`: what happens over several applications | Code, flows: AI tool and person | |
 | API dependencies | `product.md`: calls between applications with the screens or endpoints that use them | Code | How often a call is made needs traffic data |
 | Events and messaging | `events.md` with picture. `product.md`: events between applications | Code | |

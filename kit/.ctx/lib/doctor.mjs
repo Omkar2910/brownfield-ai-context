@@ -9,6 +9,10 @@ import { LIMIT } from './parts.mjs';
 import { kitRepos, hasNote } from './workspace.mjs';
 
 const sha = (s) => crypto.createHash('sha256').update(s.replace(/\r\n/g, '\n')).digest('hex').slice(0, 16), json = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')); } catch { return null; } };
+// The tool that starts the tests of an Angular application is named in angular.json. A command for another tool finds no set-up and fails.
+export const NG_TEST = /"(?:@angular\/build:unit-test|@angular(?:-devkit)?\/build(?:-angular)?:karma)"/;
+export function wrongTests(angular, tests) { const t = NG_TEST.test(angular || '') && (tests || []).find((x) => /\b(vitest|jest)\b/.test(x.run)); return t ? `the test command "${t.run}" does not fit: angular.json runs the tests with "ng test"` : ''; }
+export const NG_RUN = 'npx ng test --watch=false --include {files:each}';
 export function doctor(root, cfg, { behind, written, scope, note, unread }) {
   const out = [], ok = (t) => out.push(['ok', t]), warn = (t, how) => out.push(['look', t, how]), fix = (t, how) => out.push(['fix', t, how]), R = (f) => path.join(root, f), man = readJson(R('.ctx/manifest.json')), up = path.dirname(root), home = os.homedir();
   // The computer
@@ -41,7 +45,8 @@ export function doctor(root, cfg, { behind, written, scope, note, unread }) {
   }
   if (written.bad.length) fix(`${written.bad.length} rows that people wrote are not right, for example ${written.bad[0].page}: ${written.bad[0].msg}`, 'node .ctx/ctx.mjs save'); if (fs.existsSync(path.join(c, 'architecture.md')) && !written.entries.some((e) => e.page === 'architecture.md')) warn('the architecture page has only lists, and nobody has explained yet what each block is for', 'tell your AI tool: create the context');
   if (!written.entries.some((e) => !e.part) && !fs.existsSync(path.join(c, 'rules.md'))) warn('nothing written by people yet: no rules, traps, words or decisions', 'tell your AI tool: extract the business rules');
-  if (!cfg.checks.length && !cfg.tests.length) warn('no checks and no tests are set up, so "check" cannot prove a change', 'fill in checks and tests in .ctx/config.json'); else ok(`${cfg.checks.length} checks and ${cfg.tests.length} kinds of tests are set up`);
+  if (!cfg.checks.length && !cfg.tests.length) warn('no checks and no tests are set up, so "check" cannot prove a change', 'fill in checks and tests in .ctx/config.json'); else if (!cfg.tests.length) warn(`${cfg.checks.length} checks are set up, but no test command, so "check" cannot run the tests that belong to a change`, 'fill in tests in .ctx/config.json, or tell your AI tool: set up the tests of the kit'); else ok(`${cfg.checks.length} checks and ${cfg.tests.length} kinds of tests are set up`);
+  const wrong = wrongTests(fs.existsSync(R('angular.json')) && fs.readFileSync(R('angular.json'), 'utf8'), cfg.tests); if (wrong) warn(wrong, `write "run": "${NG_RUN}" in .ctx/config.json`);
   // The other applications
   if (cfg.product.folder && !fs.existsSync(path.resolve(root, cfg.product.folder, 'product.md'))) fix(`the product context folder ${cfg.product.folder} is not there or empty`, `node .ctx/ctx.mjs refresh --new ${cfg.product.folder}, or take it out of .ctx/config.json`); if (note) warn(note, 'check the address in product.repo');
   for (const l of scope) (/^(No other|MISSING)/.test(l) ? warn : ok)(l.replace(/^(Open|Known)/, (x) => `other applications: ${x.toLowerCase()}`), 'open the other repositories next to this one, or name them in product.applications of .ctx/config.json');

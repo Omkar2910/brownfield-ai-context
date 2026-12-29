@@ -28,12 +28,15 @@ function around(o) {
 }
 
 // ---------- the parts that run ----------
-const DRIVERS = [['PostgreSQL', /postgres|npgsql/i], ['MySQL or MariaDB', /mysql|mariadb/i], ['Oracle', /ojdbc|oracle/i], ['SQL Server', /mssql|sqlserver|SqlClient/i], ['H2', /(^|:)h2$/i], ['SQLite', /sqlite/i], ['DB2', /db2|jcc/i]];
+const DRIVERS = [['PostgreSQL', /postgres|npgsql/i], ['MySQL or MariaDB', /mysql|mariadb/i], ['Oracle', /ojdbc|oracle/i], ['SQL Server', /mssql|sqlserver|SqlClient/i], ['H2', /(^|:)h2$/i], ['HSQLDB', /hsqldb/i], ['SQLite', /sqlite/i], ['DB2', /db2|jcc/i]];
 const BROKERS = [['Kafka', /kafka/i], ['RabbitMQ', /rabbit|amqp/i], ['ActiveMQ or JMS', /activemq|jms/i], ['Azure Service Bus', /service-?bus|Messaging\.ServiceBus/i], ['Amazon SQS or SNS', /sqs|sns/i]];
 function running(o, text) {
   const out = [], libs = o.libs.map((l) => l[0]), tech = (n) => few(o.stack.filter(([a]) => n.test(a)).map(([a, b]) => `${a} ${b}`), 4), inDir = (f) => o.modules.filter((m) => m[0] !== '(root)' && f.startsWith(`${m[0]}/`)).sort((a, b) => b[0].length - a[0].length)[0]?.[0] || o.name;
-  const main = o.code.filter((f) => /\.(java|kt|cs|py)$/.test(f) && /@SpringBootApplication|SpringApplication\.run|public static void main\s*\(|fun main\s*\(|WebApplication\.CreateBuilder|Host\.CreateDefaultBuilder|if __name__ == ['"]__main__['"]/.test(text(f)));
-  for (const [m, l] of group(main, inDir)) out.push([m, o.endpoints.length ? 'service' : 'program', tech(/Java|Spring|\.NET|Python|Node/), l]);
+  const main = o.code.filter((f) => /\.(java|kt|cs|py)$/.test(f) && /@SpringBootApplication|SpringApplication\.run|public static void main\s*\(|fun main\s*\(|WebApplication\.CreateBuilder|WebAssemblyHostBuilder\.CreateDefault|Host\.CreateDefaultBuilder|if __name__ == ['"]__main__['"]/.test(text(f)));
+  const lang = tech(/Java\b|Spring|\.NET|Python|Node/), browser = (f) => /WebAssemblyHostBuilder/.test(text(f)), web = o.main.filter((f) => /(^|\/)WEB-INF\/web\.xml$/.test(f));
+  for (const [m, l] of group(main, inDir)) out.push([m, l.every(browser) ? 'screens (Blazor), run in the browser' : o.endpoints.length ? 'service' : 'program', lang, l]);
+  // Started by an application server, so no class of its own starts it.
+  if (!out.length && web.length) out.push([o.name, 'web application, started by an application server', lang, web]); else if (!out.length && o.endpoints.length && lang && o.code.some((f) => /\.(java|kt|cs|py)$/.test(f))) out.push([o.name, 'service, its start is not in this code', lang, []]);
   if (o.stack.some(([a]) => /^(Angular|React|Vue|Svelte|Next\.js)$/.test(a)) && (o.screens || []).length) out.push(['screens', 'runs in the browser', tech(/Angular|React|Vue|Svelte|Next/), [o.stack.find(([a]) => /^(Angular|React|Vue|Svelte|Next\.js)$/.test(a))[2]]]);
   else if (!out.length && o.stack.some(([a]) => /Express|NestJS/.test(a))) out.push([o.name, 'service', tech(/Express|Nest|Node/), []]);
   const n = Object.keys(o.tables).length, stores = uniq(Object.values(o.tables).map((t) => t.store).filter((s) => s && s !== 'type')), sql = DRIVERS.filter(([, re]) => libs.some((l) => re.test(l))).map((d) => d[0]);
@@ -131,7 +134,7 @@ export function contextPicture(o, x) {
 export function partsPicture(o, x) {
   const p = x.parts, own = p.filter((y) => !/^(stores data|carries events)$/.test(y[1])), far = p.filter((y) => /^(stores data|carries events)$/.test(y[1])); if (p.length < 2 || !own.length) return '';
   const out = ['graph LR']; for (const y of p) out.push(`  ${id(y[0])}${y[1] === 'stores data' ? `[("${label(y[0])}<br/>${label(y[2])}")]:::data` : y[1] === 'carries events' ? `{{"${label(y[0])}<br/>${label(y[2])}"}}:::other` : `["${label(y[0])}<br/>${label(y[2])}"]:::own`}`);
-  const web = own.filter((y) => y[1] === 'runs in the browser'), back = own.filter((y) => y[1] !== 'runs in the browser'); for (const w of web) for (const b of back) out.push(`  ${id(w[0])} --> ${id(b[0])}`); for (const b of back.length ? back : web) for (const f of far) out.push(`  ${id(b[0])} ${f[1] === 'stores data' ? '==>' : '-.->'} ${id(f[0])}`);
+  const web = own.filter((y) => /run\w* in the browser/.test(y[1])), back = own.filter((y) => !/run\w* in the browser/.test(y[1])); for (const w of web) for (const b of back) out.push(`  ${id(w[0])} --> ${id(b[0])}`); for (const b of back.length ? back : web) for (const f of far) out.push(`  ${id(b[0])} ${f[1] === 'stores data' ? '==>' : '-.->'} ${id(f[0])}`);
   return D.styled(out);
 }
 // The class with the most endpoints, as an example of the way that all of them go.

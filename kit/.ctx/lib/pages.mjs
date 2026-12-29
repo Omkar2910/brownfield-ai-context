@@ -49,6 +49,8 @@ export function pages(o) {
     section('Overview', o.endpoints.length + o.calls.length ? 'From left to right: what callers ask for, the class that answers, what it uses, other applications.' : '', fence(D.apis(o))),
     section('Endpoints', tbl(['Endpoint', 'Takes', 'Returns', 'Access', 'File'], o.endpoints.map((e) => [`${e.verb} ${e.path}`, e.takes, e.returns, e.access, s(e.file)]))),
     section('Types in the endpoints', tbl(['Type', 'Fields', 'File'], o.types.map(([a, b, f]) => [a, b, s(f)]))),
+    section('GraphQL', o.graphql.fields.length ? `The second way in, beside the endpoints. A new field of the data often has to be added in both.${o.graphql.answered ? '' : ' No method that answers was found, so the schema may be a copy of the one of another application.'}` : '', tbl(['Field', 'Takes', 'Returns', 'Access', 'Method', 'File', 'Schema'], o.graphql.fields.map((g) => [g.field, g.takes, g.returns, g.access, g.by, g.file ? s(g.file) : '', g.schema ? s(g.schema) : '']))),
+    section('Types in GraphQL', tbl(['Type', 'Fields', 'File'], o.graphql.types.map(([a, b, f]) => [a, b, s(f)]))),
     section('Client classes for other applications', tbl(['Operation', 'Endpoint', 'File'], o.clients.map((c) => [`${c.cls}.${c.method}`, `${c.verb} ${c.path}`, s(c.file)]))),
     section('Calls it makes', tbl(['Call', 'Base address', 'File', 'Used in'], o.calls.map((c) => [`${c.verb} ${c.path}`, c.target, s(c.file), c.usedIn.join(', ')]))),
     section('In a contract, not found in the code', tbl(['Endpoint', 'File'], o.onlyContract.map((e) => [`${e.verb} ${e.path}`, s(e.file)]))),

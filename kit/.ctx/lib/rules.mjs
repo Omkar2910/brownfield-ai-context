@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { read, listFiles, isAside, isTest, isCode, readJson, git } from './repo.mjs';
 import { rows, RULES } from './pages.mjs';
+import { around as methodAt } from './feature.mjs';
 
 export const SAVED = '.ctx/rules.json';
 const COMMENT = /^\s*(\/\/|\*|\/\*|#(?!\[)|--|<!--)/;
@@ -41,15 +42,27 @@ export const statusText = (s) => { const m = (s || '').match(/^(confirmed|differ
 
 // Finds the places a row names, and says for each if the code there is the same, moved or changed since it was saved.
 export function placer(root, cfg) {
+  const inside = new Map(), method = (f) => inside.get(f) || inside.set(f, methodAt(read(root, f), f)).get(f);
+  // Saved without the name of the method: the last commit still has it.
+  const before = new Map(), old = (f, n, was) => { if (!before.has(f)) { const s = git(root, ['show', `HEAD:${f}`]); before.set(f, s ? { l: s.split('\n'), m: methodAt(s, f) } : null); } const b = before.get(f); return b && n > 0 && n <= b.l.length && was.startsWith(around(b.l, n)) ? b.m[n - 1] : undefined; };
+  const isNew = (f, name) => { old(f, 0, '-'); const b = before.get(f); return !!b && !b.m.includes(name); };
   const all = listFiles(root, cfg), lines = new Map(), at = (f) => lines.get(f) || lines.set(f, read(root, f).split('\n')).get(f), find = (n) => (all.includes(n) ? [n] : all.filter((f) => f.endsWith(`/${n.replace(/^\.?\//, '')}`))), saved = readJson(path.join(root, SAVED), {}) || {};
   const places = (id, where, key = id) => {
     const out = [], bad = [];
     for (const m of where.matchAll(PLACE)) {
       const hit = find(m[1]); if (hit.length !== 1) { bad.push(`${id}: ${hit.length ? `${m[1]} is the name of ${hit.length} files, write more of the path` : `there is no file ${m[1]}`}`); continue; }
       for (const [n, last] of m[2].split(',').map((x) => x.split('-').map(Number))) { const end = last > n ? last : n;
-        const l = at(hit[0]), now = span(l, n, end), was = (saved[key] || []).find((s) => s.file === hit[0] && s.line === n)?.text, p = { name: m[1], file: hit[0], line: n, end, now, was, is: 'same' };
+        const l = at(hit[0]), now = span(l, n, end), rec = (saved[key] || []).find((s) => s.file === hit[0] && s.line === n), was = rec?.text, me = method(hit[0]), p = { name: m[1], file: hit[0], line: n, end, now, was, is: 'same', cond: CONDITION.test((l[end - 1] || '').trim()), here: me[n - 1] || '', in: me[n - 1] || '' };
         if (end > l.length || (l.slice(n - 1, end).join('').match(/\w/g) || []).length < 3) { if (was === undefined) { bad.push(`${id}: ${m[1]}:${n} is an empty line or past the end`); continue; } }
-        if (was === undefined) p.is = 'new'; else if (was !== now) { const c2 = l.map((_, i) => i + 1).filter((i) => was.includes(l[i - 1].trim()) && span(l, i, i + end - n) === was).sort((a, b) => Math.abs(a - n) - Math.abs(b - n)); if (c2.length) { p.is = 'moved'; p.to = c2[0]; } else p.is = 'changed'; }
+        // The same lines in another method are another place: there the rule may have lost its protection here.
+        const told = was === undefined ? '' : rec.in ?? old(hit[0], n, was),
+          // The method has a new name now: nothing of the old name is left, and the last commit did not have the new one.
+          to = told && !me.includes(told) ? l.map((_, i) => i + 1).find((i) => span(l, i, i + end - n) === was && isNew(hit[0], me[i - 1])) : 0, home = to ? me[to - 1] : told;
+        if (was === undefined) p.is = 'new'; else if (was !== now || (home !== undefined && home !== p.in)) {
+          const c2 = l.map((_, i) => i + 1).filter((i) => was.includes(l[i - 1].trim()) && span(l, i, i + end - n) === was && (home === undefined || me[i - 1] === home)).sort((a, b) => Math.abs(a - n) - Math.abs(b - n));
+          if (c2.length && c2.length >= (rec.of || 1)) { p.is = 'moved'; p.to = c2[0]; p.in = home ?? me[p.to - 1]; p.of = rec.of; } else { p.is = 'changed'; p.in = home ?? ''; }
+        }
+        if (p.is === 'new' || p.is === 'same') { const k = l.filter((x, i) => now.includes(x.trim()) && me[i] === p.in && span(l, i + 1, i + 1 + end - n) === now).length; if (k > 1) p.of = k; }
         out.push(p);
       }
     }
@@ -58,6 +71,8 @@ export function placer(root, cfg) {
   return { all, find, places };
 }
 // Puts the new line numbers into a row whose code only moved.
+// What is remembered of a place: its lines, the method they are in, and how often they stand there.
+export const keep = (p, ok) => (ok && p.is === 'changed' ? { file: p.file, line: p.line, text: p.now, in: p.here } : { file: p.file, line: p.to || p.line, text: p.is === 'changed' || p.is === 'moved' ? p.was : p.now, in: p.in, ...(p.of > 1 ? { of: p.of } : {}) });
 export const moved = (line, places) => line.replace(PLACE, (all, n, nums) => `${n}:${nums.split(',').map((k) => { const [a, b] = k.trim().split('-').map(Number), p = places.find((q) => q.name === n && q.line === a), by = p?.to ? p.to - a : 0; return b ? `${a + by}-${b + by}` : a + by; }).join(', ')}`);
 export const writeSaved = (root, o) => fs.writeFileSync(path.join(root, SAVED), `{\n${Object.entries(o).map(([k, v]) => `${JSON.stringify(k)}: [\n${v.map((x) => ` ${JSON.stringify(x)}`).join(',\n')}\n]`).join(',\n')}\n}\n`);
 
@@ -79,13 +94,15 @@ export function load(root, cfg, src = read(root, `${cfg.catalog.folder}/${RULES}
   if (!r.rules.length) r.bad.push('no rule could be read. Each rule is one table row: | Id | Rule | Where | Test | Status |');
   return r;
 }
+// A rule that names the condition is also about the refusal in the line below it.
+const CONDITION = /^(?:[}\s]*else\s+)?if\b.*[{):]$/;
 export const changed = (r) => r.rules.concat(r.other).filter((x) => x.places.some((p) => p.is === 'changed'));
-export const uncovered = (pts, r) => { const c = new Set(r.rules.concat(r.other).flatMap((x) => x.places.flatMap((p) => Array.from({ length: Math.min(p.end - p.line, 200) + 1 }, (_, i) => `${p.file}:${(p.to || p.line) + i}`)))); return pts.filter((p) => !c.has(`${p.file}:${p.line}`)); };
+export const uncovered = (pts, r) => { const c = new Set(r.rules.concat(r.other).flatMap((x) => x.places.flatMap((p) => Array.from({ length: Math.min(p.end - p.line, 200) + (p.cond ? 2 : 1) }, (_, i) => `${p.file}:${(p.to || p.line) + i}`)))); return pts.filter((p) => !c.has(`${p.file}:${p.line}`)); };
 
 // Remembers the code behind each rule. Code that changed since then is only accepted for the rules that are named.
 export function save(root, cfg, ids = []) {
   const r = follow(root, cfg), out = {}, held = [];
-  for (const x of [...r.rules, ...r.other]) for (const p of x.places) { const ok = p.is !== 'changed' || ids.includes(x.id); if (!ok && !held.includes(x.id)) held.push(x.id); (out[x.id] ||= []).push({ file: p.file, line: p.line, text: ok ? p.now : p.was }); }
+  for (const x of [...r.rules, ...r.other]) for (const p of x.places) { const ok = p.is !== 'changed' || ids.includes(x.id); if (!ok && !held.includes(x.id)) held.push(x.id); (out[x.id] ||= []).push(keep(p, ok)); }
   if (r.exists) writeSaved(root, { ...out, ...Object.fromEntries(Object.entries(readJson(path.join(root, SAVED), {}) || {}).filter(([k]) => /\.md /.test(k))) });
   return { ...r, held };
 }
@@ -95,7 +112,7 @@ export function follow(root, cfg) {
   const saved = readJson(path.join(root, SAVED), {}) || {}, file = path.join(root, r.file); let src = fs.readFileSync(file, 'utf8');
   for (const x of mv) {
     src = src.split('\n').map((l) => (l === x.line ? moved(l, x.places) : l)).join('\n');
-    for (const p of x.places) if (p.to) for (const s of saved[x.id] || []) if (s.file === p.file && s.line === p.line && !s.new) { s.line = p.to; s.new = true; break; }
+    for (const p of x.places) if (p.to) for (const s of saved[x.id] || []) if (s.file === p.file && s.line === p.line && !s.new) { s.line = p.to; if (p.in !== undefined) s.in = p.in; s.new = true; break; }
   }
   for (const l of Object.values(saved)) for (const s of l) delete s.new;
   fs.writeFileSync(file, src); writeSaved(root, saved);
@@ -115,7 +132,7 @@ export function touched(root, cfg, base) {
 export function report(root, cfg, only) {
   const r = load(root, cfg), pts = points(root, cfg, only), un = uncovered(pts, r), out = [], ref = pts.filter((p) => p.kind === 'refusal'), openRef = un.filter((p) => p.kind === 'refusal');
   if (only.length) {
-    let last = ''; for (const p of pts.slice(0, 250)) { if (p.file !== last) { out.push('', `## ${p.file}`); last = p.file; } const by = r.rules.concat(r.other).filter((x) => x.places.some((q) => q.file === p.file && p.line >= (q.to || q.line) && p.line <= (q.to || q.line) + q.end - q.line)).map((x) => x.id); out.push(`${p.line}  ${p.kind}${p.fn ? `, in ${p.fn}` : ''}: ${p.text}${by.length ? `  [${by.join(', ')}]` : ''}`); }
+    let last = ''; for (const p of pts.slice(0, 250)) { if (p.file !== last) { out.push('', `## ${p.file}`); last = p.file; } const by = r.rules.concat(r.other).filter((x) => x.places.some((q) => q.file === p.file && p.line >= (q.to || q.line) && p.line <= (q.to || q.line) + q.end - q.line + (q.cond ? 1 : 0))).map((x) => x.id); out.push(`${p.line}  ${p.kind}${p.fn ? `, in ${p.fn}` : ''}: ${p.text}${by.length ? `  [${by.join(', ')}]` : ''}`); }
     if (pts.length > 250) out.push('', `and ${pts.length - 250} more. Name a smaller folder.`); if (!pts.length) out.push('No place found here where the code refuses, checks, calculates or changes a state.'); return out;
   }
   const n = (re) => r.rules.filter((x) => re.test(x.status)).length;

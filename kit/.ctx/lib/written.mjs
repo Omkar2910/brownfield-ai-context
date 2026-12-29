@@ -5,7 +5,7 @@ import path from 'node:path';
 import { read, git, matchAny, globRe, readJson } from './repo.mjs';
 import { rows, WRITTEN, RULES } from './pages.mjs';
 import { written as parts, slug } from './layout.mjs';
-import { placer, moved, writeSaved, SAVED, PLACE } from './rules.mjs';
+import { placer, moved, keep, writeSaved, SAVED, PLACE } from './rules.mjs';
 
 export const PAGES = WRITTEN.filter((f) => f !== RULES);
 const LINE = /[\w@./-]+\.\w+:\d+/, CONFIRMED = /^confirmed (.+) (\d{4}-\d\d-\d\d)$/i, OK = /^(code|confirmed .+ \d{4}-\d\d-\d\d)$/i;
@@ -45,7 +45,7 @@ export const unsaved = (w) => w.entries.filter((e) => e.places.some((p) => p.is 
 export function save(root, cfg, ids = [], { only = false } = {}) {
   let w = load(root, cfg); const mv = w.entries.filter((e) => e.places.some((p) => p.is === 'moved')), all = readJson(path.join(root, SAVED), {}) || {}, out = Object.fromEntries(Object.entries(all).filter(([k]) => !/\.md /.test(k))), held = [];
   for (const e of mv) { const f = path.join(root, cfg.catalog.folder, e.page); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').split('\n').map((l) => (l === e.line || e.lines?.includes(l.replace(/\r$/, '')) ? moved(l, e.places) : l)).join('\n')); }
-  for (const e of w.entries) for (const p of e.places) { const key = `${e.page} ${e.id}`, ok = p.is !== 'changed' || ids.includes(e.id); if (only && p.is === 'new') continue; if (!ok && !held.includes(e.id)) held.push(e.id); (out[key] ||= []).push({ file: p.file, line: p.to || p.line, text: ok ? p.now && (p.is === 'moved' ? p.was : p.now) : p.was }); }
+  for (const e of w.entries) for (const p of e.places) { const key = `${e.page} ${e.id}`, ok = p.is !== 'changed' || ids.includes(e.id); if (only && p.is === 'new') continue; if (!ok && !held.includes(e.id)) held.push(e.id); (out[key] ||= []).push(keep(p, ok)); }
   if (Object.keys(out).length || Object.keys(all).length) writeSaved(root, out); if (mv.length) w = load(root, cfg); return { ...w, held, moved: mv.length };
 }
 
